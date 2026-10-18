@@ -1,0 +1,19 @@
+.preview-summary {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+}
+
+.preview-summary__item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--bg-surface-2);
+  border: 1px solid var(--border-light);
+}
+.preview-summary__item strong {
+  font-size: 18px;
+  font-variant-numeric: tabular-nums;
+}

@@ -1,0 +1,32 @@
+# ---- Web 框架 ----
+fastapi==0.115.6
+uvicorn[standard]==0.34.0
+python-multipart==0.0.20
+websockets==14.1
+
+# ---- 数据层 ----
+SQLAlchemy==2.0.36
+alembic==1.14.0
+aiosqlite==0.20.0
+
+# ---- 配置与校验 ----
+pydantic==2.10.4
+pydantic-settings==2.7.0
+
+# ---- 异步任务队列（Celery + Redis，Redis 不可用时自动降级为进程内线程池） ----
+celery==5.4.0
+redis==5.2.1
+
+# ---- 媒体处理 ----
+yt-dlp==2024.12.13
+Pillow==11.1.0
+
+# ---- HTTP 客户端（解析平台接口） ----
+httpx==0.28.1
+
+# ---- 工具 ----
+python-dateutil==2.9.0.post0
+
+# ---- 测试 ----
+pytest==8.3.4
+pytest-asyncio==0.25.0

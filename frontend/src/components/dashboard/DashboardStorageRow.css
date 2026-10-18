@@ -1,0 +1,84 @@
+.dashboard__row--disk {
+  display: grid;
+  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr);
+}
+
+@media (max-width: 1180px) {
+  .dashboard__row--disk {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.disk-bar__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  margin-bottom: var(--sp-2);
+}
+
+.disk-bar__percent {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--brand-primary);
+}
+.disk-bar.is-warning .disk-bar__percent {
+  color: var(--accent-amber);
+}
+.disk-bar.is-danger .disk-bar__percent {
+  color: var(--accent-rose);
+}
+
+.disk-bar__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-3);
+  margin-top: var(--sp-2);
+}
+
+.health {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--sp-3);
+}
+
+.health__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-3);
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-md);
+  background: var(--bg-surface-2);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: all var(--dur-fast) var(--ease-out);
+}
+.health__item:hover {
+  border-color: var(--brand-primary-fade);
+  background: var(--bg-hover);
+  transform: translateY(-2px);
+}
+
+.health__value {
+  font-size: 21px;
+  font-weight: 650;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.health__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.health__hint {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.45;
+}

@@ -1,0 +1,50 @@
+"""API v1 路由聚合。
+
+每个业务模块一个 router，统一挂载到 `/api/v1` 前缀，路由表顺序与 docs/API.md 对齐。
+"""
+
+from __future__ import annotations
+
+from fastapi import APIRouter
+
+from app.api.v1 import (
+    backups,
+    categories,
+    downloads,
+    materials,
+    parse,
+    settings,
+    stats,
+    system,
+    tags,
+    tasks,
+    tools,
+    ws,
+)
+
+api_router = APIRouter()
+
+# 系统与合规
+api_router.include_router(system.router)
+# 链接解析
+api_router.include_router(parse.router)
+# 下载
+api_router.include_router(downloads.router)
+# 任务中心
+api_router.include_router(tasks.router)
+# 素材库与查重
+api_router.include_router(materials.router)
+# 分类 / 标签
+api_router.include_router(categories.router)
+api_router.include_router(tags.router)
+# 创作工具
+api_router.include_router(tools.router)
+# 备份
+api_router.include_router(backups.router)
+# 设置 / 统计
+api_router.include_router(settings.router)
+api_router.include_router(stats.router)
+# WebSocket
+api_router.include_router(ws.router)
+
+__all__ = ["api_router"]

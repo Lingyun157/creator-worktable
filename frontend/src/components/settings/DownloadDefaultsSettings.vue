@@ -1,0 +1,234 @@
+<script setup lang="ts">
+/**
+ * 下载默认值 + 命名模板 + 素材库默认项（API.md 附录 download.* / library.*）
+ */
+import { computed, onMounted, ref } from 'vue'
+import { categoryApi } from '@/api'
+import type { AppSettings, Category, MediaType, QualityCode } from '@/types'
+import { MEDIA_TYPE_LABELS, QUALITY_LABELS } from '@/types'
+import NamingTemplateInput from '@/components/NamingTemplateInput.vue'
+import SettingsSection from './SettingsSection.vue'
+import SettingField from './SettingField.vue'
+
+const props = defineProps<{
+  model: AppSettings
+  disabled?: boolean
+}>()
+
+const qualityOptions = Object.entries(QUALITY_LABELS).map(([value, label]) => ({
+  value: value as QualityCode,
+  label,
+}))
+
+const mediaTypeOptions = Object.entries(MEDIA_TYPE_LABELS).map(([value, label]) => ({
+  value: value as MediaType,
+  label,
+}))
+
+/** 可空字符串项：空串写回 null（与后端默认值语义一致） */
+function nullable(key: 'download.user_agent' | 'download.cookie_bilibili' | 'download.cookie_douyin') {
+  return computed<string>({
+    get: () => (props.model[key] as string | null) ?? '',
+    set: (v: string) => {
+      props.model[key] = v.trim() === '' ? null : v
+    },
+  })
+}
+
+const userAgent = nullable('download.user_agent')
+const cookieBilibili = nullable('download.cookie_bilibili')
+const cookieDouyin = nullable('download.cookie_douyin')
+
+/* ---------------- 默认分类 ---------------- */
+
+const categories = ref<Array<{ id: number; name: string }>>([])
+const categoryFailed = ref(false)
+
+function collect(list: Category[], depth = 0, out: Array<{ id: number; name: string }> = []) {
+  for (const item of list) {
+    out.push({ id: item.id, name: `${'　'.repeat(depth)}${item.name}` })
+    if (item.children?.length) collect(item.children, depth + 1, out)
+  }
+  return out
+}
+
+onMounted(async () => {
+  try {
+    const res = await categoryApi.list(false, false)
+    categories.value = collect(res.items ?? [])
+  } catch {
+    categoryFailed.value = true
+  }
+})
+</script>
+
+<template>
+  <SettingsSection
+    id="download"
+    title="下载默认值"
+    icon="Download"
+    description="新建下载任务时的默认清晰度、并发与命名规则，可在提交任务时单独覆盖。"
+  >
+    <SettingField label="默认清晰度" hint="提交了平台不支持的档位时，服务端会自动降级到最接近的可用档位。">
+      <el-select v-model="model['download.default_quality']" :disabled="disabled" class="ctrl-md">
+        <el-option
+          v-for="item in qualityOptions"
+          :key="item.value"
+          :label="item.label"
+          :value="item.value"
+        />
+      </el-select>
+    </SettingField>
+
+    <SettingField label="默认素材类型">
+      <el-select v-model="model['download.default_media_type']" :disabled="disabled" class="ctrl-md">
+        <el-option
+          v-for="item in mediaTypeOptions"
+          :key="item.value"
+          :label="item.label"
+          :value="item.value"
+        />
+      </el-select>
+    </SettingField>
+
+    <SettingField label="最大并发下载数" hint="范围 1~10，数值过大易触发平台限流。">
+      <el-input-number
+        v-model="model['download.max_concurrent']"
+        :min="1"
+        :max="10"
+        :disabled="disabled"
+      />
+    </SettingField>
+
+    <SettingField label="失败重试次数" hint="范围 0~5，仅对可重试的下载错误生效。">
+      <el-input-number
+        v-model="model['download.retry_times']"
+        :min="0"
+        :max="5"
+        :disabled="disabled"
+      />
+    </SettingField>
+
+    <SettingField label="重试间隔（秒）">
+      <el-input-number
+        v-model="model['download.retry_delay']"
+        :min="0"
+        :max="120"
+        :disabled="disabled"
+      />
+    </SettingField>
+
+    <SettingField label="请求超时（秒）" hint="单次 HTTP 请求的超时时间，弱网环境可适当调大。">
+      <el-input-number
+        v-model="model['download.timeout']"
+        :min="5"
+        :max="600"
+        :disabled="disabled"
+      />
+    </SettingField>
+
+    <SettingField
+      label="文件命名模板"
+      hint="可用占位符见下方快捷按钮；非法字符会自动替换为下划线，超长文件名会从 {title} 截断。"
+    >
+      <NamingTemplateInput v-model="model['download.naming_template']" :disabled="disabled" />
+    </SettingField>
+
+    <SettingField label="下载后自动入库" hint="任务成功后自动写入素材库，关闭则仅落盘不登记。">
+      <el-switch v-model="model['download.auto_add_to_library']" :disabled="disabled" />
+    </SettingField>
+
+    <SettingField label="无水印解析" hint="支持时优先使用无水印地址，解析失败会自动回退到原地址。">
+      <el-switch v-model="model['download.remove_watermark']" :disabled="disabled" />
+    </SettingField>
+
+    <SettingField label="自定义 UA" hint="留空表示使用内置默认 User-Agent。">
+      <el-input
+        v-model="userAgent"
+        :disabled="disabled"
+        placeholder="留空使用内置默认 UA"
+        clearable
+      />
+    </SettingField>
+
+    <SettingField label="B站 Cookie" hint="仅本地保存，不会上传；用于拉取高清晰度资源。">
+      <el-input
+        v-model="cookieBilibili"
+        type="textarea"
+        :rows="3"
+        :disabled="disabled"
+        placeholder="SESSDATA=…; bili_jct=…"
+      />
+      <p class="privacy-tip">
+        <el-icon><Lock /></el-icon>
+        <span>Cookie 仅本地保存，不会上传到任何服务器；请勿分享给他人。</span>
+      </p>
+    </SettingField>
+
+    <SettingField label="抖音 Cookie" hint="仅本地保存，不会上传；用于解析需要登录的内容。">
+      <el-input
+        v-model="cookieDouyin"
+        type="textarea"
+        :rows="3"
+        :disabled="disabled"
+        placeholder="sessionid=…; ttwid=…"
+      />
+      <p class="privacy-tip">
+        <el-icon><Lock /></el-icon>
+        <span>Cookie 仅本地保存，不会上传到任何服务器；请勿分享给他人。</span>
+      </p>
+    </SettingField>
+
+    <SettingField label="素材库默认分类" hint="本地导入 / 下载入库时未指定分类则使用该分类。">
+      <el-select
+        v-if="!categoryFailed"
+        v-model="model['library.default_category_id']"
+        :disabled="disabled"
+        filterable
+        placeholder="选择默认分类"
+        class="ctrl-md"
+      >
+        <el-option
+          v-for="item in categories"
+          :key="item.id"
+          :label="item.name"
+          :value="item.id"
+        />
+      </el-select>
+      <el-input-number
+        v-else
+        v-model="model['library.default_category_id']"
+        :min="0"
+        :disabled="disabled"
+      />
+      <p v-if="categoryFailed" class="ctrl-hint">分类列表加载失败，可直接填写分类 ID。</p>
+    </SettingField>
+
+    <SettingField label="启动时校验素材" hint="启动后扫描素材库，标记文件丢失或损坏的记录。">
+      <el-switch v-model="model['library.auto_scan_on_start']" :disabled="disabled" />
+    </SettingField>
+  </SettingsSection>
+</template>
+
+<style scoped>
+.ctrl-md {
+  width: 260px;
+  max-width: 100%;
+}
+
+.ctrl-hint {
+  font-size: 12px;
+  color: var(--accent-amber);
+}
+
+.privacy-tip {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.privacy-tip .el-icon {
+  color: var(--accent-emerald);
+}
+</style>

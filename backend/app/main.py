@@ -1,0 +1,180 @@
+"""FastAPI 应用入口。
+
+启动：`python -m app.main` 或 `uvicorn app.main:app --reload`
+文档：http://127.0.0.1:8000/docs
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+import uuid
+from contextlib import asynccontextmanager
+from pathlib import Path
+
+from fastapi import FastAPI, Request
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+
+from app.api.v1 import api_router
+from app.core.config import config
+from app.core.errors import register_exception_handlers
+from app.core.logging import setup_logging
+from app.db.session import dispose_engine, init_db
+from app.tasks import broker
+from app.tasks.events import bus
+
+logger = logging.getLogger(__name__)
+
+STARTED_AT = time.time()
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    setup_logging()
+    logger.info("=== %s v%s 启动中 ===", config.app_name, config.version)
+
+    # 数据层
+    init_db()
+
+    # 任务执行引擎
+    mode = broker.resolve_mode()
+    logger.info("任务执行引擎：%s", mode)
+
+    # WebSocket 事件总线：Celery 模式下经 Redis 跨进程转发
+    bus.bind_loop(asyncio.get_running_loop())
+    if mode == "celery":
+        client = broker.redis_client()
+        if client is not None:
+            try:
+                import redis.asyncio as aioredis
+
+                async_client = aioredis.from_url(config.redis_url, decode_responses=True)
+                bus.enable_redis(async_client)
+                await bus.start_redis_listener()
+            except Exception:  # noqa: BLE001 - 事件转发失败不影响任务执行
+                logger.warning("Redis 事件转发初始化失败，仅支持进程内进度推送", exc_info=True)
+
+    logger.info("服务就绪：http://%s:%s/docs", config.host, config.port)
+    try:
+        yield
+    finally:
+        await bus.stop_redis_listener()
+        broker.shutdown_executor(wait=False)
+        dispose_engine()
+        logger.info("=== 服务已停止 ===")
+
+
+app = FastAPI(
+    title="创作者多功能工作台 API",
+    description=(
+        "面向 B站/抖音创作者的轻量化本地创作工作台后端。\n\n"
+        "接口契约见 `docs/API.md`。所有业务接口统一返回 "
+        "`{code, message, data, request_id}` 结构。"
+    ),
+    version=config.version,
+    lifespan=lifespan,
+    docs_url="/docs",
+    redoc_url="/redoc",
+    openapi_url="/api/v1/openapi.json",
+)
+
+# 本地桌面应用：仅监听回环地址，无需严格 CORS，但保留 Vite 开发态端口
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=[
+        "http://127.0.0.1:5173",
+        "http://localhost:5173",
+        "http://127.0.0.1:8000",
+        f"http://{config.host}:{config.port}",
+    ],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    expose_headers=["X-Request-Id"],
+)
+
+
+@app.middleware("http")
+async def request_context(request: Request, call_next):
+    """注入 request_id 并记录访问日志。"""
+    request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex
+    request.state.request_id = request_id
+    started = time.perf_counter()
+    response = await call_next(request)
+    elapsed = (time.perf_counter() - started) * 1000
+    response.headers["X-Request-Id"] = request_id
+    if not request.url.path.startswith(("/docs", "/redoc", "/api/v1/openapi.json")):
+        logger.debug("%s %s -> %s (%.0fms)", request.method, request.url.path, response.status_code, elapsed)
+    return response
+
+
+register_exception_handlers(app)
+app.include_router(api_router, prefix="/api/v1")
+
+
+@app.get("/api/v1/system/uptime", include_in_schema=False)
+async def uptime() -> dict:
+    return {"uptime": round(time.time() - STARTED_AT, 1)}
+
+
+# --------------------------------------------------------------------------
+# 前端静态资源（Vue3 构建产物）
+# --------------------------------------------------------------------------
+
+_dist = config.frontend_dist
+if _dist.exists():
+    app.mount("/assets", StaticFiles(directory=str(_dist / "assets")), name="assets")
+
+    @app.get("/favicon.ico", include_in_schema=False)
+    async def favicon():
+        icon = _dist / "favicon.ico"
+        if icon.exists():
+            return FileResponse(icon)
+        return JSONResponse(status_code=204, content=None)
+
+    @app.get("/", include_in_schema=False)
+    async def index():
+        return FileResponse(_dist / "index.html")
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    async def spa_fallback(full_path: str):
+        """前端路由回退：非 /api 路径一律返回 index.html。"""
+        if full_path.startswith(("api/", "docs", "redoc")):
+            return JSONResponse(status_code=404, content={"code": 10002, "message": "接口不存在", "data": None})
+        candidate = _dist / full_path
+        if candidate.is_file():
+            return FileResponse(candidate)
+        return FileResponse(_dist / "index.html")
+else:
+    @app.get("/", include_in_schema=False)
+    async def index_placeholder() -> dict:
+        return {
+            "code": 0,
+            "message": "ok",
+            "data": {
+                "hint": "前端尚未构建。请在 frontend 目录执行 npm install && npm run build，或使用 npm run dev 开发。",
+                "docs": "/docs",
+                "api_prefix": "/api/v1",
+                "frontend_dist": str(_dist),
+            },
+            "request_id": "-",
+        }
+
+
+def main() -> None:
+    import uvicorn
+
+    uvicorn.run(
+        "app.main:app",
+        host=config.host,
+        port=config.port,
+        reload=config.debug,
+        log_level="debug" if config.debug else "info",
+    )
+
+
+if __name__ == "__main__":
+    main()

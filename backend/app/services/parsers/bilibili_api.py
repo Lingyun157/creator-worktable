@@ -1,0 +1,546 @@
+"""B站原生解析器：直接调用 B站公开 Web API，不依赖 yt-dlp。
+
+## 为什么需要它
+
+yt-dlp 的 B站适配在部分网络环境会被风控拦截（HTTP 412 Precondition Failed），
+而 B站的公开接口 `x/web-interface/view` 与 `x/player/playurl` 在**无 Cookie** 情况下
+仍可正常访问，能返回标题、作者、封面、时长、分P 与**渐进式 MP4 直链**。
+
+优势：
+- 无需登录凭证即可工作，实测最高可拿到 **720P**（qn=64），直链为完整 mp4；
+- 渐进式 MP4 不需要 ffmpeg 合流，因此在未安装 ffmpeg 的机器上也能真实下载；
+- 请求量小、解析耗时通常 < 1s（PRD 5.1-1 要求 ≤2s）。
+
+## 降级链
+
+`原生 API → yt-dlp → 模拟模式`，任何一环成功即返回真实数据，
+全部失败才降级为模拟结果并保留失败原因。
+"""
+
+from __future__ import annotations
+
+import logging
+import re
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import httpx
+
+from app.core.constants import ContentType, ErrorCode, MediaType, Platform, QualityCode
+from app.core.errors import AppError
+from app.services.parsers.base import (
+    BaseParser,
+    ParseItem,
+    ParseQuality,
+    ParseResult,
+    format_qualities_from_formats,
+)
+
+logger = logging.getLogger(__name__)
+
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+)
+BASE_HEADERS = {"User-Agent": UA, "Referer": "https://www.bilibili.com/"}
+
+VIEW_API = "https://api.bilibili.com/x/web-interface/view"
+PLAYURL_API = "https://api.bilibili.com/x/player/playurl"
+SEASON_API = "https://api.bilibili.com/x/polymer/web-space/seasons_archives_list"
+
+#: B站清晰度代码 -> 统一 QualityCode
+QN_TO_QUALITY: dict[int, str] = {
+    127: QualityCode.Q4K,   # 8K
+    126: QualityCode.Q4K,   # 杜比视界
+    125: QualityCode.Q4K,   # HDR
+    120: QualityCode.Q4K,   # 4K
+    116: QualityCode.Q1080P,  # 1080P60
+    112: QualityCode.Q1080P,  # 1080P+
+    80: QualityCode.Q1080P,
+    74: QualityCode.Q720P,  # 720P60
+    64: QualityCode.Q720P,
+    32: QualityCode.Q480P,
+    16: QualityCode.Q360P,
+}
+
+#: 统一 QualityCode -> 首选 B站 qn（服务端会按权限自动降级）
+QUALITY_TO_QN: dict[str, int] = {
+    QualityCode.ORIGINAL: 127,
+    QualityCode.Q4K: 120,
+    QualityCode.Q1080P: 80,
+    QualityCode.Q720P: 64,
+    QualityCode.Q480P: 32,
+    QualityCode.Q360P: 16,
+    QualityCode.AUDIO_ONLY: 64,
+}
+
+QUALITY_LABELS: dict[int, str] = {
+    127: "8K 超高清",
+    126: "杜比视界",
+    125: "HDR 真彩",
+    120: "4K 超清",
+    116: "1080P60",
+    112: "1080P+",
+    80: "1080P 高清",
+    74: "720P60",
+    64: "720P 准高清",
+    32: "480P 清晰",
+    16: "360P 流畅",
+}
+
+
+class BilibiliApiError(RuntimeError):
+    """原生接口不可用（网络异常 / 接口变更 / 内容不可访问）。"""
+
+
+# --------------------------------------------------------------------------
+# HTTP 客户端
+# --------------------------------------------------------------------------
+
+
+class BilibiliApiClient:
+    def __init__(self, *, cookies: str | None = None, timeout: int = 15) -> None:
+        headers = dict(BASE_HEADERS)
+        if cookies:
+            headers["Cookie"] = cookies
+        self._client = httpx.Client(timeout=timeout, follow_redirects=True, headers=headers)
+
+    def close(self) -> None:
+        self._client.close()
+
+    def __enter__(self) -> "BilibiliApiClient":
+        return self
+
+    def __exit__(self, *_exc: object) -> None:
+        self.close()
+
+    def _get_json(self, url: str, params: dict[str, Any]) -> dict[str, Any]:
+        try:
+            resp = self._client.get(url, params=params)
+        except httpx.HTTPError as exc:
+            raise BilibiliApiError(f"请求失败：{exc}") from exc
+        if resp.status_code != 200:
+            raise BilibiliApiError(f"接口返回 HTTP {resp.status_code}")
+        try:
+            payload = resp.json()
+        except ValueError as exc:
+            raise BilibiliApiError("接口返回内容无法解析") from exc
+
+        code = payload.get("code")
+        if code == 0:
+            return payload.get("data") or {}
+
+        message = payload.get("message") or f"code={code}"
+        # B站 业务码 -> 统一错误码：确定性的结论直接上抛，不做降级重试
+        if code in (-404, 62002, 62003):
+            raise AppError(ErrorCode.PARSE_NOT_FOUND, f"作品不存在或已被删除（{message}）")
+        if code in (-403, -10403, 62004, 62005):
+            raise AppError(ErrorCode.PARSE_FORBIDDEN, f"该内容需要登录或存在访问权限限制（{message}）")
+        if code in (-400, -412):
+            raise AppError(ErrorCode.INVALID_URL, f"链接无法被平台识别（{message}）")
+        raise BilibiliApiError(f"接口返回异常：{message}")
+
+    # ---------- 接口封装 ----------
+
+    def view(self, bvid: str) -> dict[str, Any]:
+        return self._get_json(VIEW_API, {"bvid": bvid})
+
+    def view_by_aid(self, aid: int) -> dict[str, Any]:
+        return self._get_json(VIEW_API, {"aid": aid})
+
+    def playurl(self, *, bvid: str, cid: int, qn: int = 127) -> dict[str, Any]:
+        """取播放地址。fnval=0 返回渐进式 MP4（单文件，无需 ffmpeg 合流）。"""
+        return self._get_json(
+            PLAYURL_API,
+            {"bvid": bvid, "cid": cid, "qn": qn, "fnval": 0, "fourk": 1},
+        )
+
+    def season_archives(self, *, mid: int, season_id: int, page: int = 1, page_size: int = 30) -> dict[str, Any]:
+        return self._get_json(
+            SEASON_API,
+            {"mid": mid, "season_id": season_id, "page_num": page, "page_size": page_size},
+        )
+
+
+# --------------------------------------------------------------------------
+# 解析器
+# --------------------------------------------------------------------------
+
+
+class BilibiliApiParser(BaseParser):
+    """基于公开 Web API 的 B站解析器。"""
+
+    platform = Platform.BILIBILI
+    url_patterns = (r"bilibili\.com", r"b23\.tv", r"acg\.tv", r"bilibili\.tv")
+    id_patterns = (
+        r"(BV[0-9A-Za-z]{10})",
+        r"/video/av(\d+)",
+        r"[?&]bvid=(BV[0-9A-Za-z]{10})",
+        r"b23\.tv/([0-9A-Za-z]+)",
+    )
+
+    def __init__(self, *, cookies: str | None = None, timeout: int = 15) -> None:
+        self.cookies = cookies
+        self.timeout = timeout
+
+    # ---------- 主入口 ----------
+
+    def parse(self, url: str, *, expand_collection: bool = True) -> ParseResult:
+        self._ensure_supported(url)
+        bvid = self._extract_bvid(url)
+        if not bvid:
+            raise BilibiliApiError("无法从链接中识别 BV 号")
+
+        with BilibiliApiClient(cookies=self.cookies, timeout=self.timeout) as client:
+            try:
+                data = client.view(bvid)
+            except AppError:
+                raise
+            except BilibiliApiError as exc:
+                raise BilibiliApiError(str(exc)) from exc
+            return self._build(client, url, data, expand_collection=expand_collection)
+
+    # ---------- 组装 ----------
+
+    def _build(
+        self,
+        client: BilibiliApiClient,
+        url: str,
+        data: dict[str, Any],
+        *,
+        expand_collection: bool,
+    ) -> ParseResult:
+        bvid = data.get("bvid") or ""
+        aid = data.get("aid")
+        pages = data.get("pages") or []
+        owner = data.get("owner") or {}
+        is_multi = len(pages) > 1
+
+        items: list[ParseItem] = []
+        for page in pages or [{}]:
+            cid = page.get("cid") or data.get("cid")
+            index = int(page.get("page") or 1)
+            title = page.get("part") if is_multi else data.get("title")
+            item_url = f"https://www.bilibili.com/video/{bvid}" + (f"?p={index}" if is_multi else "")
+            qualities = self._qualities(client, bvid=bvid, cid=cid)
+            items.append(
+                ParseItem(
+                    item_id=f"{bvid}_p{index}" if is_multi else bvid,
+                    index=index,
+                    title=title or data.get("title") or "未命名素材",
+                    url=item_url,
+                    duration=float(page.get("duration") or data.get("duration") or 0) or None,
+                    cover_url=data.get("pic"),
+                    qualities=qualities,
+                    available_media_types=[MediaType.VIDEO, MediaType.AUDIO, MediaType.IMAGE],
+                    watermark_free=True,
+                    extra={
+                        "bvid": bvid,
+                        "aid": aid,
+                        "cid": cid,
+                        "qn": 127,
+                        "native": "bilibili",
+                    },
+                )
+            )
+            if not expand_collection and len(items) >= 20:
+                break
+
+        if not items:
+            raise BilibiliApiError("未获取到任何可下载的分P")
+
+        first = items[0]
+        return ParseResult(
+            platform=Platform.BILIBILI,
+            url=url,
+            content_id=bvid,
+            content_type=ContentType.PART if is_multi else ContentType.VIDEO,
+            title=data.get("title") or "未命名素材",
+            author_name=owner.get("name") or "",
+            author_id=str(owner.get("mid") or ""),
+            author_avatar=owner.get("face") or "",
+            cover_url=data.get("pic"),
+            duration=float(data.get("duration") or 0) or None,
+            description=(data.get("desc") or "")[:2000],
+            is_collection=is_multi,
+            items=items,
+            is_mock=False,
+            parse_source="bilibili-api",
+        )
+
+    def _qualities(self, client: BilibiliApiClient, *, bvid: str, cid: int | None) -> list[ParseQuality]:
+        """把 accept_quality / accept_description 映射成统一清晰度列表。"""
+        if not cid:
+            return [ParseQuality(code=QualityCode.ORIGINAL, label="原画质", format="mp4")]
+        try:
+            play = client.playurl(bvid=bvid, cid=int(cid), qn=127)
+        except (BilibiliApiError, AppError) as exc:
+            logger.debug("playurl 探测清晰度失败，回退默认档位：%s", exc)
+            return [ParseQuality(code=QualityCode.ORIGINAL, label="原画质", format="mp4")]
+
+        accepted = play.get("accept_quality") or []
+        descriptions = play.get("accept_description") or []
+        durl = play.get("durl") or []
+        size_by_qn = {}
+        for seg in durl:
+            size_by_qn[play.get("quality")] = seg.get("size")
+
+        out: list[ParseQuality] = [
+            ParseQuality(code=QualityCode.ORIGINAL, label="原画质（平台最高可用）", format="mp4")
+        ]
+        seen: set[str] = set()
+        for pos, qn in enumerate(accepted):
+            code = QN_TO_QUALITY.get(int(qn))
+            if not code or code in seen:
+                continue
+            seen.add(code)
+            label = (
+                descriptions[pos]
+                if pos < len(descriptions)
+                else QUALITY_LABELS.get(int(qn), f"{qn}P")
+            )
+            out.append(
+                ParseQuality(
+                    code=code,
+                    label=str(label),
+                    format="mp4",
+                    size=size_by_qn.get(int(qn)),
+                )
+            )
+        return out
+
+    # ---------- 工具 ----------
+
+    def _extract_bvid(self, url: str) -> str | None:
+        m = re.search(r"(BV[0-9A-Za-z]{10})", url)
+        return m.group(1) if m else None
+
+
+# --------------------------------------------------------------------------
+# 下载
+# --------------------------------------------------------------------------
+
+
+_BVID_RE = re.compile(r"(BV[0-9A-Za-z]{10})")
+
+
+def resolve_bvid_cid(
+    *,
+    url: str = "",
+    content_id: str = "",
+    item_index: int | None = None,
+    cookies: str | None = None,
+    timeout: int = 15,
+) -> tuple[str | None, int | None]:
+    """从链接/内容 ID 兜底解析出 `(bvid, cid)`。
+
+    用于历史下载记录（`item_extra` 为空）也能走原生直连通道：
+    先正则取 BV 号，再调 view 接口按分P序号取出 cid。
+    """
+    match = _BVID_RE.search(str(url or "")) or _BVID_RE.search(str(content_id or ""))
+    if not match:
+        return None, None
+    bvid = match.group(1)
+
+    try:
+        with BilibiliApiClient(cookies=cookies, timeout=timeout) as client:
+            data = client.view(bvid)
+    except Exception as exc:  # noqa: BLE001 - 兜底失败则交回调用方决定
+        logger.debug("兜底解析 bvid=%s 的 cid 失败：%s", bvid, exc)
+        return bvid, None
+
+    pages = data.get("pages") or []
+    page = None
+    if pages:
+        wanted = int(item_index or 1)
+        page = next((p for p in pages if int(p.get("page") or 1) == wanted), None) or pages[0]
+    cid = (page or {}).get("cid") or data.get("cid")
+    try:
+        return bvid, int(cid) if cid else None
+    except (TypeError, ValueError):
+        return bvid, None
+
+
+def resolve_play_url(    *,
+    bvid: str,
+    cid: int,
+    quality: str = QualityCode.ORIGINAL,
+    cookies: str | None = None,
+    timeout: int = 15,
+) -> tuple[str, int, int]:
+    """解析出可直连下载的 mp4 地址。
+
+    返回 `(下载地址, 实际清晰度 qn, 文件大小字节)`。
+    B站会按账号权限自动降级，因此实际 qn 可能低于请求值。
+    """
+    qn = QUALITY_TO_QN.get(quality, 127)
+    with BilibiliApiClient(cookies=cookies, timeout=timeout) as client:
+        play = client.playurl(bvid=bvid, cid=cid, qn=qn)
+
+    durl = play.get("durl") or []
+    if not durl:
+        raise BilibiliApiError("接口未返回可下载的视频流（可能需要在设置中配置 Cookie）")
+
+    segment = durl[0]
+    url = segment.get("url")
+    if not url:
+        raise BilibiliApiError("接口返回的下载地址为空")
+
+    # 多段（少见）：只有安装了 ffmpeg 才能合并，这里明确报错而不是静默取第一段
+    if len(durl) > 1:
+        raise BilibiliApiError(
+            f"该素材被拆分为 {len(durl)} 段，需要 ffmpeg 合并后才能下载；"
+            "请在「设置 → 外部工具」中配置 ffmpeg 后重试"
+        )
+
+    return str(url), int(play.get("quality") or qn), int(segment.get("size") or 0)
+
+
+def download_progressive(
+    *,
+    bvid: str,
+    cid: int,
+    target: Path,
+    quality: str = QualityCode.ORIGINAL,
+    cookies: str | None = None,
+    timeout: int = 15,
+    on_progress: Callable[[float, int, int, int | None, float | None], None] | None = None,
+    check_control: Callable[[], None] | None = None,
+    max_attempts: int = 6,
+) -> tuple[Path, str, int]:
+    """下载渐进式 MP4，支持**断点续传**。
+
+    B站 CDN 会在长连接传输中途主动断开（实测 51.9MB 的文件在 22MB 处被拒绝），
+    因此这里按 HTTP Range 续传：连接中断后从已收到的字节位置重新请求，
+    直到文件完整或重试次数耗尽。每次重试都会重新解析直链（CDN 地址带时效签名）。
+
+    返回 `(落盘路径, 实际清晰度 code, 字节数)`。
+    """
+    import time
+
+    url, qn, declared_size = resolve_play_url(
+        bvid=bvid, cid=cid, quality=quality, cookies=cookies, timeout=timeout
+    )
+    actual_quality = QN_TO_QUALITY.get(qn, QualityCode.ORIGINAL)
+    target.parent.mkdir(parents=True, exist_ok=True)
+
+    base_headers = dict(BASE_HEADERS)
+    if cookies:
+        base_headers["Cookie"] = cookies
+
+    received = 0
+    total = declared_size or 0
+    started = time.time()
+    last_error: Exception | None = None
+
+    def report(final: bool = False) -> None:
+        if not on_progress:
+            return
+        elapsed = max(time.time() - started, 1e-6)
+        speed = int(received / elapsed)
+        if final:
+            on_progress(100.0, received, received or total, None, None)
+            return
+        percent = (received / total * 100) if total else 0.0
+        eta = ((total - received) / speed) if (total and speed) else None
+        on_progress(percent, received, total, speed, eta)
+
+    # 下载用较大的超时：connect 用 timeout，read 给 2 倍（CDN 长连接读数据较慢）
+    with httpx.Client(
+        timeout=httpx.Timeout(float(timeout), read=float(timeout) * 2.0),
+        follow_redirects=True,
+    ) as client:
+        with target.open("wb") as fh:
+            for attempt in range(1, max_attempts + 1):
+                headers = dict(base_headers)
+                resume_from = received
+                if resume_from:
+                    headers["Range"] = f"bytes={resume_from}-"
+
+                try:
+                    with client.stream("GET", url, headers=headers) as resp:
+                        if resp.status_code == 416:
+                            # 已下载完毕（或断点越界）
+                            break
+                        if resp.status_code not in (200, 206):
+                            raise BilibiliApiError(f"下载地址返回 HTTP {resp.status_code}")
+
+                        if resp.status_code == 200 and resume_from:
+                            # 服务端忽略了 Range：只能从头再来
+                            logger.warning("CDN 忽略 Range 请求，重启下载（已丢弃 %d 字节）", resume_from)
+                            fh.seek(0)
+                            fh.truncate()
+                            received = 0
+
+                        declared = int(resp.headers.get("content-length") or 0)
+                        if declared:
+                            total = received + declared if resp.status_code == 206 else declared
+
+                        for chunk in resp.iter_bytes(1024 * 256):
+                            if check_control is not None:
+                                check_control()
+                            if not chunk:
+                                continue
+                            fh.write(chunk)
+                            received += len(chunk)
+                            report()
+
+                    # 正常读完
+                    if total and received < total:
+                        raise BilibiliApiError(
+                            f"连接提前关闭（收到 {received} / 期望 {total} 字节）"
+                        )
+                    break
+                except (httpx.HTTPError, BilibiliApiError) as exc:
+                    last_error = exc
+                    if check_control is not None:
+                        check_control()  # 取消/暂停优先于重试
+                    if attempt >= max_attempts:
+                        break
+                    backoff = min(2 ** (attempt - 1), 8)
+                    logger.warning(
+                        "下载中断（第 %d/%d 次，已收到 %.1f MB）：%s；%.0fs 后从断点续传",
+                        attempt, max_attempts, received / 1048576, exc, backoff,
+                    )
+                    time.sleep(backoff)
+                    # 重新解析直链：CDN 地址带时效签名，长时间重试后可能已失效
+                    try:
+                        url, _, _ = resolve_play_url(
+                            bvid=bvid, cid=cid, quality=quality, cookies=cookies, timeout=timeout
+                        )
+                    except Exception:  # noqa: BLE001 - 重解析失败则继续用旧地址尝试
+                        logger.debug("重新解析直链失败，沿用旧地址", exc_info=True)
+
+    if total and received < total:
+        raise BilibiliApiError(
+            f"下载未完成：已获取 {received / 1048576:.1f} MB / 共 {total / 1048576:.1f} MB"
+            f"（网络中断且续传失败，最后错误：{last_error}）"
+        )
+    if received == 0:
+        raise BilibiliApiError(f"下载失败：未获取到任何数据（最后错误：{last_error}）")
+
+    report(final=True)
+    return target, actual_quality, received
+
+
+def is_available(*, timeout: int = 8) -> bool:
+    """轻量探测原生接口是否可用（用于工具/设置页展示）。"""
+    try:
+        with BilibiliApiClient(timeout=timeout) as client:
+            client.view("BV1GJ411x7h7")
+        return True
+    except Exception:  # noqa: BLE001 - 探测失败一律视为不可用
+        return False
+
+
+__all__ = [
+    "BilibiliApiClient",
+    "BilibiliApiError",
+    "BilibiliApiParser",
+    "QN_TO_QUALITY",
+    "QUALITY_TO_QN",
+    "download_progressive",
+    "is_available",
+    "resolve_play_url",
+]

@@ -1,0 +1,19 @@
+.dashboard__row {
+  display: grid;
+  gap: var(--sp-4);
+}
+
+.dashboard__row--charts {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.dashboard__row--bottom {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+}
+
+@media (max-width: 1180px) {
+  .dashboard__row--charts,
+  .dashboard__row--bottom {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

@@ -1,0 +1,25 @@
+.filters {
+  flex-wrap: wrap;
+  justify-content: flex-start;
+  row-gap: var(--sp-2);
+}
+
+.filters__keyword {
+  width: 240px;
+}
+
+.filters__item {
+  width: 148px;
+}
+
+.filters__date {
+  width: 254px;
+}
+
+.filters__sort {
+  width: 136px;
+}
+
+.filters__order {
+  width: 96px;
+}

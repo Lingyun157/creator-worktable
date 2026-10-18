@@ -1,0 +1,9 @@
+.library__tabs {
+  margin-bottom: calc(-1 * var(--sp-2));
+}
+
+.tab-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}

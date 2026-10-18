@@ -1,0 +1,11 @@
+.row-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0;
+}
+
+.row-actions :deep(.el-button) {
+  margin-left: 0;
+  padding: 2px 5px;
+}

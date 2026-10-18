@@ -1,0 +1,20 @@
+.batch-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-wrap: wrap;
+  margin: 0 var(--sp-5);
+  padding: var(--sp-2) var(--sp-3);
+  border-radius: var(--r-md);
+  background: var(--brand-primary-soft);
+  border: 1px solid var(--brand-primary-fade);
+}
+
+.batch-bar__count {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.batch-bar__count strong {
+  color: var(--brand-primary);
+}

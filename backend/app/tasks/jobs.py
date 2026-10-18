@@ -1,0 +1,1304 @@
+"""各类任务的实际执行逻辑。
+
+每个 handler 接收 `(TaskContext, params)`，返回结果字典（写入 Task.result）。
+handler 内部频繁调用 `ctx.progress()` 与 `ctx.check_control()` 以支持实时进度、
+暂停与取消。
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+import shutil
+import subprocess
+import zipfile
+from datetime import datetime
+from pathlib import Path
+from typing import Any
+
+import httpx
+from sqlalchemy import select
+
+from app.core.config import config
+from app.core.constants import (
+    MEDIA_TYPE_NAMES,
+    PLATFORM_NAMES,
+    ErrorCode,
+    MediaType,
+    Platform,
+    QualityCode,
+    TaskStatus,
+)
+from app.core.errors import AppError, tool_unavailable, validation_error
+from app.core.utils import (
+    disk_usage_info,
+    ensure_dir,
+    human_size,
+    render_naming_template,
+    unique_path,
+    validate_target_dir,
+)
+from app.db.models import Backup, DownloadRecord, Material
+from app.services import media as media_service
+from app.services.dedup_service import DedupService
+from app.services.material_service import MaterialService
+from app.services.settings_service import SettingsService
+from app.tasks.runner import TaskCanceledError, TaskContext
+
+logger = logging.getLogger(__name__)
+
+# 清晰度 -> 最大高度（yt-dlp 的 height 过滤）
+QUALITY_HEIGHT = {
+    QualityCode.ORIGINAL: None,
+    QualityCode.Q4K: 2160,
+    QualityCode.Q1080P: 1080,
+    QualityCode.Q720P: 720,
+    QualityCode.Q480P: 480,
+    QualityCode.Q360P: 360,
+}
+
+
+# ==========================================================================
+# 下载
+# ==========================================================================
+
+
+def _friendly_download_error(raw: str) -> str:
+    """把 yt-dlp 的原始错误翻译成用户能据此行动的中文提示。"""
+    message = f"下载失败：{raw}"
+    lowered = raw.lower()
+    if "412" in raw or "precondition failed" in lowered:
+        return (
+            f"{message}\n平台风控拦截（HTTP 412）：请在「设置 → 下载」中填写对应平台的 Cookie "
+            "（浏览器登录后复制）并重试。"
+        )
+    if "403" in raw or "forbidden" in lowered:
+        return f"{message}\n平台拒绝访问（403）：可能需要登录凭证（Cookie）或该内容有访问限制。"
+    if "404" in raw or "not found" in lowered:
+        return f"{message}\n作品可能已被删除或链接已失效。"
+    if "timed out" in lowered or "timeout" in lowered:
+        return f"{message}\n网络超时，请检查网络后重试。"
+    return message
+
+
+def _try_native_video_download(
+    ctx: TaskContext,
+    record: DownloadRecord | None,
+    params: dict[str, Any],
+    target_dir: Path,
+    name: str,
+    quality: str,
+    cookies: str | None,
+    timeout: int,
+    platform: str,
+    media_type: str,
+) -> tuple[dict[str, Any] | None, str | None]:
+    """尝试走原生平台通道下载视频。
+
+    返回 `(结果字典 | None, 原生通道失败原因 | None)`：
+    - 不适用（非 B站/抖音 / 非视频 / 缺少内部标识）→ `(None, None)`，静默交给 yt-dlp；
+    - 适用但失败 → `(None, 原因)`，原因会并入最终错误信息，避免把 yt-dlp 的
+      二次失败当成根因上报（例如真实原因是 CDN 断流，却被报成 412 风控）。
+    """
+    if media_type != MediaType.VIDEO:
+        return None, None
+
+    # 模拟模式（离线演示 / 自动化测试）下绝不发起真实网络请求。
+    # 这条守卫必须在最前面：下面的 BV 号兜底反查即使 item_extra 为空也会命中，
+    # 若不拦住，MOCK_MODE 下依然会真实下载上百 MB 的视频。
+    if config.mock_mode:
+        return None, None
+
+    extra = params.get("item_extra") or {}
+    native = extra.get("native")
+
+    # ---- B站原生通道 ----
+    if platform == Platform.BILIBILI:
+        from app.services.parsers import bilibili_api
+
+        bvid = extra.get("bvid")
+        cid = extra.get("cid")
+
+        # 兜底：历史记录 / 无 item_extra 时，按 BV 号反查 cid，避免白白降级到 yt-dlp
+        if not (bvid and cid):
+            fallback_bvid, fallback_cid = bilibili_api.resolve_bvid_cid(
+                url=str(params.get("url") or ""),
+                content_id=str(params.get("content_id") or ""),
+                item_index=params.get("item_index"),
+                cookies=cookies,
+                timeout=timeout,
+            )
+            bvid = bvid or fallback_bvid
+            cid = cid or fallback_cid
+            if bvid and not cid:
+                logger.warning("B站原生通道：已识别 %s 但未能取到 cid，降级 yt-dlp", bvid)
+
+        if bvid and cid:
+            target = target_dir / f"{name}.mp4"
+
+            def on_progress(percent: float, done: int, total: int, speed: int | None, eta: float | None) -> None:
+                ctx.progress(percent, downloaded_bytes=done, total_bytes=total, speed=speed, eta=eta)
+                if record is not None:
+                    record.progress = ctx.task.progress
+
+            try:
+                ctx.progress(1, title="正在解析 B站 播放地址")
+                path, actual_quality, size = bilibili_api.download_progressive(
+                    bvid=str(bvid),
+                    cid=int(cid),
+                    target=target,
+                    quality=quality,
+                    cookies=cookies,
+                    timeout=timeout,
+                    on_progress=on_progress,
+                    check_control=ctx.check_control,
+                )
+            except (AppError, TaskCanceledError):
+                raise
+            except Exception as exc:  # noqa: BLE001 - 原生通道失败时降级到 yt-dlp
+                reason = str(exc)
+                logger.warning("B站原生下载失败，尝试 yt-dlp：%s", reason)
+                return None, reason
+
+            logger.info("B站原生下载完成：%s（%d 字节，清晰度 %s）", path.name, size, actual_quality)
+            return _finalize_download(ctx, record, params, path, actual_quality), None
+
+    # ---- 抖音原生通道 ----
+    if platform == Platform.DOUYIN and native == "douyin" and extra.get("direct_url"):
+        from app.services.parsers import douyin_api
+
+        target = target_dir / f"{name}.mp4"
+
+        def on_progress(percent: float, done: int, total: int, speed: int | None, eta: float | None) -> None:
+            ctx.progress(percent, downloaded_bytes=done, total_bytes=total, speed=speed, eta=eta)
+            if record is not None:
+                record.progress = ctx.task.progress
+
+        try:
+            ctx.progress(1, title="正在下载抖音视频（无水印）")
+            path, size = douyin_api.download_direct(
+                direct_url=str(extra["direct_url"]),
+                target=target,
+                cookies=cookies,
+                timeout=timeout,
+                on_progress=on_progress,
+                check_control=ctx.check_control,
+            )
+        except (AppError, TaskCanceledError):
+            raise
+        except Exception as exc:  # noqa: BLE001 - 原生通道失败时降级到 yt-dlp
+            reason = str(exc)
+            logger.warning("抖音原生下载失败，尝试 yt-dlp：%s", reason)
+            return None, reason
+
+        logger.info("抖音原生下载完成：%s（%d 字节）", path.name, size)
+        return _finalize_download(ctx, record, params, path, quality), None
+
+    return None, None
+
+
+def handle_download(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    db = ctx.db
+    record: DownloadRecord | None = db.get(DownloadRecord, ctx.task.ref_id) if ctx.task.ref_id else None
+    settings = SettingsService(db)
+    materials = MaterialService(db)
+
+    media_type = params.get("media_type") or MediaType.VIDEO
+    quality = params.get("quality") or QualityCode.ORIGINAL
+    platform = params.get("platform") or Platform.LOCAL
+    author = params.get("author") or ""
+    title = params.get("item_title") or ctx.task.title or "未命名素材"
+
+    if record is not None:
+        record.status = TaskStatus.RUNNING
+        record.is_mock = False
+        db.flush()
+
+    target_dir = materials.resolve_target_dir(
+        platform=platform,
+        media_type=media_type,
+        category_id=params.get("category_id"),
+        save_dir=params.get("save_dir"),
+    )
+
+    template = params.get("naming_template") or settings.naming_template()
+    name, _unknown = render_naming_template(
+        template,
+        title=title,
+        author=author,
+        quality=quality,
+        platform=PLATFORM_NAMES.get(platform, ""),
+        index=params.get("item_index"),
+        content_id=params.get("content_id") or "",
+    )
+
+    item_url = params.get("url") or (record.url if record else "")
+    cookies = settings.get("download.cookie_bilibili" if platform == Platform.BILIBILI else "download.cookie_douyin")
+    user_agent = settings.get("download.user_agent")
+    timeout = settings.request_timeout()
+
+    if media_type == MediaType.IMAGE:
+        return _download_cover(ctx, record, params, target_dir, name)
+
+    # ① 原生通道：B站渐进式 MP4 直链（无需 ffmpeg 合流，实测最高 720P）
+    native_result, native_error = _try_native_video_download(
+        ctx, record, params, target_dir, name, quality, cookies, timeout, platform, media_type
+    )
+    if native_result is not None:
+        return native_result
+
+    from app.services.parsers import ytdlp
+
+    # ② 模拟模式：不产生伪造素材文件，明确标记 is_mock，避免污染素材库
+    if config.mock_mode or not ytdlp.is_available():
+        ctx.progress(100)
+        if record is not None:
+            record.status = TaskStatus.SUCCESS
+            record.quality = quality
+            record.progress = 100.0
+            record.finished_at = datetime.now()
+            record.is_mock = True
+            record.error_message = "模拟模式：未检测到可用的真实下载通道，未产生实际文件"
+            db.commit()
+        logger.warning("任务 %s 处于模拟模式（无可用真实下载通道）", ctx.task.id)
+        return {
+            "material_ids": [],
+            "output_paths": [],
+            "file_size": 0,
+            "is_mock": True,
+            "message": (
+                "模拟模式：未产生实际文件。B站可配置 Cookie 后使用原生通道；"
+                "抖音需要 Cookie，或在「设置」中配置 yt-dlp 路径。"
+            ),
+        }
+
+    if media_type == MediaType.AUDIO:
+        guessed_ext = "mp3"
+        fmt = "bestaudio/best"
+        extra_args = ["-x", "--audio-format", "mp3", "--audio-quality", "0"]
+    else:
+        guessed_ext = "mp4"
+        height = QUALITY_HEIGHT.get(quality)
+        fmt = (
+            f"bestvideo[height<={height}]+bestaudio/best[height<={height}]/best"
+            if height
+            else "bestvideo+bestaudio/best"
+        )
+        extra_args = ["--remux-video", "mp4"]
+
+    out_template = str(target_dir / f"{name}.%(ext)s")
+
+    def on_progress(percent: float, downloaded: int | None, total: int | None, speed: int | None, eta: float | None) -> None:
+        ctx.progress(
+            percent,
+            downloaded_bytes=downloaded or 0,
+            total_bytes=total or 0,
+            speed=speed,
+            eta=eta,
+        )
+        if record is not None:
+            record.progress = ctx.task.progress
+            db.flush()
+
+    try:
+        produced = ytdlp.download(
+            item_url,
+            out_template,
+            fmt=fmt,
+            timeout=timeout,
+            cookies=cookies,
+            user_agent=user_agent,
+            extra_args=extra_args,
+            on_progress=on_progress,
+            check_control=ctx.check_control,
+        )
+    except RuntimeError as exc:
+        message = _friendly_download_error(str(exc))
+        if native_error:
+            # 原生通道才是第一顺位的真实通道，其失败原因更有诊断价值
+            message = f"{message}\n（原生通道同样失败：{native_error}）"
+        raise AppError(ErrorCode.DOWNLOAD_FAILED, message) from exc
+
+    produced_path = Path(produced)
+    if not produced_path.exists():
+        raise AppError(ErrorCode.DOWNLOAD_FAILED, "下载完成但未找到产出文件")
+
+    final_path = produced_path
+    if produced_path.stem != name:
+        try:
+            final_path = unique_path(produced_path.with_name(f"{name}{produced_path.suffix}"))
+            produced_path.rename(final_path)
+        except OSError:
+            final_path = produced_path
+
+    return _finalize_download(ctx, record, params, final_path, quality)
+
+
+def _download_cover(
+    ctx: TaskContext,
+    record: DownloadRecord | None,
+    params: dict[str, Any],
+    target_dir: Path,
+    name: str,
+) -> dict[str, Any]:
+    """封面单独走 HTTP 下载（yt-dlp 不负责封面）。"""
+    db = ctx.db
+    cover_url = params.get("cover_url")
+    if not cover_url:
+        raise AppError(ErrorCode.DOWNLOAD_FAILED, "该素材没有可用的封面地址")
+
+    ext = ".jpg"
+    raw_ext = Path(cover_url.split("?")[0]).suffix.lower()
+    if raw_ext in {".jpg", ".jpeg", ".png", ".webp"}:
+        ext = raw_ext
+
+    out_path = unique_path(target_dir / f"{name}{ext}")
+    ctx.progress(10)
+    try:
+        with httpx.stream("GET", cover_url, timeout=30, follow_redirects=True) as resp:
+            resp.raise_for_status()
+            total = int(resp.headers.get("content-length") or 0)
+            downloaded = 0
+            with out_path.open("wb") as fh:
+                for chunk in resp.iter_bytes(64 * 1024):
+                    ctx.check_control()
+                    fh.write(chunk)
+                    downloaded += len(chunk)
+                    if total:
+                        ctx.progress(min(downloaded / total * 90 + 10, 99))
+    except httpx.HTTPError as exc:
+        raise AppError(ErrorCode.DOWNLOAD_FAILED, f"封面下载失败：{exc}") from exc
+
+    return _finalize_download(ctx, record, params, out_path, QualityCode.ORIGINAL, media_type=MediaType.IMAGE)
+
+
+def _finalize_download(
+    ctx: TaskContext,
+    record: DownloadRecord | None,
+    params: dict[str, Any],
+    path: Path,
+    quality: str,
+    media_type: str | None = None,
+) -> dict[str, Any]:
+    """下载后处理：探测元数据、生成封面、入库、更新记录。"""
+    db = ctx.db
+    settings = SettingsService(db)
+    materials = MaterialService(db)
+    resolved_type = media_type or params.get("media_type") or MediaType.VIDEO
+
+    ctx.progress(96)
+    size = path.stat().st_size if path.exists() else 0
+    duration = params.get("duration")
+    width = height = None
+    if resolved_type != MediaType.IMAGE:
+        info = media_service.probe(path, settings.ffmpeg_path())
+        if info:
+            duration = info.get("duration") or duration
+            width = info.get("width")
+            height = info.get("height")
+
+    cover_path = None
+    if resolved_type == MediaType.VIDEO and config.thumbnail_path:
+        cover_file = config.thumbnail_path / f"dl_{path.stem[:40]}_{ctx.task.id}.jpg"
+        if media_service.make_thumbnail(path, cover_file, 640, 360, settings.ffmpeg_path(), "video"):
+            cover_path = str(cover_file)
+
+    material = None
+    if params.get("auto_add_to_library", True):
+        tags = params.get("tags") or []
+        material = materials.create_material(
+            file_path=path,
+            title=params.get("item_title") or path.stem,
+            platform=params.get("platform") or Platform.LOCAL,
+            media_type=resolved_type,
+            author=params.get("author") or "",
+            category_id=params.get("category_id"),
+            tags=tags,
+            source_url=params.get("url"),
+            source_id=params.get("content_id"),
+            quality=quality,
+            duration=duration,
+            width=width,
+            height=height,
+            cover_path=cover_path,
+            cover_url=params.get("cover_url"),
+            downloaded_at=datetime.now(),
+            probe=False,
+            commit=False,
+        )
+        ctx.link_material(material.id)
+
+    if record is not None:
+        record.status = TaskStatus.SUCCESS
+        record.quality = quality
+        record.progress = 100.0
+        record.file_path = str(path)
+        record.file_size = size
+        record.duration = duration
+        record.material_id = material.id if material else None
+        record.error_code = None
+        record.error_message = None
+        record.is_mock = False
+        record.finished_at = datetime.now()
+    db.flush()
+
+    ctx.progress(100)
+    return {
+        "material_ids": [material.id] if material else [],
+        "output_paths": [str(path)],
+        "file_size": size,
+        "file_name": path.name,
+    }
+
+
+# ==========================================================================
+# 本地素材导入
+# ==========================================================================
+
+
+def handle_import(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    db = ctx.db
+    materials = MaterialService(db)
+    source_paths: list[str] = params.get("paths") or []
+    mode = params.get("mode", "copy")
+    category_id = params.get("category_id")
+    tags = params.get("tags") or []
+    skip_duplicate = params.get("skip_duplicate", True)
+
+    files = materials.collect_import_files(source_paths, recursive=params.get("recursive", True))
+    total = len(files)
+    if total == 0:
+        return {"material_ids": [], "output_paths": [], "file_size": 0, "scanned": 0, "skipped": 0}
+
+    target_dir = materials.resolve_target_dir(category_id=category_id, platform=Platform.LOCAL)
+    if mode == "reference":
+        target_dir = Path(".")
+
+    created: list[int] = []
+    skipped = 0
+    total_size = 0
+    for index, source in enumerate(files, start=1):
+        ctx.check_control()
+        try:
+            material = materials.import_one(
+                source,
+                mode=mode,
+                category_id=category_id,
+                tags=tags,
+                skip_duplicate=skip_duplicate,
+                target_dir=target_dir,
+            )
+        except AppError as exc:
+            logger.warning("导入失败：%s（%s）", source, exc.message)
+            skipped += 1
+            continue
+        if material is None:
+            skipped += 1
+        else:
+            created.append(material.id)
+            total_size += material.file_size
+        ctx.step(index, total, title=f"导入中（{index}/{total}）：{source.name}")
+
+    db.commit()
+    return {
+        "material_ids": created,
+        "output_paths": [],
+        "file_size": total_size,
+        "scanned": total,
+        "imported": len(created),
+        "skipped": skipped,
+    }
+
+
+# ==========================================================================
+# 媒体工具
+# ==========================================================================
+
+
+def handle_convert(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    return _run_per_material(ctx, params, _convert_one)
+
+
+def handle_trim(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    return _run_per_material(ctx, params, _trim_one, single=True)
+
+
+def handle_extract_audio(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    return _run_per_material(ctx, params, _extract_audio_one)
+
+
+def handle_compress(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    return _run_per_material(ctx, params, _compress_one)
+
+
+def handle_upscale(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """视频超分辨率（13.10）。"""
+    return _run_per_material(ctx, params, _upscale_one)
+
+
+def handle_interpolate(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """视频补帧（13.11）。"""
+    return _run_per_material(ctx, params, _interpolate_one)
+
+
+def _external_ai_run(
+    ctx,
+    settings,
+    materials,
+    kind: str,
+    args: list[str],
+    *,
+    output_path: Path,
+) -> None:
+    """执行外部 AI 程序（Real-ESRGAN / RIFE 等），失败时抛出可读错误。"""
+    logger.info("[%s] 调用外部 AI 程序：%s", ctx.task.id, " ".join(args[:4]) + " ...")
+    try:
+        proc = subprocess.run(
+            args,
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=3600,
+            check=False,
+        )
+    except FileNotFoundError as exc:
+        raise tool_unavailable([Path(args[0]).name]) from exc
+    except subprocess.SubprocessError as exc:
+        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, f"外部 AI 程序执行失败：{exc}") from exc
+
+    if proc.returncode != 0:
+        tail = "\n".join((proc.stderr or "").strip().splitlines()[-5:])
+        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, f"外部 AI 程序返回错误：{tail or proc.returncode}")
+    if not output_path.exists():
+        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, "外部 AI 程序未生成输出文件，请检查参数模板")
+
+
+def _upscale_one(ctx, params, material, settings, materials, output_dir, index, total):
+    """单个素材的超分处理：AI 引擎优先，缺失时按 auto 降级到 ffmpeg。"""
+    from app.services.enhance_service import EnhanceService
+
+    enhance = EnhanceService(ctx.db)
+    source = Path(material.file_path)
+    out_dir = _out_dir_for(settings, material, output_dir)
+    engine = str(params.get("engine") or "auto")
+    if engine == "auto":
+        engine = "ai" if enhance._bin_for("upscale") else "ffmpeg"  # noqa: SLF001 - 同包内部协作
+
+    scale = float(params.get("scale") or 2.0)
+    out_path = unique_path(out_dir / f"{material.title}_超分{scale:g}x.mp4")
+    info = media_service.probe(source, settings.ffmpeg_path())
+    duration = float(info.get("duration") or material.duration or 0) or None
+
+    if engine == "ai":
+        cmd = enhance.build_ai_command(
+            "upscale", source, out_path, scale=scale, model=str(params.get("model") or "balanced")
+        )
+        _external_ai_run(ctx, settings, materials, "upscale", cmd, output_path=out_path)
+    else:
+        args = media_service.build_upscale_args(
+            source,
+            out_path,
+            scale=scale,
+            target_width=params.get("target_width"),
+            target_height=params.get("target_height"),
+            sharpen=bool(params.get("sharpen", True)),
+            crf=int(params.get("crf", 18)),
+            preset=str(params.get("preset") or "medium"),
+        )
+        base = (index - 1) / total * 100
+        span = 100 / total
+        media_service.run_ffmpeg(
+            args,
+            duration=duration,
+            on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
+            check_control=ctx.check_control,
+            override=settings.ffmpeg_path(),
+        )
+
+    size = out_path.stat().st_size if out_path.exists() else 0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（超分 {scale:g}x）",
+        add_to_library=params.get("add_to_library", True),
+    )
+    return ([mid] if mid else []), str(out_path), size
+
+
+def _interpolate_one(ctx, params, material, settings, materials, output_dir, index, total):
+    """单个素材的补帧处理。"""
+    from app.services.enhance_service import EnhanceService
+
+    enhance = EnhanceService(ctx.db)
+    source = Path(material.file_path)
+    out_dir = _out_dir_for(settings, material, output_dir)
+    engine = str(params.get("engine") or "auto")
+    if engine == "auto":
+        engine = "ai" if enhance._bin_for("interpolate") else "ffmpeg"  # noqa: SLF001
+
+    # 执行阶段重新探测真实帧率，保证 multiplier 模式准确
+    info = media_service.probe(source, settings.ffmpeg_path())
+    source_fps = float(info.get("fps") or 0)
+    if params.get("mode") == "target_fps":
+        target_fps = float(params["target_fps"])
+    else:
+        multiplier = float(params.get("multiplier") or 2.0)
+        if source_fps <= 0:
+            source_fps = float(params.get("source_fps") or 30.0)
+        target_fps = round(source_fps * multiplier, 3)
+    if target_fps <= 0 or target_fps > 480:
+        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, f"目标帧率超出范围（1~480）：{target_fps}")
+
+    out_path = unique_path(out_dir / f"{material.title}_补帧{target_fps:g}fps.mp4")
+    duration = float(info.get("duration") or material.duration or 0) or None
+
+    if engine == "ai":
+        cmd = enhance.build_ai_command(
+            "interpolate", source, out_path, model=str(params.get("model") or "balanced")
+        )
+        _external_ai_run(ctx, settings, materials, "interpolate", cmd, output_path=out_path)
+    else:
+        args = media_service.build_interpolate_args(
+            source,
+            out_path,
+            target_fps=target_fps,
+            mi_mode=str(params.get("mi_mode") or "mci"),
+            me_mode=str(params.get("me_mode") or "bidir"),
+            vsbmc=bool(params.get("vsbmc", True)),
+            crf=int(params.get("crf", 18)),
+            preset=str(params.get("preset") or "medium"),
+        )
+        base = (index - 1) / total * 100
+        span = 100 / total
+        media_service.run_ffmpeg(
+            args,
+            duration=duration,
+            on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
+            check_control=ctx.check_control,
+            override=settings.ffmpeg_path(),
+        )
+
+    size = out_path.stat().st_size if out_path.exists() else 0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（补帧 {target_fps:g}fps）",
+        add_to_library=params.get("add_to_library", True),
+    )
+    return ([mid] if mid else []), str(out_path), size
+
+
+def handle_crop_cover(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """封面裁剪：支持「视频素材抽帧」与「本地图片」两种输入。"""
+    if params.get("material_id"):
+        return _run_per_material(ctx, params, _crop_cover_one, single=True)
+    if params.get("image_path"):
+        return _crop_cover_from_file(ctx, params)
+    raise validation_error("material_id 与 image_path 至少提供一个")
+
+
+def _crop_cover_from_file(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """直接对本地图片裁剪（无素材库来源）。"""
+    settings = SettingsService(ctx.db)
+    materials = MaterialService(ctx.db)
+    source = Path(str(params["image_path"]))
+    if not source.exists():
+        raise AppError(ErrorCode.INVALID_PATH, f"图片不存在：{source}")
+
+    out_dir = ensure_dir(Path(params["output_dir"])) if params.get("output_dir") else ensure_dir(settings.tools_output_dir())
+    fmt = params.get("format", "jpg")
+    ratio = params.get("ratio", "16:9")
+    out_path = unique_path(out_dir / f"{source.stem}_封面_{ratio.replace(':', 'x')}.{fmt}")
+
+    ctx.progress(30)
+    media_service.crop_image(
+        source,
+        out_path,
+        ratio=ratio,
+        width=params.get("width"),
+        height=params.get("height"),
+        mode=params.get("mode", "cover"),
+        anchor=params.get("anchor", "center"),
+        fmt=fmt,
+    )
+    size = out_path.stat().st_size if out_path.exists() else 0
+
+    material_id = None
+    if params.get("add_to_library", True):
+        material = materials.create_material(
+            file_path=out_path,
+            title=f"{source.stem}_封面",
+            platform=Platform.LOCAL,
+            media_type=MediaType.IMAGE,
+            tags=[],
+            notes=f"封面裁剪（{ratio}）",
+            probe=False,
+            commit=True,
+        )
+        material_id = material.id
+        ctx.link_material(material_id)
+
+    ctx.progress(100)
+    return {
+        "material_ids": [material_id] if material_id else [],
+        "output_paths": [str(out_path)],
+        "file_size": size,
+    }
+
+
+def _run_per_material(
+    ctx: TaskContext,
+    params: dict[str, Any],
+    func,
+    *,
+    single: bool = False,
+) -> dict[str, Any]:
+    """批量工具的公共驱动：逐条处理并累计进度。"""
+    db = ctx.db
+    materials = MaterialService(db)
+    settings = SettingsService(db)
+
+    ids = params.get("material_ids") or ([params["material_id"]] if params.get("material_id") else [])
+    if not ids:
+        raise validation_error("未指定要处理的素材")
+
+    rows = list(db.scalars(select(Material).where(Material.id.in_(ids))).all())
+    if not rows:
+        raise AppError(ErrorCode.MATERIAL_NOT_FOUND, "素材不存在或已被删除")
+
+    output_dir = params.get("output_dir")
+    if output_dir:
+        validate_target_dir(str(output_dir), create=True)
+
+    total = len(rows)
+    material_ids: list[int] = []
+    output_paths: list[str] = []
+    total_size = 0
+    failed: list[dict[str, Any]] = []
+
+    for index, material in enumerate(rows, start=1):
+        ctx.check_control()
+        try:
+            created, out_path, size = func(ctx, params, material, settings, materials, output_dir, index, total)
+        except AppError as exc:
+            failed.append({"material_id": material.id, "message": exc.message})
+            logger.warning("工具处理失败 material=%s：%s", material.id, exc.message)
+            continue
+        material_ids.extend(created)
+        output_paths.append(out_path)
+        total_size += size
+        ctx.step(index, total, title=f"处理中（{index}/{total}）：{material.title}")
+
+    if not material_ids and failed:
+        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, failed[0]["message"])
+
+    db.commit()
+    result: dict[str, Any] = {
+        "material_ids": material_ids,
+        "output_paths": output_paths,
+        "file_size": total_size,
+    }
+    if failed:
+        result["failed"] = failed
+    return result
+
+
+def _out_dir_for(settings: SettingsService, material: Material, output_dir: str | None) -> Path:
+    base = Path(output_dir) if output_dir else settings.tools_output_dir()
+    return ensure_dir(base)
+
+
+def _register_output(
+    ctx: TaskContext,
+    materials: MaterialService,
+    source: Material,
+    out_path: Path,
+    *,
+    title_suffix: str,
+    media_type: str | None = None,
+    category_slug: str = "output",
+    add_to_library: bool = True,
+    commit: bool = False,
+) -> int | None:
+    if not add_to_library:
+        return None
+    from app.db.models import Category
+
+    category = ctx.db.scalars(select(Category).where(Category.slug == category_slug)).first()
+    material = materials.create_material(
+        file_path=out_path,
+        title=f"{source.title}{title_suffix}"[:255],
+        platform=source.platform,
+        media_type=media_type or source.media_type,
+        author=source.author,
+        category_id=category.id if category else source.category_id,
+        tags=[t.name for t in source.tags],
+        notes=f"由「{source.title}」生成",
+        quality=source.quality,
+        source_url=source.source_url,
+        source_id=source.source_id,
+        probe=True,
+        commit=commit,
+    )
+    return material.id
+
+
+def _convert_one(ctx, params, material, settings, materials, output_dir, index, total):
+    container = params["container"]
+    out_dir = _out_dir_for(settings, material, output_dir)
+    out_path = unique_path(out_dir / f"{material.title}_转换.{container}")
+    duration = material.duration or 0
+
+    args = media_service.build_convert_args(
+        Path(material.file_path),
+        out_path,
+        container=container,
+        video_codec=params.get("video_codec", "copy"),
+        audio_codec=params.get("audio_codec", "aac"),
+        crf=int(params.get("crf", 23)),
+        preset=params.get("preset", "medium"),
+        resolution=params.get("resolution"),
+        audio_bitrate=params.get("audio_bitrate", "192k"),
+        hardware_accel=bool(settings.get("tools.hardware_accel")),
+    )
+
+    base = (index - 1) / total * 100
+    span = 100 / total
+    media_service.run_ffmpeg(
+        args,
+        duration=duration,
+        on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
+        check_control=ctx.check_control,
+        override=settings.ffmpeg_path(),
+    )
+    size = out_path.stat().st_size if out_path.exists() else 0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（{container.upper()}）",
+        add_to_library=params.get("add_to_library", True),
+    )
+    return ([mid] if mid else []), str(out_path), size
+
+
+def _trim_one(ctx, params, material, settings, materials, output_dir, index, total):
+    start = float(params["start"])
+    end = float(params["end"])
+    if end <= start:
+        raise AppError(ErrorCode.INVALID_TIME_RANGE, f"截取区间无效：end（{end}）必须大于 start（{start}）")
+    if material.duration and end > material.duration + 0.5:
+        raise AppError(
+            ErrorCode.INVALID_TIME_RANGE,
+            f"截取区间无效：end（{end}）超出素材时长（{material.duration:.1f}s）",
+        )
+
+    out_dir = _out_dir_for(settings, material, output_dir)
+    ext = params.get("output_format") or material.ext.lstrip(".") or "mp4"
+    out_path = unique_path(out_dir / f"{material.title}_截取{start:.0f}-{end:.0f}.{ext}")
+
+    precise = params.get("mode") == "precise" or params.get("reencode", False)
+    args = media_service.build_trim_args(
+        Path(material.file_path), out_path, start=start, end=end, precise=precise, container=params.get("output_format")
+    )
+    base = (index - 1) / total * 100
+    span = 100 / total
+    media_service.run_ffmpeg(
+        args,
+        duration=max(end - start, 1),
+        on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
+        check_control=ctx.check_control,
+        override=settings.ffmpeg_path(),
+    )
+    size = out_path.stat().st_size if out_path.exists() else 0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（截取 {start:.0f}-{end:.0f}s）",
+        add_to_library=params.get("add_to_library", True),
+    )
+    return ([mid] if mid else []), str(out_path), size
+
+
+def _extract_audio_one(ctx, params, material, settings, materials, output_dir, index, total):
+    fmt = params.get("format", "mp3")
+    out_dir = _out_dir_for(settings, material, output_dir)
+    out_path = unique_path(out_dir / f"{material.title}_音频.{fmt}")
+    args = media_service.build_audio_args(
+        Path(material.file_path),
+        out_path,
+        fmt=fmt,
+        bitrate=params.get("bitrate", "192k"),
+        sample_rate=int(params.get("sample_rate", 44100)),
+        channels=int(params.get("channels", 2)),
+    )
+    base = (index - 1) / total * 100
+    span = 100 / total
+    media_service.run_ffmpeg(
+        args,
+        duration=material.duration or 0,
+        on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
+        check_control=ctx.check_control,
+        override=settings.ffmpeg_path(),
+    )
+    size = out_path.stat().st_size if out_path.exists() else 0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（{fmt.upper()} 音频）",
+        media_type=MediaType.AUDIO,
+        category_slug="audio",
+        add_to_library=params.get("add_to_library", True),
+    )
+    return ([mid] if mid else []), str(out_path), size
+
+
+def _compress_one(ctx, params, material, settings, materials, output_dir, index, total):
+    mode = params.get("mode", "crf")
+    out_dir = _out_dir_for(settings, material, output_dir)
+    out_path = unique_path(out_dir / f"{material.title}_压缩.mp4")
+    duration = material.duration or 0
+
+    target_bitrate = None
+    pass_log = None
+    if mode == "target_size":
+        target_mb = params.get("target_size_mb")
+        if not target_mb:
+            raise validation_error("mode=target_size 时必须提供 target_size_mb")
+        if not duration:
+            raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, "无法获取素材时长，不能按目标体积压缩")
+        target_bitrate = media_service.estimate_bitrate_for_size(duration, float(target_mb))
+        pass_log = config.temp_path / f"ffmpeg-pass-{ctx.task.id}"
+
+    base = (index - 1) / total * 100
+    span = 100 / total
+
+    def run_pass(pass_index: int | None, out_target: Path) -> None:
+        args = media_service.build_compress_args(
+            Path(material.file_path),
+            out_target,
+            mode=mode,
+            crf=int(params.get("crf", 26)),
+            target_bitrate=target_bitrate,
+            preset=params.get("preset", "slow"),
+            resolution=params.get("resolution"),
+            max_bitrate=params.get("max_bitrate"),
+            pass_log=pass_log,
+            pass_index=pass_index,
+        )
+        media_service.run_ffmpeg(
+            args,
+            duration=duration,
+            on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
+            check_control=ctx.check_control,
+            override=settings.ffmpeg_path(),
+        )
+
+    if mode == "target_size":
+        # 两遍编码：第一遍只统计，输出丢弃到系统空设备
+        run_pass(1, Path(os.devnull))
+        run_pass(2, out_path)
+        for leftover in config.temp_path.glob(f"ffmpeg-pass-{ctx.task.id}*"):
+            try:
+                leftover.unlink()
+            except OSError:
+                pass
+    else:
+        run_pass(None, out_path)
+
+    size = out_path.stat().st_size if out_path.exists() else 0
+    ratio = round(size / material.file_size, 3) if material.file_size else 0.0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（压缩 {human_size(size)}）",
+        add_to_library=params.get("add_to_library", True),
+    )
+    ctx.progress(min(base + span, 99))
+    return ([mid] if mid else []), str(out_path), size
+
+
+def _crop_cover_one(ctx, params, material, settings, materials, output_dir, index, total):
+    out_dir = _out_dir_for(settings, material, output_dir)
+    fmt = params.get("format", "jpg")
+    out_path = unique_path(out_dir / f"{material.title}_封面_{params.get('ratio', '16:9').replace(':', 'x')}.{fmt}")
+
+    source_path = material.file_path
+    temp_frame: Path | None = None
+    if material.media_type == MediaType.VIDEO:
+        temp_frame = config.temp_path / f"frame_{ctx.task.id}_{material.id}.jpg"
+        if not media_service.extract_frame(
+            material.file_path, temp_frame, float(params.get("timestamp", 0.0)), settings.ffmpeg_path()
+        ):
+            raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, "视频抽帧失败，无法生成封面")
+        source_path = str(temp_frame)
+
+    try:
+        media_service.crop_image(
+            Path(source_path),
+            out_path,
+            ratio=params.get("ratio", "16:9"),
+            width=params.get("width"),
+            height=params.get("height"),
+            mode=params.get("mode", "cover"),
+            anchor=params.get("anchor", "center"),
+            fmt=fmt,
+        )
+    finally:
+        if temp_frame and temp_frame.exists():
+            try:
+                temp_frame.unlink()
+            except OSError:
+                pass
+
+    size = out_path.stat().st_size if out_path.exists() else 0
+    mid = _register_output(
+        ctx, materials, material, out_path,
+        title_suffix=f"（封面 {params.get('ratio', '16:9')}）",
+        media_type=MediaType.IMAGE,
+        category_slug="cover",
+        add_to_library=params.get("add_to_library", True),
+    )
+    ctx.progress(100)
+    return ([mid] if mid else []), str(out_path), size
+
+
+def handle_subtitle(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """字幕提取：ffmpeg 抽音频 + faster-whisper 识别。"""
+    db = ctx.db
+    materials = MaterialService(db)
+    settings = SettingsService(db)
+
+    material = materials.get(int(params["material_id"]))
+    src = Path(material.file_path)
+    if not src.exists():
+        raise AppError(ErrorCode.FILE_MISSING, f"素材文件已丢失：{src}")
+
+    # 模型来源必须**在导入 faster_whisper / huggingface_hub 之前**确定：
+    # huggingface_hub 在导入时就把 HF_ENDPOINT 读进模块常量，之后再设置环境变量不生效。
+    model_size = str(params.get("model") or settings.get("tools.subtitle_model") or "base")
+    local_dir = settings.get("tools.subtitle_model_dir")
+    hf_endpoint = settings.get("tools.hf_endpoint")
+    if hf_endpoint:
+        os.environ["HF_ENDPOINT"] = str(hf_endpoint)
+    os.environ.setdefault("HF_HUB_DOWNLOAD_TIMEOUT", str(config.hf_download_timeout))
+    os.environ.setdefault("HF_HUB_ETAG_TIMEOUT", "10")
+
+    try:
+        from faster_whisper import WhisperModel  # type: ignore
+    except ImportError as exc:
+        raise tool_unavailable(["faster-whisper"]) from exc
+
+    ffmpeg = settings.ffmpeg_path()
+    if not ffmpeg:
+        raise tool_unavailable(["ffmpeg"])
+
+    # 1) 抽取 16k 单声道 wav
+    audio_path = config.temp_path / f"subtitle_{ctx.task.id}.wav"
+    ctx.progress(2, title="正在提取音轨")
+    media_service.run_ffmpeg(
+        ["-i", str(src), "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", "-y", str(audio_path)],
+        duration=material.duration or 0,
+        on_progress=lambda p: ctx.progress(min(2 + p * 0.13, 15)),
+        check_control=ctx.check_control,
+        override=ffmpeg,
+    )
+
+    # 2) 识别
+    ctx.progress(16, title=f"正在识别语音（模型 {model_size}）")
+    model_cache = ensure_dir(config.cache_path / "whisper")
+    # 配置了本地模型目录时直接指向它，完全不联网
+    model_ref = str(local_dir) if local_dir and Path(str(local_dir)).is_dir() else model_size
+
+    try:
+        model = WhisperModel(
+            model_ref,
+            device="auto",
+            compute_type="int8",
+            download_root=str(model_cache),
+        )
+        segments, info = model.transcribe(
+            str(audio_path),
+            language=params.get("language", "zh"),
+            vad_filter=True,
+            beam_size=5,
+        )
+    except Exception as exc:  # noqa: BLE001
+        msg = str(exc)
+        if any(k in msg for k in ("10061", "ConnectError", "Connection", "timed out", "Timeout", "MaxRetry")):
+            # 模型无法获取属于「依赖不可用」而非「媒体处理失败」，用 50001 让前端给出配置引导
+            raise AppError(
+                ErrorCode.TOOL_UNAVAILABLE,
+                f"语音识别模型「{model_size}」不可用：无法访问模型源（{hf_endpoint or 'huggingface.co'}）。"
+                "请在「设置 → 创作工具」配置本地模型目录（tools.subtitle_model_dir），或检查网络后重试。",
+            ) from exc
+        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, f"语音识别失败：{exc}") from exc
+
+    collected: list[tuple[float, float, str]] = []
+    duration = material.duration or 1.0
+    for seg in segments:
+        ctx.check_control()
+        collected.append((seg.start, seg.end, (seg.text or "").strip()))
+        ctx.progress(min(16 + seg.end / max(duration, 1) * 78, 94))
+
+    if audio_path.exists():
+        try:
+            audio_path.unlink()
+        except OSError:
+            pass
+
+    # 3) 落盘
+    out_dir = ensure_dir(Path(params["output_dir"])) if params.get("output_dir") else ensure_dir(settings.tools_output_dir())
+    fmt = params.get("format", "srt")
+    out_path = unique_path(out_dir / f"{material.title}_字幕.{fmt}")
+    _write_subtitle(out_path, collected, fmt)
+
+    ctx.progress(100)
+    return {
+        "material_ids": [],
+        "output_paths": [str(out_path)],
+        "file_size": out_path.stat().st_size if out_path.exists() else 0,
+        "subtitle_path": str(out_path),
+        "language": params.get("language", "zh"),
+        "segments": len(collected),
+        "text_preview": (collected[0][2][:80] if collected else ""),
+    }
+
+
+def _write_subtitle(path: Path, segments: list[tuple[float, float, str]], fmt: str) -> None:
+    def ts(seconds: float, vtt: bool = False) -> str:
+        ms = int(round(seconds * 1000))
+        h, ms = divmod(ms, 3_600_000)
+        m, ms = divmod(ms, 60_000)
+        s, ms = divmod(ms, 1000)
+        sep = "." if vtt else ","
+        return f"{h:02d}:{m:02d}:{s:02d}{sep}{ms:03d}"
+
+    if fmt == "txt":
+        path.write_text("\n".join(seg[2] for seg in segments), encoding="utf-8")
+        return
+    if fmt == "vtt":
+        lines = ["WEBVTT", ""]
+        for start, end, text in segments:
+            lines += [f"{ts(start, True)} --> {ts(end, True)}", text, ""]
+    else:
+        lines = []
+        for i, (start, end, text) in enumerate(segments, start=1):
+            lines += [str(i), f"{ts(start)} --> {ts(end)}", text, ""]
+    path.write_text("\n".join(lines), encoding="utf-8")
+
+
+# ==========================================================================
+# 备份
+# ==========================================================================
+
+
+def handle_backup(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    db = ctx.db
+    backup: Backup | None = db.get(Backup, ctx.task.ref_id) if ctx.task.ref_id else None
+    materials = MaterialService(db)
+
+    scope = params.get("scope", "all")
+    fmt = params.get("format", "zip")
+
+    stmt = select(Material).where(Material.file_path != "")
+    if scope == "categories":
+        ids: list[int] = []
+        for cid in params.get("category_ids") or []:
+            ids.extend(materials._category_descendants(int(cid)))
+        stmt = stmt.where(Material.category_id.in_(ids))
+    elif scope == "materials":
+        stmt = stmt.where(Material.id.in_(params.get("material_ids") or []))
+
+    rows = list(db.scalars(stmt).all())
+    files = [(Path(m.file_path), m) for m in rows if Path(m.file_path).exists()]
+    total_size = sum(p.stat().st_size for p, _ in files)
+
+    target_dir = validate_target_dir(str(params.get("target_path")), create=True)
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+
+    if backup is not None:
+        backup.status = TaskStatus.RUNNING
+        db.flush()
+
+    if fmt == "copy":
+        dest_root = unique_path(target_dir / f"worktable_{stamp}")
+        ensure_dir(dest_root)
+        for index, (src, material) in enumerate(files, start=1):
+            ctx.check_control()
+            rel_dir = material.category.name if material.category else "未分类"
+            dest = unique_path(dest_root / rel_dir / src.name)
+            ensure_dir(dest.parent)
+            shutil.copy2(src, dest)
+            ctx.step(index, len(files), title=f"备份中（{index}/{len(files)}）：{src.name}")
+        target_path = dest_root
+        compressed_size = total_size
+    else:
+        zip_path = unique_path(target_dir / f"worktable_{stamp}.zip")
+        level = int(params.get("compress_level", 6))
+        with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=max(0, min(level, 9))) as zf:
+            for index, (src, material) in enumerate(files, start=1):
+                ctx.check_control()
+                rel_dir = material.category.name if material.category else "未分类"
+                zf.write(src, arcname=f"{rel_dir}/{src.name}")
+                ctx.step(index, len(files), title=f"打包中（{index}/{len(files)}）：{src.name}")
+            if params.get("include_meta", True):
+                meta = [materials.serialize(m) for m in rows]
+                zf.writestr("metadata.json", json.dumps(meta, ensure_ascii=False, indent=2))
+        target_path = zip_path
+        compressed_size = zip_path.stat().st_size if zip_path.exists() else 0
+
+    if backup is not None:
+        backup.status = TaskStatus.SUCCESS
+        backup.target_path = str(target_path)
+        backup.file_count = len(files)
+        backup.total_size = total_size
+        backup.compressed_size = compressed_size
+        backup.finished_at = datetime.now()
+        db.commit()
+
+    ctx.progress(100)
+    return {
+        "backup_id": backup.id if backup else None,
+        "target_path": str(target_path),
+        "file_count": len(files),
+        "total_size": total_size,
+        "compressed_size": compressed_size,
+        "output_paths": [str(target_path)],
+        "material_ids": [],
+        "file_size": compressed_size,
+    }
+
+
+# ==========================================================================
+# 查重扫描
+# ==========================================================================
+
+
+def handle_dedup_scan(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    db = ctx.db
+    ctx.progress(30, title="正在比对素材指纹")
+    summary = DedupService(db).scan_summary()
+    ctx.progress(100)
+    return {
+        "group_count": summary["group_count"],
+        "duplicate_count": summary["duplicate_count"],
+        "wasted_bytes": summary["wasted_bytes"],
+        "material_ids": [],
+        "output_paths": [],
+    }
+
+
+# ==========================================================================
+# 注册表
+# ==========================================================================
+
+HANDLERS: dict[str, Any] = {
+    "download": handle_download,
+    "import": handle_import,
+    "convert": handle_convert,
+    "trim": handle_trim,
+    "extract_audio": handle_extract_audio,
+    "compress": handle_compress,
+    "subtitle": handle_subtitle,
+    "crop_cover": handle_crop_cover,
+    "upscale": handle_upscale,
+    "interpolate": handle_interpolate,
+    "backup": handle_backup,
+    "dedup_scan": handle_dedup_scan,
+}
