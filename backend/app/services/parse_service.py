@@ -92,7 +92,12 @@ class ParseService:
         for raw in urls:
             try:
                 result, _reason = self.parse(raw, expand_collection=expand_collection)
-                items.append({"url": raw, "success": True, "result": result.to_dict(), "error": None})
+                data = result.to_dict()
+                # 批量解析同样签发凭证（与单条 /parse 一致），前端下载时复用可省去
+                # 二次解析；旧实现这里只做了 {**result} 的空拷贝，注释承诺的
+                # 「签发解析凭证」从未真正生效
+                data["parse_token"] = self.issue_token(result)
+                items.append({"url": raw, "success": True, "result": data, "error": None})
                 success += 1
             except AppError as exc:
                 items.append(

@@ -43,6 +43,27 @@ def _cookie_domain(url: str) -> str:
     return f".{host}"
 
 
+def _resolve_temp_dir() -> Path | None:
+    """解析用户配置的临时目录（设置项 storage.temp_dir）。
+
+    该设置项此前只有 getter、没有任何消费方，用户改了不生效（死设置）。
+    yt-dlp 的 Cookie 临时文件是主要临时产物，这里让它落到用户指定目录；
+    读取失败时返回 None，回退系统临时目录。
+    """
+    try:
+        from app.db.session import SessionLocal
+        from app.services.settings_service import SettingsService
+
+        db = SessionLocal()
+        try:
+            return SettingsService(db).temp_dir()
+        finally:
+            db.close()
+    except Exception:  # noqa: BLE001 - 设置不可用时静默回退
+        logger.debug("读取 storage.temp_dir 失败，使用系统临时目录", exc_info=True)
+        return None
+
+
 def _write_cookie_file(cookies: str, domain: str = "") -> str | None:
     """把 cookie 字符串写成 Netscape 格式临时文件，返回路径。
 
@@ -66,7 +87,19 @@ def _write_cookie_file(cookies: str, domain: str = "") -> str | None:
     if len(lines) == 1:
         logger.warning("Cookie 字符串解析后无有效键值对，本次不携带 Cookie")
         return None
-    fd, path = tempfile.mkstemp(suffix=".txt", prefix="yt_cookies_")
+
+    # 落到用户配置的临时目录（storage.temp_dir），使该设置真正生效
+    target_dir = _resolve_temp_dir()
+    if target_dir is not None:
+        try:
+            target_dir.mkdir(parents=True, exist_ok=True)
+            fd, path = tempfile.mkstemp(suffix=".txt", prefix="yt_cookies_", dir=str(target_dir))
+        except OSError:
+            logger.warning("临时目录不可写，回退系统临时目录：%s", target_dir, exc_info=True)
+            fd, path = tempfile.mkstemp(suffix=".txt", prefix="yt_cookies_")
+    else:
+        fd, path = tempfile.mkstemp(suffix=".txt", prefix="yt_cookies_")
+
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
     return path

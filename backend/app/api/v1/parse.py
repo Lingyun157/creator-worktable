@@ -36,9 +36,6 @@ def parse_url(payload: ParseIn, request: Request, db: Session = Depends(get_db))
 @router.post("/parse/batch", summary="批量解析（6.3）")
 def parse_batch(payload: BatchParseIn, request: Request, db: Session = Depends(get_db)) -> dict:
     service = ParseService(db)
+    # 每条成功结果的 parse_token 由 ParseService.parse_batch 统一签发
     data = service.parse_batch(payload.urls, expand_collection=payload.expand_collection)
-    # 为每条成功的结果签发解析凭证，便于直接下载
-    for item in data["items"]:
-        if item["success"] and item.get("result"):
-            item["result"] = {**item["result"]}
     return ok(data, request=request)
