@@ -111,7 +111,15 @@ export function dispatchWsMessage(raw: unknown, ctx: WsDispatchContext): void {
       if (Array.isArray(list)) {
         const next = { ...ctx.getTasks() }
         for (const t of list) {
-          if (t?.id) next[t.id] = { ...(next[t.id] ?? ({} as Task)), ...t }
+          if (!t?.id) continue
+          // 快照任务是后端 brief() 序列，只有 id/type/status/title/progress 等
+          // 进度字段，没有 created_at。本地不存在时若直接用 {} 兜底拼装，
+          // 会造出缺 created_at 的「半任务」，activeTasks 排序访问
+          // undefined.created_at 直接抛 TypeError（组件白屏）。
+          // 因此本地缺失的一律走 createPlaceholderTask 补全字段。
+          next[t.id] = next[t.id]
+            ? { ...next[t.id], ...stripUndefined(t as WsTaskPatch) }
+            : createPlaceholderTask(t as WsTaskPatch)
         }
         ctx.setTasks(next)
       }

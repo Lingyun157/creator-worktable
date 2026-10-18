@@ -44,6 +44,9 @@ export const useTaskStore = defineStore('task', () => {
 
   /* ---------------- 内部句柄（非响应式） ---------------- */
   let socket: WebSocket | null = null
+  /** 连接代号：每次新建连接自增，onclose/onopen 只处理属于自己的那次，
+   *  避免旧连接的异步关闭事件把新连接的句柄清掉、造成双连接泄漏 */
+  let socketToken = 0
   let reconnectTimer: ReturnType<typeof setTimeout> | null = null
   let pingTimer: ReturnType<typeof setInterval> | null = null
   let idleTimer: ReturnType<typeof setInterval> | null = null
@@ -56,7 +59,9 @@ export const useTaskStore = defineStore('task', () => {
   const activeTasks = computed(() =>
     taskList.value
       .filter((t) => isActiveStatus(t.status))
-      .sort((a, b) => b.created_at.localeCompare(a.created_at)),
+      // 防御：极端情况下仍可能拿到缺 created_at 的任务（如旧版本快照遗留），
+      // 空串兜底避免 localeCompare 抛 TypeError 导致整个 computed 崩溃
+      .sort((a, b) => (b.created_at ?? '').localeCompare(a.created_at ?? '')),
   )
 
   const activeCount = computed(() => activeTasks.value.length)
@@ -107,11 +112,14 @@ export const useTaskStore = defineStore('task', () => {
         showClose: true,
       })
     }
-    // 终态任务在 60s 后从活跃面板移除，避免长期占用内存
+    // 终态任务在 60s 后从任务表中移除，避免长期占用内存
+    // （旧实现只做了 tasks.value = {...tasks.value} 触发响应的空操作，并未删除）
     setTimeout(() => {
       const cur = tasks.value[id]
       if (cur && isTerminalStatus(cur.status)) {
-        tasks.value = { ...tasks.value }
+        const next = { ...tasks.value }
+        delete next[id]
+        tasks.value = next
       }
     }, 60_000)
   }
@@ -186,6 +194,7 @@ export const useTaskStore = defineStore('task', () => {
     status.value = reconnectAttempt.value > 0 ? 'reconnecting' : 'connecting'
     lastError.value = null
 
+    const token = ++socketToken
     try {
       socket = new WebSocket(wsUrl('/ws/tasks'))
     } catch (e) {
@@ -195,6 +204,8 @@ export const useTaskStore = defineStore('task', () => {
     }
 
     socket.onopen = () => {
+      // 已被更新的连接取代（reconnectNow 场景），忽略旧连接的事件
+      if (token !== socketToken) return
       status.value = 'open'
       reconnectAttempt.value = 0
       lastMessageAt.value = Date.now()
@@ -219,10 +230,15 @@ export const useTaskStore = defineStore('task', () => {
     socket.onmessage = handleMessage
 
     socket.onerror = () => {
+      if (token !== socketToken) return
       lastError.value = '任务推送连接异常'
     }
 
     socket.onclose = () => {
+      // 关键：旧连接的关闭事件可能在新连接建立之后才异步触发。
+      // 若不比对代号，这里会把新连接的 socket 句柄清成 null 并额外触发一次
+      // 重连，最终同时存在多条 WebSocket（旧连接成为孤儿，心跳/空闲监控失效）。
+      if (token !== socketToken) return
       if (pingTimer) clearInterval(pingTimer)
       if (idleTimer) clearInterval(idleTimer)
       pingTimer = null
@@ -255,6 +271,9 @@ export const useTaskStore = defineStore('task', () => {
   function reconnectNow() {
     manualClose = true
     clearTimers()
+    // 作废旧连接：其 onclose 会在新连接建立后才异步触发，
+    // 靠 socketToken 比对让它安全退场，不清句柄、不额外重连
+    socketToken += 1
     if (socket) {
       try {
         socket.close()

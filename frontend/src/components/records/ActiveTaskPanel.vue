@@ -103,6 +103,9 @@ onMounted(async () => {
 
 onUnmounted(() => {
   stopPoll()
+  // 离开页面时退订「全部任务」，否则服务端仍持续向该连接推送全部事件，
+  // 且 store.subscribeAll 状态与实际不符（无谓带宽 + 状态失真）
+  if (taskStore.subscribeAll) taskStore.subscribeAllTasks(false)
 })
 </script>
 

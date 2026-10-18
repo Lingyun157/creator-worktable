@@ -9,6 +9,7 @@ import logging
 from fastapi import APIRouter, WebSocket, WebSocketDisconnect
 
 from app.db.session import SessionLocal
+from app.core.utils import fmt_dt
 from app.services.task_service import TaskService
 from app.tasks.events import bus
 
@@ -116,11 +117,21 @@ async def tasks_websocket(websocket: WebSocket) -> None:
 
 
 def _snapshot() -> list[dict]:
-    """当前活跃任务快照。"""
+    """当前活跃任务快照。
+
+    必须带上 created_at：前端 activeTasks 按 created_at 排序，快照任务若缺
+    该字段会造出「半任务」，排序访问 undefined.created_at 直接抛 TypeError
+    导致组件白屏（brief() 本身不含创建时间，这里显式补上）。
+    """
     db = SessionLocal()
     try:
         service = TaskService(db)
-        return [service.brief(t, include_progress=True) for t in service.active_tasks()]
+        items = []
+        for t in service.active_tasks():
+            data = service.brief(t, include_progress=True)
+            data["created_at"] = fmt_dt(t.created_at)
+            items.append(data)
+        return items
     except Exception:  # noqa: BLE001
         logger.exception("任务快照生成失败")
         return []
