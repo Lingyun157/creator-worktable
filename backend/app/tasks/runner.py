@@ -121,13 +121,15 @@ def execute_task(task_id: str) -> dict[str, Any] | None:
 
     db = SessionLocal()
     service = TaskService(db)
+    # 只有真正跑过 handler 才需要补投重试；提前 return 的路径（不存在/终态/暂停）不补
+    executed = False
     try:
         task = db.get(Task, task_id)
         if task is None:
             logger.warning("任务不存在，跳过：%s", task_id)
             return None
 
-        if task.status in {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED} and task.control_flag != "cancel":
+        if task.status in {TaskStatus.SUCCESS, TaskStatus.FAILED, TaskStatus.CANCELED}:
             logger.info("任务 %s 已处于终态（%s），跳过执行", task_id, task.status)
             return loads(task.result, None)
 
@@ -158,6 +160,7 @@ def execute_task(task_id: str) -> dict[str, Any] | None:
 
         ctx = TaskContext(db, task)
         ctx.log(f"开始执行 {task.type}")
+        executed = True
         result = handler(ctx, params) or {}
 
         service.succeed(task, result)
@@ -169,6 +172,7 @@ def execute_task(task_id: str) -> dict[str, Any] | None:
         if task is not None:
             task.control_flag = None
             service.transition(task, TaskStatus.CANCELED, force=True)
+            service._sync_ref_status(task, TaskStatus.CANCELED)
             db.commit()
             bus.publish("task.canceled", service.brief(task))
             service._refresh_parent(task.parent_task_id)
@@ -196,6 +200,30 @@ def execute_task(task_id: str) -> dict[str, Any] | None:
         db.close()
         with _running_lock:
             _running.discard(task_id)
+        if executed:
+            _resubmit_retry(task_id)
+
+
+def _resubmit_retry(task_id: str) -> None:
+    """自动重试补投。
+
+    `TaskService.fail()` 在重试时只把任务置为 queued 而不投递——当时执行线程
+    还在 `_running` 集合里，直接投递会被 `execute_task` 的防重入守卫拒绝。
+    等执行器退出 `_running` 之后再由这里补投，自动重试才真正生效。
+    """
+    from app.tasks.broker import submit_task
+
+    db = SessionLocal()
+    try:
+        task = db.get(Task, task_id)
+        if task is None or task.status != TaskStatus.QUEUED or task.retry_count <= 0:
+            return
+        logger.info("任务 %s 第 %d 次重试，补投执行", task_id, task.retry_count)
+        submit_task(task.id)
+    except Exception:  # noqa: BLE001 - 补投失败不能影响主流程收尾
+        logger.exception("任务 %s 重试补投失败", task_id)
+    finally:
+        db.close()
 
 
 def _retry_delay(db: Session) -> int:

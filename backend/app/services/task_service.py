@@ -8,11 +8,13 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import uuid
 from datetime import datetime
+from pathlib import Path
 from typing import Any
 
-from sqlalchemy import func, select
+from sqlalchemy import and_, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.core.constants import (
@@ -64,6 +66,56 @@ def loads(raw: str | None, default: Any = None) -> Any:
         return json.loads(raw)
     except (json.JSONDecodeError, TypeError):
         return default
+
+
+def _recycle_file(path: Path) -> bool:
+    """删除单个文件：优先移入回收站（可恢复），失败才永久删除。"""
+    if not path.is_file():
+        return False
+    # 可选依赖 send2trash（跨平台回收站）
+    try:
+        import send2trash
+
+        send2trash(str(path))
+        return True
+    except ImportError:
+        pass
+    except Exception:  # noqa: BLE001 - 回收站不可用时降级
+        logger.warning("send2trash 删除失败，改用系统方案：%s", path, exc_info=True)
+
+    # Windows 原生回收站（SHFileOperation + FOF_ALLOWUNDO）
+    if os.name == "nt":
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            class _SHFILEOPSTRUCTW(ctypes.Structure):
+                _fields_ = [
+                    ("hwnd", wintypes.HWND),
+                    ("wFunc", wintypes.UINT),
+                    ("pFrom", wintypes.LPCWSTR),
+                    ("pTo", wintypes.LPCWSTR),
+                    ("fFlags", wintypes.USHORT),
+                    ("fAnyOperationsAborted", wintypes.BOOL),
+                    ("hNameMappings", wintypes.LPVOID),
+                    ("lpszProgressTitle", wintypes.LPCWSTR),
+                ]
+
+            op = _SHFILEOPSTRUCTW()
+            op.wFunc = 3  # FO_DELETE
+            op.pFrom = f"{path}\0\0"  # 必须双 \0 结尾
+            op.fFlags = 0x40 | 0x10 | 0x4  # FOF_ALLOWUNDO | FOF_NOCONFIRMATION | FOF_SILENT
+            if ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0:
+                return True
+        except Exception:  # noqa: BLE001 - 回收站 API 异常时降级
+            logger.warning("移入回收站失败，将永久删除：%s", path, exc_info=True)
+
+    try:
+        path.unlink()
+        return True
+    except OSError:
+        logger.warning("删除文件失败：%s", path, exc_info=True)
+        return False
 
 
 class TaskService:
@@ -137,14 +189,21 @@ class TaskService:
         return self.enqueue(task)
 
     def queue_position(self, task: Task) -> int:
-        """返回该任务在待执行队列中的位次（1 起）。"""
+        """返回该任务在待执行队列中的位次（1 起）。
+
+        按 (created_at, id) 全序比较：旧实现只用 created_at <=，同一秒内创建的
+        任务会全部计入「前面」，位次虚高（秒级时间戳精度不够）。
+        """
         if task.status not in {TaskStatus.PENDING, TaskStatus.QUEUED}:
             return 0
         ahead = self.db.scalar(
             select(func.count(Task.id)).where(
                 Task.status.in_([TaskStatus.PENDING, TaskStatus.QUEUED]),
-                Task.created_at <= task.created_at,
                 Task.id != task.id,
+                or_(
+                    Task.created_at < task.created_at,
+                    and_(Task.created_at == task.created_at, Task.id < task.id),
+                ),
             )
         )
         return int(ahead or 0) + 1
@@ -252,10 +311,24 @@ class TaskService:
         bus.publish("task.progress", self.brief(task, include_progress=True))
 
     def succeed(self, task: Task, result: dict[str, Any] | None = None) -> Task:
+        # 取消竞态：用户在 handler 收尾前一刻点了取消，control_flag 仍是 "cancel"。
+        # 此时绝不能报成功——界面会显示「已完成」而用户看到的是取消，
+        # 且残留的 cancel 标志会让 runner 的终态守卫失效（该任务会被重新执行）。
+        if task.control_flag == "cancel":
+            task.control_flag = None
+            self.transition(task, TaskStatus.CANCELED, force=True)
+            task.finished_at = datetime.now()
+            self._sync_ref_status(task, TaskStatus.CANCELED)
+            self.db.commit()
+            bus.publish("task.canceled", self.brief(task))
+            self._refresh_parent(task.parent_task_id)
+            return task
+
         task.progress = 100.0
         task.result = dumps(result or {})
         task.error_code = None
         task.error_message = None
+        task.control_flag = None  # 终态统一清理控制标志
         task.speed = None
         task.eta = None
         self.transition(task, TaskStatus.SUCCESS, force=True)
@@ -312,6 +385,38 @@ class TaskService:
         except Exception:  # noqa: BLE001 - 动态记录失败不影响任务结果
             logger.debug("记录操作动态失败：%s", task.id, exc_info=True)
 
+    def _sync_ref_status(self, task: Task, status: str) -> None:
+        """任务终态时同步关联业务记录（下载记录 / 备份记录）的状态。
+
+        修复点：过去只有成功路径会回写记录状态，失败/取消后 DownloadRecord
+        永远停在 pending，前端「下载历史」里显示一条永远排队中的记录。
+        """
+        if task.ref_id is None:
+            return
+        try:
+            if task.type == TaskType.DOWNLOAD:
+                from app.db.models import DownloadRecord
+
+                rec = self.db.get(DownloadRecord, task.ref_id)
+                if rec is not None and rec.status not in TERMINAL_STATUSES:
+                    rec.status = status
+                    rec.progress = task.progress
+                    rec.error_code = task.error_code
+                    rec.error_message = task.error_message
+                    rec.finished_at = datetime.now()
+                    self.db.flush()
+            elif task.type == TaskType.BACKUP:
+                from app.db.models import Backup
+
+                rec = self.db.get(Backup, task.ref_id)
+                if rec is not None and rec.status not in TERMINAL_STATUSES:
+                    rec.status = status
+                    rec.error_message = task.error_message
+                    rec.finished_at = datetime.now()
+                    self.db.flush()
+        except Exception:  # noqa: BLE001 - 记录同步失败不影响任务状态机
+            logger.debug("同步关联记录状态失败：%s", task.id, exc_info=True)
+
     def fail(self, task: Task, code: int, message: str, *, retryable: bool = False) -> Task:
         task.error_code = code
         task.error_message = message
@@ -325,15 +430,18 @@ class TaskService:
             task.status = TaskStatus.QUEUED
             self.db.commit()
             bus.publish("task.progress", {**self.brief(task), "error_message": message, "retry_count": task.retry_count})
+            # 子任务进入重试（queued）也要刷新父任务，否则父进度条会停顿/回跳
+            self._refresh_parent(task.parent_task_id)
 
-            from app.tasks.broker import submit_task
-
-            # 简单的退避：交给执行器处理（重试间隔由 runner 内 sleep 控制）
-            submit_task(task.id)
+            # 注意：这里不能直接 submit_task。此刻原执行线程仍在 runner._running
+            # 集合中（finally 尚未执行），重新投递会被 execute_task 的防重入守卫
+            # 吞掉，任务将永远卡在 queued（自动重试形同虚设）。
+            # 改由 runner.execute_task 的 finally 在退出 _running 之后补投。
             return task
 
         self.transition(task, TaskStatus.FAILED, force=True)
         task.finished_at = datetime.now()
+        self._sync_ref_status(task, TaskStatus.FAILED)
         self.db.commit()
         bus.publish(
             "task.failed",
@@ -359,6 +467,7 @@ class TaskService:
 
         task.control_flag = None
         self.transition(task, TaskStatus.CANCELED, force=True)
+        self._sync_ref_status(task, TaskStatus.CANCELED)
         self.db.commit()
         bus.publish("task.canceled", self.brief(task))
         self._refresh_parent(task.parent_task_id)
@@ -409,15 +518,42 @@ class TaskService:
         bus.publish("task.progress", self.brief(task))
         return task
 
-    def delete(self, task_id: str) -> bool:
+    def delete(self, task_id: str, *, delete_file: bool = False) -> dict[str, Any]:
+        """删除任务记录；`delete_file=True` 时同时清理任务产出的文件。
+
+        修复点：`DELETE /tasks/{id}?delete_file=true` 过去接收了参数却完全没用，
+        磁盘文件静默残留。文件一律优先移入回收站，不直接永久删除。
+        """
         task = self.db.get(Task, task_id)
         if task is None:
-            return False
+            return {"deleted": False, "file_deleted": False, "files_deleted": 0}
         if task.status == TaskStatus.RUNNING:
             raise invalid_task_state(task.status, "delete")
+
+        files_deleted = 0
+        if delete_file:
+            paths: set[str] = set()
+            result = loads(task.result, {}) or {}
+            for p in result.get("output_paths") or []:
+                if isinstance(p, str):
+                    paths.add(p)
+            if task.material_id:
+                from app.db.models import Material
+
+                material = self.db.get(Material, task.material_id)
+                if material is not None and material.file_path:
+                    paths.add(material.file_path)
+            for raw in paths:
+                if _recycle_file(Path(raw)):
+                    files_deleted += 1
+
         self.db.delete(task)
         self.db.flush()
-        return True
+        return {
+            "deleted": True,
+            "file_deleted": files_deleted > 0,
+            "files_deleted": files_deleted,
+        }
 
     def clear_finished(self, statuses: list[str], older_than_days: int | None) -> int:
         from datetime import timedelta
@@ -537,3 +673,8 @@ class TaskService:
             bus.publish("task.canceled", self.brief(parent))
         else:
             self.succeed(parent, result)
+            # 部分子任务未完成：状态机没有「部分成功」，父任务仍记 success，
+            # 但在 error_message 里留痕，避免前端把「10 个挂 4 个」显示成全部完成。
+            if failed or canceled:
+                parent.error_message = f"部分子任务未完成：失败 {len(failed)} 个，取消 {len(canceled)} 个"
+                self.db.commit()

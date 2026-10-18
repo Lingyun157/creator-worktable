@@ -24,20 +24,48 @@ def _normalize_cookies(cookies: str) -> str:
     return cookies.replace("；", ";").replace("；", ";").replace("\n", ";").strip()
 
 
-def _write_cookie_file(cookies: str, domain: str = "") -> str:
+def _cookie_domain(url: str) -> str:
+    """从目标 URL 推导 cookie 域名（Netscape 格式，前导点表示包含子域）。
+
+    例：``https://www.bilibili.com/video/BV1xx`` -> ``.bilibili.com``
+    这样 ``api.bilibili.com`` 等子域请求同样能带上 Cookie。
+    """
+    from urllib.parse import urlparse
+
+    try:
+        host = (urlparse(url).hostname or "").lower().rstrip(".")
+    except ValueError:
+        return ""
+    if not host:
+        return ""
+    if host.startswith("www."):
+        host = host[4:]
+    return f".{host}"
+
+
+def _write_cookie_file(cookies: str, domain: str = "") -> str | None:
     """把 cookie 字符串写成 Netscape 格式临时文件，返回路径。
 
     yt-dlp 推荐用 ``--cookies`` 文件而非 ``--add-header``，
     前者能正确处理多域名、过期时间等字段。
+
+    ``domain`` 必须是真实域名（如 ``.bilibili.com``）；为空或无法推导时
+    返回 None —— 写一个永远匹配不上的假域名（如 ``.domain``）会让
+    Cookie 静默失效，比不传更糟。
     """
+    if not domain:
+        logger.warning("无法从 URL 推导 cookie 域名，本次不携带 Cookie")
+        return None
     lines = ["# Netscape HTTP Cookie File"]
     for pair in _normalize_cookies(cookies).split(";"):
         pair = pair.strip()
         if not pair or "=" not in pair:
             continue
         name, value = pair.split("=", 1)
-        # domain 留空表示通配，yt-dlp 会按请求域名匹配
-        lines.append(f"{domain or '.domain'}\tTRUE\t/\tFALSE\t0\t{name.strip()}\t{value}")
+        lines.append(f"{domain}\tTRUE\t/\tFALSE\t0\t{name.strip()}\t{value}")
+    if len(lines) == 1:
+        logger.warning("Cookie 字符串解析后无有效键值对，本次不携带 Cookie")
+        return None
     fd, path = tempfile.mkstemp(suffix=".txt", prefix="yt_cookies_")
     with os.fdopen(fd, "w", encoding="utf-8") as fh:
         fh.write("\n".join(lines) + "\n")
@@ -105,8 +133,9 @@ def run_json(
 
     cookie_file: str | None = None
     if cookies:
-        cookie_file = _write_cookie_file(cookies)
-        cmd += ["--cookies", cookie_file]
+        cookie_file = _write_cookie_file(cookies, _cookie_domain(url))
+        if cookie_file:
+            cmd += ["--cookies", cookie_file]
     cmd.append(url)
 
     logger.debug("执行 yt-dlp 解析：%s", url)
@@ -204,8 +233,9 @@ def download(
 
     cookie_file: str | None = None
     if cookies:
-        cookie_file = _write_cookie_file(cookies)
-        cmd += ["--cookies", cookie_file]
+        cookie_file = _write_cookie_file(cookies, _cookie_domain(url))
+        if cookie_file:
+            cmd += ["--cookies", cookie_file]
     if extra_args:
         cmd += extra_args
     cmd.append(url)

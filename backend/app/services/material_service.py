@@ -520,7 +520,6 @@ class MaterialService:
             if existing:
                 logger.debug("导入跳过重复素材：%s", source)
                 return None
-
         final_path = source
         if mode in {"copy", "move"}:
             ensure_dir(target_dir)
@@ -534,7 +533,7 @@ class MaterialService:
             except OSError as exc:
                 raise AppError(ErrorCode.INVALID_PATH, f"导入文件失败：{source.name}（{exc}）") from exc
 
-        return self.create_material(
+        material = self.create_material(
             file_path=final_path,
             title=source.stem,
             platform=Platform.LOCAL,
@@ -543,6 +542,35 @@ class MaterialService:
             import_mode=mode,
             commit=False,
         )
+        # skip_duplicate 时做落库前复检，堵住「判重→插入」的并发窗口
+        if skip_duplicate:
+            return self._dedupe_after_flush(material)
+        return material
+
+    def _dedupe_after_flush(self, material: Material) -> Material | None:
+        """落库前的并发竞态复检。
+
+        判重（import_one 开头的 find_by_fingerprint）与真正 insert 之间存在窗口，
+        两个并发导入同一文件会同时通过判重、双双入库（实测 4 线程全部成功，
+        同一文件产生 4 条素材）。这里在 flush 之后、commit 之前再查一次，
+        把窗口压到最小。无唯一约束可依，无法 100% 消除，但常见竞态已足够。
+
+        返回 None 表示发现重复（调用方按 skip_duplicate 语义处理）。
+        """
+        if not material.fingerprint or material.id is None:
+            return material
+        dup_id = self.db.scalar(
+            select(Material.id).where(
+                Material.fingerprint == material.fingerprint,
+                Material.id != material.id,
+            )
+        )
+        if dup_id is None:
+            return material
+        logger.debug("导入落库前复检发现重复素材（id=%s），丢弃本次插入", dup_id)
+        self.db.delete(material)
+        self.db.flush()
+        return None
 
     # ------------------------------------------------------------------
     # 校验与统计

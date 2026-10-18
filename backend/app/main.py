@@ -125,8 +125,14 @@ async def uptime() -> dict:
 # --------------------------------------------------------------------------
 
 _dist = config.frontend_dist
+_assets_dir = _dist / "assets"
 if _dist.exists():
-    app.mount("/assets", StaticFiles(directory=str(_dist / "assets")), name="assets")
+    # assets 子目录缺失时 StaticFiles 会在 import 阶段抛 RuntimeError，
+    # 导致整个后端无法启动（例如 dist 残留但未构建成功）。这里降级为跳过挂载。
+    if _assets_dir.is_dir():
+        app.mount("/assets", StaticFiles(directory=str(_assets_dir)), name="assets")
+    else:
+        logger.warning("前端 assets 目录不存在（%s），跳过静态资源挂载", _assets_dir)
 
     @app.get("/favicon.ico", include_in_schema=False)
     async def favicon():

@@ -25,7 +25,11 @@ def compute_fingerprint(path: str | Path, size: int | None = None) -> str:
     try:
         with p.open("rb") as f:
             hasher.update(f.read(CHUNK))
-            if size > CHUNK * 2:
+            # size > CHUNK 即读尾部：4MB<size<=8MB 时首尾必然重叠，
+            # 此时首+尾实际覆盖整个文件，可保证尾部差异进入指纹。
+            # （旧条件 size > CHUNK*2 会让 4~8MB 文件只哈希前 4MB，
+            #   头部相同尾部不同的文件被判为重复，合并删除有数据丢失风险）
+            if size > CHUNK:
                 f.seek(-CHUNK, 2)
                 hasher.update(f.read(CHUNK))
     except OSError:

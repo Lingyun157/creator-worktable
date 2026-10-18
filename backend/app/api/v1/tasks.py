@@ -98,6 +98,6 @@ def delete_task(
     db: Session = Depends(get_db),
 ) -> dict:
     service = TaskService(db)
-    deleted = service.delete(task_id)
+    result = service.delete(task_id, delete_file=delete_file)
     db.commit()
-    return ok({"deleted": deleted, "file_deleted": False}, request=request)
+    return ok(result, request=request)

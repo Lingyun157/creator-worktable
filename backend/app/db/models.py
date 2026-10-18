@@ -146,7 +146,9 @@ class DownloadRecord(Base):
     __tablename__ = "download_records"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    task_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    task_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     url: Mapped[str] = mapped_column(Text, nullable=False)
     platform: Mapped[str] = mapped_column(String(20), default="", index=True)
     content_id: Mapped[str] = mapped_column(String(120), default="")
@@ -170,7 +172,9 @@ class DownloadRecord(Base):
     material_id: Mapped[int | None] = mapped_column(
         ForeignKey("materials.id", ondelete="SET NULL"), nullable=True
     )
-    category_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    category_id: Mapped[int | None] = mapped_column(
+        ForeignKey("categories.id", ondelete="SET NULL"), nullable=True
+    )
     tag_names: Mapped[str] = mapped_column(Text, default="")  # JSON 数组字符串
     params: Mapped[str] = mapped_column(Text, default="{}")  # 原始请求参数，用于重试
     is_mock: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -203,9 +207,13 @@ class Task(Base):
     total_bytes: Mapped[int] = mapped_column(BigInteger, default=0)
     eta: Mapped[float | None] = mapped_column(Float, nullable=True)
 
-    material_id: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    material_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("materials.id", ondelete="SET NULL"), nullable=True
+    )
     ref_id: Mapped[int | None] = mapped_column(Integer, nullable=True, index=True)
-    parent_task_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    parent_task_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     celery_id: Mapped[str | None] = mapped_column(String(60), nullable=True)
 
     # 控制标志：pause / cancel 请求由 API 进程写入，worker 轮询感知
@@ -221,7 +229,9 @@ class Backup(Base):
     __tablename__ = "backups"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    task_id: Mapped[str | None] = mapped_column(String(40), nullable=True, index=True)
+    task_id: Mapped[str | None] = mapped_column(
+        String(40), ForeignKey("tasks.id", ondelete="SET NULL"), nullable=True, index=True
+    )
     scope: Mapped[str] = mapped_column(String(20), default="all")
     format: Mapped[str] = mapped_column(String(20), default="zip")
     category_ids: Mapped[str] = mapped_column(Text, default="[]")

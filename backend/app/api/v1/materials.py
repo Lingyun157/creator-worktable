@@ -263,8 +263,20 @@ def stream_material(
     try:
         unit, _, rng = range_header.partition("=")
         start_str, _, end_str = rng.partition("-")
-        start = int(start_str) if start_str else 0
-        end = int(end_str) if end_str else size - 1
+        if start_str:
+            # 普通范围：bytes=start-end / bytes=start-
+            start = int(start_str)
+            end = int(end_str) if end_str else size - 1
+        elif end_str:
+            # RFC 7233 后缀范围：bytes=-N 表示「最后 N 字节」
+            # （旧实现把它当成「从头到 N」，返回的是文件头，拖尾校验/流媒体会拿到错数据）
+            suffix = int(end_str)
+            if suffix <= 0:
+                raise ValueError
+            start = max(0, size - suffix)
+            end = size - 1
+        else:
+            raise ValueError
         if unit.strip().lower() != "bytes" or start < 0 or end >= size or start > end:
             raise ValueError
     except ValueError:
