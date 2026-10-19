@@ -106,6 +106,10 @@ async def request_context(request: Request, call_next):
     response = await call_next(request)
     elapsed = (time.perf_counter() - started) * 1000
     response.headers["X-Request-Id"] = request_id
+    # API 响应禁止浏览器缓存：设置（如主题）变更后必须立即对后续请求生效，
+    # 否则页面刷新可能读到启发式缓存的旧值
+    if request.url.path.startswith("/api/"):
+        response.headers["Cache-Control"] = "no-store"
     if not request.url.path.startswith(("/docs", "/redoc", "/api/v1/openapi.json")):
         logger.debug("%s %s -> %s (%.0fms)", request.method, request.url.path, response.status_code, elapsed)
     return response

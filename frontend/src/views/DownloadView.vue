@@ -160,6 +160,8 @@ onUnmounted(() => {
       <div class="dl__main">
         <LinkInputPanel
           v-model="rawText"
+          class="wt-reveal"
+          v-reveal
           :urls-count="urls.length"
           :overflow-count="overflowCount"
           :max-batch="MAX_BATCH"
@@ -169,6 +171,8 @@ onUnmounted(() => {
         />
 
         <ParseResultsPanel
+          class="wt-reveal wt-reveal--soft"
+          v-reveal
           :parsing="parsing"
           :entries="entries"
           :parse-failed="parseFailed"
@@ -181,7 +185,7 @@ onUnmounted(() => {
         />
       </div>
 
-      <aside class="dl__aside">
+      <aside class="dl__aside wt-reveal wt-reveal--right" v-reveal>
         <DownloadSettingsPanel
           :form="form"
           :entries="entries"
@@ -196,7 +200,12 @@ onUnmounted(() => {
       </aside>
     </div>
 
-    <SubmittedTasksPanel :tasks="submittedTasks" @open-records="goRecords" />
+    <SubmittedTasksPanel
+      :tasks="submittedTasks"
+      class="wt-reveal wt-reveal--soft"
+      v-reveal
+      @open-records="goRecords"
+    />
   </div>
 </template>
 

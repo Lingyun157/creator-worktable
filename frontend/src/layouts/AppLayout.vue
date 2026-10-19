@@ -7,13 +7,15 @@
  *   承载品牌、导航、任务与主题，像 macOS Dock 一样悬浮在内容之上；
  * - 内容区是全幅舞台：每页以自己的 editorial 大标题开场，滚动时从坞下穿过，
  *   玻璃模糊天然形成层次；
- * - 无图标装饰，纯文字导航 + 胶囊激活态。
+ * - 动效体系（Apple 级）：坞入场下落回弹、导航滑块跟随激活项、滚动收缩加深
+ *   模糊、顶部渐变进度条、氛围光斑漂浮 + 指针视差、状态点呼吸涟漪。
  */
-import { computed } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
 import GlobalTaskIndicator from '@/components/GlobalTaskIndicator.vue'
 import { useSettingStore } from '@/stores'
+import { useDockScroll, usePointerParallax } from '@/composables/useMotion'
 import { formatVersion } from '@/layouts/version'
 
 const route = useRoute()
@@ -72,19 +74,78 @@ async function cycleTheme() {
 function go(path: string) {
   void router.push(path)
 }
+
+/* ================= 滚动状态：进度 + 坞收缩 ================= */
+const stageRef = ref<HTMLElement>()
+const { progress, condensed } = useDockScroll(stageRef)
+
+/* ================= 氛围光斑：漂浮 + 指针视差 ================= */
+usePointerParallax()
+
+/* ================= 导航滑块：跟随激活项弹簧滑动 ================= */
+const navRef = ref<HTMLElement>()
+const pill = reactive({ x: 0, w: 0, ready: false })
+
+function movePill() {
+  const nav = navRef.value
+  if (!nav) return
+  const active = nav.querySelector<HTMLElement>('.dock-link.is-active')
+  if (!active) {
+    pill.ready = false
+    return
+  }
+  pill.x = active.offsetLeft
+  pill.w = active.offsetWidth
+  pill.ready = true
+}
+
+watch(activePath, () => nextTick(movePill))
+watch(navItems, () => nextTick(movePill))
+
+onMounted(() => {
+  nextTick(movePill)
+  // 字体加载 / 窗口尺寸变化后重新测量
+  window.addEventListener('resize', movePill)
+  document.fonts?.ready.then(() => nextTick(movePill)).catch(() => {})
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', movePill)
+})
 </script>
 
 <template>
   <div class="shell">
+    <!-- ============ 氛围光斑层（漂浮 + 指针视差） ============ -->
+    <div class="ambience" aria-hidden="true">
+      <div class="orb orb--blue" style="--depth: 26" />
+      <div class="orb orb--violet" style="--depth: -18" />
+      <div class="orb orb--cyan" style="--depth: 14" />
+    </div>
+
+    <!-- ============ 滚动进度条 ============ -->
+    <div
+      class="scroll-progress"
+      :class="{ 'is-on': progress > 0.002 }"
+      :style="{ '--p': progress }"
+      aria-hidden="true"
+    />
+
     <!-- ============ 悬浮指挥坞 ============ -->
-    <header class="dock wt-glass">
+    <header class="dock wt-glass" :class="{ 'is-condensed': condensed }">
       <div class="dock__brand" @click="go('/')">
         <span class="dock__mark" aria-hidden="true" />
         <span class="dock__name">创作工作台</span>
         <span class="dock__version mono">v{{ formatVersion(appVersion) }}</span>
       </div>
 
-      <nav class="dock__nav wt-scroll">
+      <nav class="dock__nav wt-scroll" ref="navRef">
+        <span
+          class="dock-pill"
+          :class="{ 'is-on': pill.ready }"
+          :style="{ '--pill-x': `${pill.x}px`, '--pill-w': `${pill.w}px` }"
+          aria-hidden="true"
+        />
         <button
           v-for="item in navItems"
           :key="item.path"
@@ -115,7 +176,7 @@ function go(path: string) {
         <GlobalTaskIndicator />
 
         <button
-          class="dock-btn"
+          class="dock-btn wt-press"
           type="button"
           :title="`主题：${themeLabel}（点击切换）`"
           @click="cycleTheme"
@@ -126,7 +187,7 @@ function go(path: string) {
     </header>
 
     <!-- ============ 内容舞台 ============ -->
-    <main class="stage wt-scroll">
+    <main class="stage wt-scroll" ref="stageRef">
       <div class="stage__inner">
         <el-alert
           v-if="settingStore.backendDown"

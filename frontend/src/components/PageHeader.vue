@@ -38,6 +38,7 @@ defineProps<{
   min-width: 0;
 }
 
+/* 入场编排：眉题 → 标题 → 描述 → 动作，依次上浮落位 */
 .hero__eyebrow {
   display: block;
   margin-bottom: var(--sp-3);
@@ -45,6 +46,7 @@ defineProps<{
   font-weight: 700;
   letter-spacing: 0.18em;
   color: var(--brand-primary);
+  animation: wt-rise 0.7s var(--ease-out-expo) 0.06s backwards;
 }
 
 .hero__title {
@@ -53,6 +55,7 @@ defineProps<{
   letter-spacing: -0.035em;
   line-height: 1.08;
   color: var(--text-primary);
+  animation: wt-rise 0.8s var(--ease-out-expo) 0.12s backwards;
 }
 
 .hero__desc {
@@ -61,6 +64,7 @@ defineProps<{
   font-size: 14.5px;
   line-height: 1.65;
   color: var(--text-secondary);
+  animation: wt-rise 0.8s var(--ease-out-expo) 0.2s backwards;
 }
 
 .hero__actions {
@@ -69,6 +73,7 @@ defineProps<{
   gap: var(--sp-2);
   flex-wrap: wrap;
   padding-bottom: 4px;
+  animation: wt-rise 0.7s var(--ease-out-expo) 0.28s backwards;
 }
 
 @media (max-width: 640px) {

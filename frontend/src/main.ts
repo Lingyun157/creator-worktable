@@ -9,12 +9,24 @@ import '@/styles/index.css'
 
 import App from './App.vue'
 import router from './router'
+import {
+  magneticDirective,
+  revealDirective,
+  revealGroupDirective,
+  tiltDirective,
+} from './composables/useMotion'
 
 const app = createApp(App)
 
 app.use(createPinia())
 app.use(router)
 app.use(ElementPlus, { locale: zhCn, size: 'default', zIndex: 2000 })
+
+// 动效指令：滚动揭示 / 错峰分组 / 3D 倾斜 / 磁吸
+app.directive('reveal', revealDirective)
+app.directive('reveal-group', revealGroupDirective)
+app.directive('tilt', tiltDirective)
+app.directive('magnetic', magneticDirective)
 
 // 顶层兜底：未捕获异常不应导致白屏
 app.config.errorHandler = (err, _instance, info) => {

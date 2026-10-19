@@ -74,6 +74,7 @@ function onMenu(command: string) {
 
 <template>
   <article
+    v-tilt="{ max: 3.5 }"
     class="material-card wt-card wt-card--hover"
     :class="{ 'is-selected': selected, 'is-missing': !isReady }"
     @click="onCardClick"

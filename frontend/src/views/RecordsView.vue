@@ -12,6 +12,7 @@ import { downloadApi, taskApi } from '@/api'
 import { notifySuccess } from '@/api/http'
 import { useTaskStore } from '@/stores'
 import PageHeader from '@/components/PageHeader.vue'
+import CountUp from '@/components/CountUp.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ActiveTaskPanel from '@/components/records/ActiveTaskPanel.vue'
 import RecordsTable from '@/components/records/RecordsTable.vue'
@@ -205,10 +206,12 @@ onUnmounted(() => {
     </PageHeader>
 
     <!-- ============ 状态统计带 ============ -->
-    <section class="wt-card wt-stat-band mb-5">
+    <section class="wt-card wt-stat-band mb-5 wt-reveal" v-reveal>
       <div class="wt-stat-band__lead">
         <span class="wt-stat-band__label">总记录数</span>
-        <div class="wt-stat-band__value">{{ summary ? formatNumber(summary.total) : '—' }}</div>
+        <div class="wt-stat-band__value">
+          <CountUp :value="summary?.total ?? 0" :format="formatNumber" />
+        </div>
         <p class="wt-stat-band__sub">
           {{ summary ? `成功 ${formatNumber(summary.success)} · 失败 ${formatNumber(summary.failed)}` : '统计数据不可用' }}
         </p>
@@ -238,7 +241,7 @@ onUnmounted(() => {
     </el-alert>
 
     <!-- ============ 平台分布 ============ -->
-    <section class="wt-card platform-card mb-4">
+    <section class="wt-card platform-card mb-4 wt-reveal wt-reveal--soft" v-reveal>
       <div class="wt-card__header">
         <div class="wt-card__title">
           <span>平台分布</span>
@@ -265,7 +268,7 @@ onUnmounted(() => {
     </section>
 
     <!-- ============ 活跃任务面板 ============ -->
-    <ActiveTaskPanel class="mb-4" @locate="onTaskLocate" @changed="onMutated" />
+    <ActiveTaskPanel class="mb-4 wt-reveal wt-reveal--soft" v-reveal @locate="onTaskLocate" @changed="onMutated" />
 
     <!-- ============ 记录表格 ============ -->
     <RecordsTable ref="tableRef" @mutated="onMutated" />
@@ -306,7 +309,9 @@ onUnmounted(() => {
   height: 100%;
   border-radius: var(--r-full);
   background: var(--brand-gradient);
-  transition: width var(--dur-base) var(--ease-out);
+  background-size: 200% 200%;
+  animation: wt-gradient-pan 9s var(--ease-in-out) infinite alternate;
+  transition: width 0.8s var(--ease-out-expo);
 }
 
 .platform-row__count {

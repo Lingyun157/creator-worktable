@@ -9,6 +9,43 @@
   background: var(--bg-body);
 }
 
+/* ---------------- 氛围光斑（视差跟随指针） ---------------- */
+.orb {
+  transform: translate3d(
+    calc(var(--px, 0) * var(--depth, 0) * 1px),
+    calc(var(--py, 0) * var(--depth, 0) * 0.62px),
+    0
+  );
+}
+
+/* ---------------- 顶部滚动进度条 ---------------- */
+.scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: var(--z-progress);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.scroll-progress.is-on {
+  opacity: 1;
+}
+
+.scroll-progress::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--brand-gradient);
+  border-radius: 0 var(--r-full) var(--r-full) 0;
+  box-shadow: 0 0 12px var(--brand-primary-fade);
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+}
+
 /* ---------------- 悬浮指挥坞 ---------------- */
 .dock {
   position: fixed;
@@ -23,6 +60,18 @@
   height: var(--dock-height);
   padding: 0 var(--sp-3) 0 var(--sp-4);
   border-radius: var(--r-full);
+  /* 入场：从上方落下 + 回弹（backwards 填充，避免锁定后续 condensed 形变） */
+  animation: wt-dock-in 0.9s var(--ease-spring) backwards;
+  transition: transform var(--dur-base) var(--ease-spring),
+    background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out);
+}
+
+/* 滚动后收缩：更聚焦、更模糊、更沉稳 */
+.dock.is-condensed {
+  transform: translateX(-50%) scale(0.965);
+  background: var(--glass-bg-strong);
+  box-shadow: var(--shadow-lg);
 }
 
 /* 品牌 */
@@ -42,12 +91,14 @@
   height: 24px;
   border-radius: var(--r-sm);
   background: var(--brand-gradient);
+  background-size: 220% 220%;
   box-shadow: var(--shadow-xs);
+  animation: wt-gradient-pan 7s var(--ease-in-out) infinite alternate;
   transition: transform var(--dur-base) var(--ease-spring);
 }
 
 .dock__brand:hover .dock__mark {
-  transform: rotate(-8deg) scale(1.06);
+  transform: rotate(-8deg) scale(1.08);
 }
 
 .dock__name {
@@ -64,8 +115,9 @@
   white-space: nowrap;
 }
 
-/* 导航：胶囊 + 激活白 pill */
+/* 导航：胶囊 + 滑块 pill */
 .dock__nav {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -79,7 +131,31 @@
   display: none;
 }
 
+/* 滑块：absolute 定位，跟随激活按钮弹簧滑动 */
+.dock-pill {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: var(--pill-w, 0);
+  height: 36px;
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-light);
+  box-shadow: var(--shadow-xs);
+  transform: translate3d(var(--pill-x, 0), -50%, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.55s var(--ease-spring), width 0.55s var(--ease-spring),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.dock-pill.is-on {
+  opacity: 1;
+}
+
 .dock-link {
+  position: relative;
+  z-index: 1;
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
@@ -96,7 +172,8 @@
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+    border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-spring);
 }
 
 .dock-link:hover {
@@ -104,12 +181,17 @@
   color: var(--text-primary);
 }
 
+.dock-link:active {
+  transform: scale(0.94);
+}
+
+/* 激活态交给滑块 pill 承载，按钮本身只保留文字强调 */
 .dock-link.is-active {
-  background: var(--bg-surface);
-  border-color: var(--border-light);
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: var(--shadow-xs);
 }
 
 /* 尾部：状态点 + 任务指示 + 主题 */
@@ -136,18 +218,31 @@
   color: var(--accent-amber);
 }
 
+/* 状态点：呼吸涟漪（Apple「live」指示） */
 .dock-status {
+  position: relative;
   flex-shrink: 0;
   width: 7px;
   height: 7px;
   border-radius: 50%;
   background: var(--accent-emerald);
-  box-shadow: 0 0 0 3px var(--accent-emerald-soft);
+}
+
+.dock-status::after {
+  content: '';
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent-emerald);
+  animation: wt-ring 2.8s var(--ease-out) infinite;
 }
 
 .dock-status.is-down {
   background: var(--accent-amber);
-  box-shadow: 0 0 0 3px var(--accent-amber-soft);
+}
+
+.dock-status.is-down::after {
+  border-color: var(--accent-amber);
 }
 
 .dock-btn {
@@ -165,7 +260,8 @@
   font-weight: 500;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-spring);
 }
 
 .dock-btn:hover {
@@ -174,7 +270,7 @@
 }
 
 .dock-btn:active {
-  transform: scale(0.96);
+  transform: scale(0.92);
 }
 
 /* ---------------- 内容舞台 ---------------- */

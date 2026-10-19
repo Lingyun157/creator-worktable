@@ -3,7 +3,7 @@
  * 素材库（API.md 第九 ~ 十二章）
  * 左侧分类树 + 右侧网格/列表双视图 + 筛选 + 批量操作 + 查重 + 本地导入
  */
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { materialApi } from '@/api'
@@ -217,6 +217,30 @@ function toggleSelectMode() {
 }
 
 const totalSize = computed(() => facets.value?.total_size ?? 0)
+
+/* ================= 分段控制器滑块：跟随激活项弹簧滑动 ================= */
+const segRef = ref<HTMLElement>()
+const segPill = reactive({ x: 0, w: 0, ready: false })
+
+function moveSegPill() {
+  const seg = segRef.value
+  if (!seg) return
+  const active = seg.querySelector<HTMLElement>('.seg__item.is-active')
+  if (!active) {
+    segPill.ready = false
+    return
+  }
+  segPill.x = active.offsetLeft
+  segPill.w = active.offsetWidth
+  segPill.ready = true
+}
+
+watch(activeTab, () => nextTick(moveSegPill))
+onMounted(() => {
+  nextTick(moveSegPill)
+  window.addEventListener('resize', moveSegPill)
+})
+onBeforeUnmount(() => window.removeEventListener('resize', moveSegPill))
 </script>
 
 <template>
@@ -239,8 +263,14 @@ const totalSize = computed(() => facets.value?.total_size ?? 0)
       </template>
     </PageHeader>
 
-    <div class="library__tabs">
-      <div class="seg">
+    <div class="library__tabs wt-reveal wt-reveal--soft" v-reveal>
+      <div class="seg" ref="segRef">
+        <span
+          class="seg__pill"
+          :class="{ 'is-on': segPill.ready }"
+          :style="{ '--pill-x': `${segPill.x}px`, '--pill-w': `${segPill.w}px` }"
+          aria-hidden="true"
+        />
         <button
           type="button"
           class="seg__item"

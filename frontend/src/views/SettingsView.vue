@@ -208,7 +208,7 @@ onUnmounted(() => {
     </PageHeader>
 
     <div class="settings-layout">
-      <nav class="settings-index">
+      <nav class="settings-index wt-reveal wt-reveal--left" v-reveal>
         <div class="settings-index__title">目录</div>
         <button
           v-for="(item, i) in SECTIONS"
@@ -223,20 +223,22 @@ onUnmounted(() => {
         </button>
       </nav>
 
-      <div class="settings-body">
-        <StorageSettings id="storage" :model="draft" :disabled="settingStore.saving" />
-        <DownloadDefaultsSettings id="download" :model="draft" :disabled="settingStore.saving" />
-        <ToolsSettings id="tools" :model="draft" :disabled="settingStore.saving" />
-        <BackupSettings id="backup" :model="draft" :disabled="settingStore.saving" />
+      <div class="settings-body" v-reveal-group="{ step: 40, max: 8 }">
+        <StorageSettings id="storage" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
+        <DownloadDefaultsSettings id="download" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
+        <ToolsSettings id="tools" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
+        <BackupSettings id="backup" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
         <InterfaceSettings
           id="interface"
+          class="wt-reveal"
+          v-reveal
           :model="draft"
           :disabled="settingStore.saving"
           @theme-change="onThemeChange"
         />
-        <CleanupSettings id="cleanup" />
-        <StorageStatsCard id="stats" />
-        <DisclaimerCard id="disclaimer" />
+        <CleanupSettings id="cleanup" class="wt-reveal" v-reveal />
+        <StorageStatsCard id="stats" class="wt-reveal" v-reveal />
+        <DisclaimerCard id="disclaimer" class="wt-reveal" v-reveal />
       </div>
     </div>
   </div>
@@ -316,6 +318,7 @@ onUnmounted(() => {
   background: var(--brand-primary-soft);
   color: var(--brand-primary);
   font-weight: 600;
+  animation: wt-pop 0.4s var(--ease-spring);
 }
 
 .settings-index__num {

@@ -256,6 +256,7 @@ html.dark {
   background: var(--brand-primary);
   border-color: transparent;
   color: #fff;
+  animation: wt-pop 0.4s var(--ease-spring);
 }
 
 /* ================= 标签 / 徽标（胶囊） ================= */
@@ -395,7 +396,7 @@ html.dark {
 
 .el-progress-bar__inner {
   border-radius: var(--r-full);
-  transition: width var(--dur-base) var(--ease-out);
+  transition: width 0.6s var(--ease-out-expo);
 }
 
 /* ================= 树（分类等） ================= */
@@ -452,6 +453,7 @@ html.dark {
   color: var(--text-primary);
   font-weight: 600;
   box-shadow: var(--shadow-xs) !important;
+  animation: wt-pop 0.4s var(--ease-spring);
 }
 
 /* ================= 选项卡（下划线式） ================= */
@@ -471,6 +473,7 @@ html.dark {
   background-color: var(--brand-primary);
   height: 3px !important;
   border-radius: var(--r-full);
+  transition: transform 0.45s var(--ease-spring), background-color 0.3s var(--ease-out);
 }
 
 /* ================= 开关（iOS 大圆钮） ================= */
@@ -487,6 +490,7 @@ html.dark {
   width: 26px;
   height: 26px;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  transition: all 0.4s var(--ease-spring);
 }
 
 .el-switch.is-checked .el-switch__core {
@@ -552,6 +556,16 @@ html.dark {
 }
 
 /* ================= 下拉菜单 / 提示气泡（玻璃） ================= */
+/* 弹出动效换用弹簧曲线：出场迅捷、落位微弹 */
+.el-zoom-in-top-enter-active,
+.el-zoom-in-center-enter-active {
+  transition-timing-function: var(--ease-spring);
+}
+.el-zoom-in-top-leave-active,
+.el-zoom-in-center-leave-active {
+  transition-timing-function: var(--ease-in-out-quint);
+}
+
 .el-dropdown-menu,
 .el-select-dropdown {
   border-radius: var(--r-md);

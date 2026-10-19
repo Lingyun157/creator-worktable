@@ -18,6 +18,7 @@ const missing = computed(() => props.tool.missing_deps ?? [])
 
 <template>
   <button
+    v-tilt="{ max: 3 }"
     type="button"
     class="tool-card wt-card"
     :class="{ 'is-disabled': !available }"
@@ -56,12 +57,21 @@ const missing = computed(() => props.tool.missing_deps ?? [])
   font-family: inherit;
   cursor: pointer;
   color: inherit;
+  /* 形变合成：3D 倾斜 + 悬浮抬升 */
+  transform: perspective(900px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
+    translate3d(0, var(--ty, 0px), 0);
+  transition: transform 0.55s var(--ease-out-expo), box-shadow var(--dur-base) var(--ease-out),
+    border-color var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out);
 }
 
 .tool-card:hover:not(.is-disabled) {
-  box-shadow: var(--shadow-md);
+  --ty: -3px;
+  box-shadow: var(--shadow-lg);
   border-color: var(--brand-primary-fade);
-  transform: translateY(-3px);
+}
+
+.tool-card:active:not(.is-disabled) {
+  --ty: -1px;
 }
 
 .tool-card.is-disabled {

@@ -9,6 +9,7 @@
 }
 
 .seg {
+  position: relative;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -17,7 +18,30 @@
   background: var(--bg-fill);
 }
 
+/* 滑块：跟随激活项弹簧滑动 */
+.seg__pill {
+  position: absolute;
+  left: 3px;
+  top: 3px;
+  width: var(--pill-w, 0);
+  height: calc(100% - 6px);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-xs);
+  transform: translate3d(var(--pill-x, 0), 0, 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: transform 0.5s var(--ease-spring), width 0.5s var(--ease-spring),
+    opacity var(--dur-fast) var(--ease-out);
+}
+
+.seg__pill.is-on {
+  opacity: 1;
+}
+
 .seg__item {
+  position: relative;
+  z-index: 1;
   display: inline-flex;
   align-items: center;
   height: 32px;
@@ -31,16 +55,21 @@
   font-weight: 500;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out);
+    box-shadow var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
 }
 
 .seg__item:hover {
   color: var(--text-primary);
 }
 
+.seg__item:active {
+  transform: scale(0.95);
+}
+
+/* 激活态交由滑块承载，按钮只保留文字强调 */
 .seg__item.is-active {
-  background: var(--bg-surface);
+  background: transparent;
   color: var(--text-primary);
   font-weight: 600;
-  box-shadow: var(--shadow-xs);
+  box-shadow: none;
 }

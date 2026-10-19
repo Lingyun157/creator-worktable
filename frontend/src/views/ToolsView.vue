@@ -211,18 +211,26 @@ onMounted(() => {
       </EmptyState>
 
       <template v-else>
-        <div class="tools-view__summary text-xs text-muted">
+        <div class="tools-view__summary text-xs text-muted wt-reveal wt-reveal--soft" v-reveal>
           共 {{ tools.length }} 个工具，其中 {{ availableCount }} 个可用
         </div>
 
         <section v-for="(group, gi) in groups" :key="group.key" class="tools-view__group">
-          <div class="wt-section-head">
+          <div class="wt-section-head wt-reveal wt-reveal--soft" v-reveal>
             <span class="wt-section-head__index">{{ String(gi + 1).padStart(2, '0') }}</span>
             <span class="wt-section-head__title">{{ group.label }}</span>
             <span class="wt-section-head__hint">{{ group.items.length }} 个工具</span>
           </div>
-          <div class="wt-grid-auto">
-            <ToolCard v-for="tool in group.items" :key="tool.key" :tool="tool" @open="openTool" />
+          <div class="wt-grid-auto" v-reveal-group>
+            <div
+              v-for="(tool, ti) in group.items"
+              :key="tool.key"
+              class="wt-reveal grid-cell"
+              v-reveal
+              :style="{ '--reveal-delay': `${Math.min(ti, 9) * 55}ms` }"
+            >
+              <ToolCard :tool="tool" @open="openTool" />
+            </div>
           </div>
         </section>
       </template>
@@ -304,6 +312,15 @@ onMounted(() => {
 
 .tools-view__group {
   margin-bottom: var(--sp-7);
+}
+
+/* 工具网格单元：揭示包装层撑满，卡片等高 */
+.tools-view__group .grid-cell {
+  display: flex;
+}
+
+.tools-view__group .grid-cell > .tool-card {
+  flex: 1;
 }
 
 .tools-view__recent {

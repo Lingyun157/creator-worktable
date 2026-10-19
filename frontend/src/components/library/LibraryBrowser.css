@@ -44,6 +44,15 @@
   min-height: 200px;
 }
 
+/* 网格单元：揭示包装层撑满，卡片等高 */
+.library__grid .grid-cell {
+  display: flex;
+}
+
+.library__grid .grid-cell > .material-card {
+  flex: 1;
+}
+
 .library__table-wrap {
   height: calc(100vh - 400px);
   min-height: 380px;

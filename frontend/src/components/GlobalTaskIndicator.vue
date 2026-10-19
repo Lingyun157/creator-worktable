@@ -71,7 +71,9 @@ function onTaskChanged() {
     <template #reference>
       <button class="task-indicator" :class="{ 'is-active': activeCount > 0 }">
         <span class="task-indicator__text">
-          <span class="task-indicator__count">{{ activeCount }}</span>
+          <transition name="pop-num" mode="out-in">
+            <span class="task-indicator__count" :key="activeCount">{{ activeCount }}</span>
+          </transition>
           <span class="task-indicator__label">活跃任务</span>
         </span>
       </button>
@@ -146,12 +148,28 @@ function onTaskChanged() {
   color: var(--text-secondary);
   font-family: inherit;
   cursor: pointer;
+  position: relative;
   transition: all var(--dur-fast) var(--ease-out);
 }
 
 .task-indicator:hover {
   border-color: var(--brand-primary);
   color: var(--brand-primary);
+}
+
+.task-indicator:active {
+  transform: scale(0.95);
+}
+
+/* 有活跃任务：呼吸光晕，暗示「正在运转」 */
+.task-indicator.is-active::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  box-shadow: 0 0 0 0 var(--brand-primary-soft);
+  animation: wt-breathe 2.4s var(--ease-in-out) infinite;
+  pointer-events: none;
 }
 
 .task-indicator.is-active {
@@ -178,6 +196,22 @@ function onTaskChanged() {
 .task-indicator.is-active .task-indicator__label {
   color: inherit;
   opacity: 0.8;
+}
+
+/* ---------------- 数字弹跳 ---------------- */
+.pop-num-enter-active {
+  transition: transform 0.32s var(--ease-spring), opacity 0.2s var(--ease-out);
+}
+.pop-num-leave-active {
+  transition: transform 0.16s var(--ease-out), opacity 0.16s var(--ease-out);
+}
+.pop-num-enter-from {
+  opacity: 0;
+  transform: translateY(7px) scale(0.55);
+}
+.pop-num-leave-to {
+  opacity: 0;
+  transform: translateY(-7px) scale(0.55);
 }
 
 /* ---------------- 面板 ---------------- */

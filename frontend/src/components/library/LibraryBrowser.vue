@@ -3,9 +3,10 @@
  * 素材浏览区：分类树 + 筛选栏 + 网格/列表双视图 + 分页 + 批量操作条
  * 从 LibraryView 拆出，保持单文件可读性
  */
-import { computed } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import { useLibraryStore } from '@/stores'
+import { replayReveal } from '@/composables/useMotion'
 import CategoryTree from '../CategoryTree.vue'
 import EmptyState from '../EmptyState.vue'
 import MaterialCard from '../MaterialCard.vue'
@@ -40,6 +41,19 @@ const emit = defineEmits<{
 const router = useRouter()
 const libraryStore = useLibraryStore()
 
+/** 网格容器：数据变化时重播错峰入场 */
+const gridRef = ref<HTMLElement>()
+
+watch(
+  () => props.materials,
+  () => {
+    if (libraryStore.viewMode !== 'grid') return
+    nextTick(() => {
+      if (gridRef.value) replayReveal(gridRef.value, { step: 45, max: 11 })
+    })
+  },
+)
+
 /** 本页是否已全选 */
 const pageAllSelected = computed(
   () =>
@@ -63,15 +77,15 @@ function clearFilters() {
 
 <template>
   <div class="library__layout">
-    <aside class="library__side wt-card">
+    <aside class="library__side wt-card wt-reveal wt-reveal--left" v-reveal>
       <CategoryTree @changed="emit('search')" />
     </aside>
 
     <div class="library__main">
-      <LibraryFilterBar @search="emit('search')" @reset="emit('search')" />
+      <LibraryFilterBar class="wt-reveal wt-reveal--soft" v-reveal @search="emit('search')" @reset="emit('search')" />
 
       <!-- 工具条 -->
-      <div class="library__toolbar">
+      <div class="library__toolbar wt-reveal wt-reveal--soft" v-reveal>
         <div class="library__toolbar-left">
           <span class="text-sm text-secondary">
             共 <strong class="text-primary-brand">{{ libraryStore.total }}</strong> 个素材
@@ -149,23 +163,31 @@ function clearFilters() {
       <div
         v-else-if="libraryStore.viewMode === 'grid'"
         v-loading="loading"
+        v-reveal-group
+        ref="gridRef"
         class="library__grid wt-grid-auto"
       >
-        <MaterialCard
-          v-for="m in materials"
+        <div
+          v-for="(m, i) in materials"
           :key="m.id"
-          :material="m"
-          :selectable="selectMode"
-          :selected="libraryStore.isSelected(m.id)"
-          @preview="emit('preview', $event)"
-          @edit="emit('edit', $event)"
-          @delete="emit('delete', $event)"
-          @open-folder="emit('open-folder', $event)"
-          @copy-path="emit('copy-path', $event)"
-          @export="(mat, target) => emit('export', mat, target)"
-          @toggle-select="toggleSelect"
-          @filter-tag="emit('filter-tag', $event)"
-        />
+          class="wt-reveal grid-cell"
+          v-reveal
+          :style="{ '--reveal-delay': `${Math.min(i, 11) * 45}ms` }"
+        >
+          <MaterialCard
+            :material="m"
+            :selectable="selectMode"
+            :selected="libraryStore.isSelected(m.id)"
+            @preview="emit('preview', $event)"
+            @edit="emit('edit', $event)"
+            @delete="emit('delete', $event)"
+            @open-folder="emit('open-folder', $event)"
+            @copy-path="emit('copy-path', $event)"
+            @export="(mat, target) => emit('export', mat, target)"
+            @toggle-select="toggleSelect"
+            @filter-tag="emit('filter-tag', $event)"
+          />
+        </div>
       </div>
 
       <!-- 列表视图 -->

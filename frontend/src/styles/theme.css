@@ -100,19 +100,29 @@
   --grid-line: rgba(60, 60, 67, 0.055);
   --grid-size: 54px;
 
-  /* ---------- 动效（Apple 曲线） ---------- */
+  /* ---------- 动效（Apple 曲线 + 时长阶梯） ---------- */
   --ease-out: cubic-bezier(0.25, 0.1, 0.25, 1);
   --ease-in-out: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  /* 出场专用：起步快、收尾极缓，Apple 页面转场同款 */
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  /* 长距离位移：对称加速，适合全屏过渡 */
+  --ease-in-out-quint: cubic-bezier(0.83, 0, 0.17, 1);
+  --dur-instant: 0.12s;
   --dur-fast: 0.15s;
   --dur-base: 0.25s;
   --dur-slow: 0.4s;
+  /* 滚动揭示 / 页面转场 / 环境漂浮的专用时长 */
+  --dur-reveal: 0.7s;
+  --dur-page: 0.32s;
+  --dur-float: 16s;
 
   /* ---------- z-index ---------- */
   --z-sticky: 100;
   --z-dropdown: 500;
   --z-modal: 2000;
   --z-dock: 900;
+  --z-progress: 960;
 }
 
 /* ================= 深色主题（iOS Dark） ================= */

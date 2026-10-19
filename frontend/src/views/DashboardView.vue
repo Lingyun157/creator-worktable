@@ -13,6 +13,7 @@ import type { EChartsOption } from 'echarts'
 import { statsApi } from '@/api'
 import PageHeader from '@/components/PageHeader.vue'
 import ChartBox from '@/components/ChartBox.vue'
+import CountUp from '@/components/CountUp.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import DashboardNotices from '@/components/dashboard/DashboardNotices.vue'
 import DashboardStorageRow from '@/components/dashboard/DashboardStorageRow.vue'
@@ -85,6 +86,8 @@ const platformOption = computed<EChartsOption | null>(() => {
   const data = stats.value?.by_platform ?? []
   if (data.length === 0) return null
   return {
+    animationDuration: 900,
+    animationEasing: 'cubicOut',
     tooltip: {
       trigger: 'item',
       formatter: (params: unknown) => {
@@ -116,6 +119,8 @@ const mediaTypeOption = computed<EChartsOption | null>(() => {
   const data = stats.value?.by_media_type ?? []
   if (data.length === 0) return null
   return {
+    animationDuration: 900,
+    animationEasing: 'cubicOut',
     grid: { left: 8, right: 16, top: 24, bottom: 8, containLabel: true },
     tooltip: { trigger: 'axis', axisPointer: { type: 'shadow' } },
     xAxis: {
@@ -135,6 +140,7 @@ const mediaTypeOption = computed<EChartsOption | null>(() => {
         type: 'bar',
         barWidth: '46%',
         itemStyle: { borderRadius: [6, 6, 0, 0] },
+        animationDelay: (idx: number) => idx * 110,
         data: data.map((d) => d.count),
       },
     ],
@@ -147,6 +153,8 @@ const trendOption = computed<EChartsOption | null>(() => {
   if (items.length === 0) return null
   const shortDate = (d: string) => d.slice(5).replace('-', '/')
   return {
+    animationDuration: 1100,
+    animationEasing: 'cubicOut',
     grid: { left: 8, right: 18, top: 30, bottom: 6, containLabel: true },
     tooltip: { trigger: 'axis' },
     legend: { top: 0, right: 0, icon: 'roundRect', itemWidth: 10, itemHeight: 4 },
@@ -172,6 +180,7 @@ const trendOption = computed<EChartsOption | null>(() => {
         symbolSize: 6,
         lineStyle: { width: 2.5 },
         areaStyle: { opacity: 0.12 },
+        animationDelay: 150,
         data: items.map((i) => i.download_count),
       },
       {
@@ -181,6 +190,7 @@ const trendOption = computed<EChartsOption | null>(() => {
         symbol: 'circle',
         symbolSize: 6,
         lineStyle: { width: 2, type: 'dashed' },
+        animationDelay: 320,
         data: items.map((i) => i.material_count),
       },
     ],
@@ -218,10 +228,12 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       <DashboardNotices v-if="stats?.notices?.length" :notices="stats.notices" class="dash-block" />
 
       <!-- ============ 指标带 ============ -->
-      <section v-if="stats" class="wt-card wt-stat-band dash-block">
+      <section v-if="stats" class="wt-card wt-stat-band dash-block wt-reveal" v-reveal>
         <div class="wt-stat-band__lead">
           <span class="wt-stat-band__label">素材总数</span>
-          <div class="wt-stat-band__value">{{ formatNumber(stats.materials.total ?? 0) }}</div>
+          <div class="wt-stat-band__value">
+            <CountUp :value="stats.materials.total ?? 0" :format="formatNumber" />
+          </div>
           <p class="wt-stat-band__sub">
             总时长 {{ formatDurationText(stats.materials.duration) }} · 今日下载 {{ stats.downloads.today ?? 0 }} 个
           </p>
@@ -229,7 +241,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
             <span
               v-for="(v, i) in materialSpark"
               :key="i"
-              :style="{ height: `${Math.max(12, Math.min(100, v * 100))}%` }"
+              :style="{ height: `${Math.max(12, Math.min(100, v * 100))}%`, '--i': i }"
             />
           </div>
         </div>
@@ -237,24 +249,32 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <div class="wt-stat-band__grid">
           <div class="wt-stat">
             <span class="wt-stat__label">占用空间</span>
-            <span class="wt-stat__value">{{ formatBytesLong(stats.materials.size ?? 0) }}</span>
+            <span class="wt-stat__value">
+              <CountUp :value="stats.materials.size ?? 0" :format="formatBytesLong" />
+            </span>
             <span class="wt-stat__sub">临时文件 {{ formatBytes(stats.storage.temp_size ?? 0) }}</span>
           </div>
           <div class="wt-stat">
             <span class="wt-stat__label">今日新增</span>
-            <span class="wt-stat__value">{{ formatNumber(stats.materials.today_added ?? 0) }}</span>
+            <span class="wt-stat__value">
+              <CountUp :value="stats.materials.today_added ?? 0" :format="formatNumber" />
+            </span>
             <span class="wt-stat__sub">今日下载 {{ stats.downloads.today ?? 0 }} 个</span>
           </div>
           <div class="wt-stat">
             <span class="wt-stat__label">下载成功率</span>
-            <span class="wt-stat__value">{{ formatPercent(stats.downloads.success_rate ?? 0) }}</span>
+            <span class="wt-stat__value">
+              <CountUp :value="stats.downloads.success_rate ?? 0" :format="formatPercent" />
+            </span>
             <span class="wt-stat__sub">
               累计 {{ formatNumber(stats.downloads.total ?? 0) }} · 失败 {{ stats.downloads.failed ?? 0 }}
             </span>
           </div>
           <div class="wt-stat">
             <span class="wt-stat__label">活跃任务</span>
-            <span class="wt-stat__value">{{ formatNumber(stats.tasks.active ?? 0) }}</span>
+            <span class="wt-stat__value">
+              <CountUp :value="stats.tasks.active ?? 0" :format="formatNumber" />
+            </span>
             <span class="wt-stat__sub">
               运行 {{ stats.tasks.running ?? 0 }} · 排队 {{ stats.tasks.queued ?? 0 }} · 暂停
               {{ stats.tasks.paused ?? 0 }}
@@ -264,26 +284,50 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       </section>
 
       <!-- ============ 快速行动 ============ -->
-      <section class="wt-cta-row dash-block">
-        <button type="button" class="wt-cta wt-cta--primary" @click="router.push('/download')">
-          <span class="wt-cta__title">下载新素材</span>
-          <span class="wt-cta__desc">粘贴 B站 / 抖音 链接，解析后一键入库</span>
-          <span class="wt-cta__arrow">→</span>
-        </button>
-        <button type="button" class="wt-cta" @click="router.push('/materials?import=1')">
-          <span class="wt-cta__title">导入本地素材</span>
-          <span class="wt-cta__desc">把磁盘上的视频 / 音频 / 图片收进素材库</span>
-          <span class="wt-cta__arrow">→</span>
-        </button>
-        <button type="button" class="wt-cta" @click="router.push('/tools')">
-          <span class="wt-cta__title">打开创作工具</span>
-          <span class="wt-cta__desc">格式转换、截取、配音提取与画质增强</span>
-          <span class="wt-cta__arrow">→</span>
-        </button>
+      <section class="wt-cta-row dash-block" v-reveal-group>
+        <div class="wt-reveal">
+          <button
+            v-magnetic
+            v-tilt="{ max: 4 }"
+            type="button"
+            class="wt-cta wt-cta--primary"
+            @click="router.push('/download')"
+          >
+            <span class="wt-cta__title">下载新素材</span>
+            <span class="wt-cta__desc">粘贴 B站 / 抖音 链接，解析后一键入库</span>
+            <span class="wt-cta__arrow">→</span>
+          </button>
+        </div>
+        <div class="wt-reveal">
+          <button
+            v-magnetic
+            v-tilt="{ max: 4 }"
+            type="button"
+            class="wt-cta"
+            @click="router.push('/materials?import=1')"
+          >
+            <span class="wt-cta__title">导入本地素材</span>
+            <span class="wt-cta__desc">把磁盘上的视频 / 音频 / 图片收进素材库</span>
+            <span class="wt-cta__arrow">→</span>
+          </button>
+        </div>
+        <div class="wt-reveal">
+          <button
+            v-magnetic
+            v-tilt="{ max: 4 }"
+            type="button"
+            class="wt-cta"
+            @click="router.push('/tools')"
+          >
+            <span class="wt-cta__title">打开创作工具</span>
+            <span class="wt-cta__desc">格式转换、截取、配音提取与画质增强</span>
+            <span class="wt-cta__arrow">→</span>
+          </button>
+        </div>
       </section>
 
       <!-- ============ 图表区 ============ -->
-      <section class="dash-charts dash-block">
+      <section class="dash-charts dash-block wt-reveal wt-reveal--soft" v-reveal>
         <div class="wt-card chart-card">
           <div class="wt-card__header">
             <span class="wt-card__title">下载趋势</span>
@@ -327,7 +371,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       </section>
 
       <!-- ============ 磁盘占用 + 素材健康 ============ -->
-      <DashboardStorageRow :stats="stats" :loading="loading" class="dash-block" />
+      <DashboardStorageRow :stats="stats" :loading="loading" class="dash-block wt-reveal wt-reveal--soft" v-reveal />
 
       <!-- ============ 最近动态 ============ -->
       <div class="wt-section-head">
@@ -336,7 +380,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <span class="wt-section-head__hint">任务与素材的实时快照</span>
       </div>
 
-      <section class="dash-feed">
+      <section class="dash-feed wt-reveal wt-reveal--soft" v-reveal>
         <div class="wt-card">
           <div class="wt-card__header">
             <span class="wt-card__title">最近任务</span>
