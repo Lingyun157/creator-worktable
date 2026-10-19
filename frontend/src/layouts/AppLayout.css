@@ -76,6 +76,37 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* 极光描边：顶部一线缓慢流动的渐变光，给静态玻璃条注入生命感 */
+.dock::before {
+  content: '';
+  position: absolute;
+  left: 16px;
+  right: 16px;
+  top: 0;
+  height: 1px;
+  border-radius: 1px;
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    var(--brand-primary) 28%,
+    var(--brand-violet) 72%,
+    transparent 100%
+  );
+  background-size: 220% 100%;
+  opacity: 0.5;
+  animation: wt-pan-x 9s linear infinite;
+  pointer-events: none;
+}
+
+@keyframes wt-pan-x {
+  from {
+    background-position: 0% 0;
+  }
+  to {
+    background-position: 220% 0;
+  }
+}
+
 /* 发丝分隔线：品牌 | 导航 | 尾部 三段秩序 */
 .dock__sep {
   flex-shrink: 0;
@@ -95,39 +126,49 @@
   border-radius: var(--r-full);
 }
 
-/* 渐变方圆标：内高光 + 底部投影，玻璃质感的小徽章 */
-.dock__mark {
+/* 品牌信标：取代笨重蓝色方块，一枚会呼吸的渐变光点 */
+.dock__beacon {
   position: relative;
   flex-shrink: 0;
-  width: 26px;
-  height: 26px;
-  border-radius: 9px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
   background: var(--brand-gradient);
-  background-size: 220% 220%;
-  box-shadow: 0 2px 8px var(--brand-primary-fade), 0 1px 2px rgba(0, 0, 0, 0.12);
-  animation: wt-gradient-pan 7s var(--ease-in-out) infinite alternate;
+  background-size: 200% 200%;
+  box-shadow: 0 0 0 0 var(--brand-primary-soft);
+  animation: wt-gradient-pan 6s var(--ease-in-out) infinite alternate;
   transition: transform var(--dur-base) var(--ease-spring);
 }
 
-/* 顶部内高光，让色块有「釉面」厚度 */
-.dock__mark::after {
+/* 外环呼吸涟漪 */
+.dock__beacon::after {
   content: '';
   position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 58%);
+  inset: -4px;
+  border-radius: 50%;
+  border: 1px solid var(--brand-primary-fade);
+  animation: wt-ring 3s var(--ease-out) infinite;
 }
 
-.dock__brand:hover .dock__mark {
-  transform: rotate(-8deg) scale(1.08);
+.dock__brand:hover .dock__beacon {
+  transform: scale(1.25);
 }
 
+/* 字标：首字以品牌渐变着色，纯文字、无图标装饰 */
 .dock__name {
-  font-size: 14.5px;
+  font-size: 15px;
   font-weight: 650;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
   color: var(--text-primary);
   white-space: nowrap;
+}
+
+.dock__name .accent {
+  background: var(--brand-gradient);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
 }
 
 /* 导航：胶囊 + 滑块 pill */
@@ -145,7 +186,7 @@
   display: none;
 }
 
-/* 滑块：absolute 定位，跟随激活按钮弹簧滑动 */
+/* 滑块：absolute 定位，跟随激活按钮弹簧滑动（品牌浅染态，取代白色块） */
 .dock-pill {
   position: absolute;
   left: 0;
@@ -153,8 +194,8 @@
   width: var(--pill-w, 0);
   height: 36px;
   border-radius: var(--r-full);
-  background: var(--bg-surface);
-  border: 1px solid var(--border-light);
+  background: var(--brand-primary-soft);
+  border: 1px solid var(--brand-primary-fade);
   box-shadow: var(--shadow-xs);
   transform: translate3d(var(--pill-x, 0), -50%, 0);
   opacity: 0;
@@ -199,13 +240,13 @@
   transform: scale(0.94);
 }
 
-/* 激活态交给滑块 pill 承载，按钮本身只保留文字强调 */
+/* 激活态：文字以品牌色呼应滑块 */
 .dock-link.is-active {
   background: transparent;
   border-color: transparent;
   box-shadow: none;
-  color: var(--text-primary);
-  font-weight: 600;
+  color: var(--brand-primary);
+  font-weight: 650;
 }
 
 /* 尾部：状态点 + 任务指示 + 主题 */

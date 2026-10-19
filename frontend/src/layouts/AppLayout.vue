@@ -138,8 +138,8 @@ onBeforeUnmount(() => {
         :title="`创作工作台 v${formatVersion(appVersion)}`"
         @click="go('/')"
       >
-        <span class="dock__mark" aria-hidden="true" />
-        <span class="dock__name">创作工作台</span>
+        <span class="dock__beacon" aria-hidden="true" />
+        <span class="dock__name"><span class="accent">创</span>作工作台</span>
       </div>
 
       <span class="dock__sep" aria-hidden="true" />
