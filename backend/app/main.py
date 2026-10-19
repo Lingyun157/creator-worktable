@@ -97,22 +97,57 @@ app.add_middleware(
 )
 
 
-@app.middleware("http")
-async def request_context(request: Request, call_next):
-    """注入 request_id 并记录访问日志。"""
-    request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex
-    request.state.request_id = request_id
-    started = time.perf_counter()
-    response = await call_next(request)
-    elapsed = (time.perf_counter() - started) * 1000
-    response.headers["X-Request-Id"] = request_id
-    # API 响应禁止浏览器缓存：设置（如主题）变更后必须立即对后续请求生效，
-    # 否则页面刷新可能读到启发式缓存的旧值
-    if request.url.path.startswith("/api/"):
-        response.headers["Cache-Control"] = "no-store"
-    if not request.url.path.startswith(("/docs", "/redoc", "/api/v1/openapi.json")):
-        logger.debug("%s %s -> %s (%.0fms)", request.method, request.url.path, response.status_code, elapsed)
-    return response
+class RequestContextMiddleware:
+    """原始 ASGI 中间件：仅注入响应头、body 原样透传。
+
+    不使用 `@app.middleware("http")`（Starlette 的 BaseHTTPMiddleware），
+    因为它会对已声明 Content-Length 的流式/文件响应（素材缩略图、文件下载等
+    StreamingResponse）重新缓冲并以分块方式转发 body，触发
+    `RuntimeError: Response content longer than Content-Length`。
+    """
+
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        request = Request(scope)
+        request_id = request.headers.get("X-Request-Id") or uuid.uuid4().hex
+        request.state.request_id = request_id
+        path = request.url.path
+        method = request.method
+        started = time.perf_counter()
+        status_code = 500
+
+        async def send_wrapper(message):
+            nonlocal status_code
+            if message["type"] == "http.response.start":
+                status_code = message.get("status", 500)
+                headers = list(message.get("headers", []))
+                # 替换而非重复追加：保持「最终 cache-control=no-store / x-request-id」语义
+                headers = [
+                    (k, v) for (k, v) in headers
+                    if k.lower() not in (b"x-request-id", b"cache-control")
+                ]
+                headers.append((b"x-request-id", request_id.encode()))
+                # API 响应禁止浏览器缓存：设置（如主题）变更后必须立即对后续请求生效，
+                # 否则页面刷新可能读到启发式缓存的旧值
+                if path.startswith("/api/"):
+                    headers.append((b"cache-control", b"no-store"))
+                message["headers"] = headers
+            await send(message)
+
+        await self.app(scope, receive, send_wrapper)
+
+        elapsed = (time.perf_counter() - started) * 1000
+        if not path.startswith(("/docs", "/redoc", "/api/v1/openapi.json")):
+            logger.debug("%s %s -> %s (%.0fms)", method, path, status_code, elapsed)
+
+
+app.add_middleware(RequestContextMiddleware)
 
 
 register_exception_handlers(app)

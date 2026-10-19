@@ -257,7 +257,11 @@ def stream_material(
 
     range_header = request.headers.get("range")
     if not range_header:
-        headers["Content-Length"] = str(size)
+        # 不声明固定 Content-Length：素材文件可能在下载中持续增长，
+        # 若 stat 时刻的 size 小于实际流出字节，会触发 uvicorn 的
+        # "Response content longer than Content-Length" 崩溃。
+        # 改用分块传输（chunked），客户端仍可经 Range 请求精确分段。
+        headers.pop("Content-Length", None)
         return StreamingResponse(_file_iterator(path), media_type=content_type, headers=headers)
 
     try:
