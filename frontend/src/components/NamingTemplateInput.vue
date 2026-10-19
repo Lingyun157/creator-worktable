@@ -114,11 +114,7 @@ function insertPlaceholder(key: string) {
       :disabled="disabled"
       placeholder="{title}-{author}-{quality}"
       clearable
-    >
-      <template #prepend>
-        <el-icon><EditPen /></el-icon>
-      </template>
-    </el-input>
+    />
 
     <div class="naming-template__chips">
       <button
@@ -136,7 +132,6 @@ function insertPlaceholder(key: string) {
 
     <div class="naming-template__preview" :class="{ 'is-invalid': preview && !preview.valid }">
       <div class="naming-template__preview-label">
-        <el-icon><View /></el-icon>
         <span>预览</span>
       </div>
       <div v-if="previewing" class="naming-template__preview-value text-muted">计算中…</div>
@@ -147,7 +142,6 @@ function insertPlaceholder(key: string) {
     </div>
 
     <div v-if="preview && !preview.valid" class="naming-template__warn">
-      <el-icon><WarningFilled /></el-icon>
       <span>
         未知占位符：{{ preview.unknown_placeholders.join('、') }}
       </span>

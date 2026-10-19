@@ -45,35 +45,30 @@ const statCards = computed(() => {
     {
       label: '总记录数',
       value: s ? formatNumber(s.total) : '—',
-      icon: 'Tickets',
       tone: 'primary' as const,
       sub: s ? `成功 ${formatNumber(s.success)} · 失败 ${formatNumber(s.failed)}` : '统计数据不可用',
     },
     {
       label: '成功下载',
       value: s ? formatNumber(s.success) : '—',
-      icon: 'CircleCheckFilled',
       tone: 'emerald' as const,
       sub: s ? `成功率 ${formatPercent(s.success_rate)}` : '',
     },
     {
       label: '失败',
       value: s ? formatNumber(s.failed) : '—',
-      icon: 'CircleCloseFilled',
       tone: 'rose' as const,
       sub: s ? `已取消 ${formatNumber(s.canceled)}` : '',
     },
     {
       label: '进行中',
       value: s ? formatNumber(s.running) : '—',
-      icon: 'Loading',
       tone: 'amber' as const,
       sub: `当前活跃任务 ${activeCount.value} 个`,
     },
     {
       label: '累计体积',
       value: s ? formatBytes(s.total_size, 2) : '—',
-      icon: 'Coin',
       tone: 'violet' as const,
       sub: s ? '已下载文件合计' : '',
     },
@@ -177,18 +172,15 @@ onUnmounted(() => {
     <PageHeader
       title="下载记录"
       description="查看全部下载任务的状态统计与历史记录，进行中的任务会实时刷新进度。"
-      icon="List"
     >
       <template #actions>
         <el-button @click="onManualRefresh()">
-          <el-icon><Refresh /></el-icon>
           刷新
         </el-button>
 
         <el-popover placement="bottom-end" :width="286" trigger="click">
           <template #reference>
             <el-button :loading="clearing">
-              <el-icon><Delete /></el-icon>
               清理历史任务
             </el-button>
           </template>
@@ -229,7 +221,6 @@ onUnmounted(() => {
         :key="card.label"
         :label="card.label"
         :value="card.value"
-        :icon="card.icon"
         :tone="card.tone"
         :sub="card.sub"
         :loading="loadingSummary && !summary"
@@ -240,7 +231,6 @@ onUnmounted(() => {
       v-if="summaryError"
       class="mb-4"
       type="warning"
-      show-icon
       :closable="false"
       title="统计数据加载失败"
     >
@@ -256,7 +246,6 @@ onUnmounted(() => {
     <section class="wt-card platform-card mb-4">
       <div class="wt-card__header">
         <div class="wt-card__title">
-          <el-icon><PieChart /></el-icon>
           <span>平台分布</span>
         </div>
         <span class="text-muted text-xs">按下载记录条数</span>
@@ -265,7 +254,6 @@ onUnmounted(() => {
         <EmptyState
           v-if="platformBars.length === 0"
           size="small"
-          icon="DataAnalysis"
           title="暂无平台数据"
           description="有下载记录后这里会展示各平台占比"
         />

@@ -1,10 +1,9 @@
 <script setup lang="ts">
 /**
- * 创作工具卡片：名称 / 描述 / 图标 / 可用性
+ * 创作工具卡片：名称 / 描述 / 可用性
  * 不可用时置灰，点击由父组件引导去「设置」配置依赖
  */
-import { computed, getCurrentInstance, type Component } from 'vue'
-import { MagicStick } from '@element-plus/icons-vue'
+import { computed } from 'vue'
 import type { ToolInfo } from '@/types/tool'
 
 const props = defineProps<{ tool: ToolInfo }>()
@@ -12,38 +11,6 @@ const props = defineProps<{ tool: ToolInfo }>()
 const emit = defineEmits<{
   (e: 'open', tool: ToolInfo): void
 }>()
-
-/** 后端 icon 字符串 → Element Plus 图标名（找不到时用 key 兜底，最后 MagicStick） */
-const ICON_ALIAS: Record<string, string> = {
-  swap: 'Switch',
-  convert: 'Switch',
-  scissors: 'Scissor',
-  trim: 'Scissor',
-  audio: 'Headset',
-  extract_audio: 'Headset',
-  compress: 'Odometer',
-  duration: 'Timer',
-  timer: 'Timer',
-  subtitle: 'ChatLineSquare',
-  crop: 'Crop',
-  crop_cover: 'Crop',
-}
-
-const app = getCurrentInstance()?.appContext.app
-
-const icon = computed<Component>(() => {
-  const names = [
-    ICON_ALIAS[props.tool.icon],
-    props.tool.icon,
-    ICON_ALIAS[props.tool.key],
-    props.tool.key,
-  ].filter((n): n is string => Boolean(n))
-  for (const name of names) {
-    const found = app?.component(name)
-    if (found) return found as Component
-  }
-  return MagicStick
-})
 
 const available = computed(() => props.tool.available !== false)
 const missing = computed(() => props.tool.missing_deps ?? [])
@@ -57,10 +24,6 @@ const missing = computed(() => props.tool.missing_deps ?? [])
     :aria-disabled="!available"
     @click="emit('open', tool)"
   >
-    <div class="tool-card__icon">
-      <el-icon><component :is="icon" /></el-icon>
-    </div>
-
     <div class="tool-card__body">
       <div class="tool-card__head">
         <span class="tool-card__title">{{ tool.name }}</span>
@@ -69,14 +32,12 @@ const missing = computed(() => props.tool.missing_deps ?? [])
       <p class="tool-card__desc">{{ tool.description }}</p>
 
       <div v-if="!available" class="tool-card__deps">
-        <el-icon><WarningFilled /></el-icon>
         <span>
           缺少 {{ missing.length ? missing.join('、') : '依赖组件' }}，请在「设置」中配置路径
         </span>
       </div>
       <div v-else class="tool-card__foot">
         <span class="text-xs text-muted">点击开始</span>
-        <el-icon class="tool-card__arrow"><ArrowRight /></el-icon>
       </div>
     </div>
   </button>

@@ -60,7 +60,6 @@ onMounted(() => {
   <SettingsSection
     id="disclaimer"
     title="免责声明"
-    icon="Document"
     description="首次启动必须确认的版权提示，确认记录仅保存在本地。"
   >
     <template #actions>
@@ -74,7 +73,6 @@ onMounted(() => {
       v-else-if="!disclaimer"
       size="small"
       error
-      icon="Document"
       title="声明内容加载失败"
       description="无法获取免责声明内容，请确认后端服务已启动后重试。"
     >

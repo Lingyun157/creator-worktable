@@ -144,15 +144,12 @@ onUnmounted(() => {
     <PageHeader
       title="视频下载"
       description="粘贴 B站 / 抖音 链接，解析后确认清晰度与选集，一键下载并自动入库"
-      icon="Download"
     >
       <template #actions>
         <el-button type="primary" :disabled="!canSubmit" :loading="submitting" @click="handleSubmit">
-          <el-icon><Download /></el-icon>
           一键下载{{ readyEntries.length ? `（${readyEntries.length} 条）` : '' }}
         </el-button>
         <el-button @click="goRecords">
-          <el-icon><List /></el-icon>
           下载记录
         </el-button>
       </template>

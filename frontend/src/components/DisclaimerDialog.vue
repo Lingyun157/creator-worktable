@@ -54,7 +54,6 @@ async function accept() {
   >
     <div class="disclaimer">
       <div class="disclaimer__badge">
-        <el-icon><WarningFilled /></el-icon>
         <span>首次使用请阅读并确认</span>
       </div>
 

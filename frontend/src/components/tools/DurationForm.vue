@@ -151,7 +151,7 @@ function exportCsv() {
         <el-switch v-model="refresh" active-text="refresh：用 ffprobe 重新读取并回写数据库" />
         <div class="duration__buttons">
           <el-button :disabled="!items.length" @click="exportCsv">
-            <el-icon><Download /></el-icon>导出 CSV
+            导出 CSV
           </el-button>
           <el-button type="primary" :loading="running" @click="run">
             {{ running ? '统计中…' : '开始统计' }}
@@ -165,7 +165,6 @@ function exportCsv() {
       class="duration__alert"
       type="error"
       :closable="false"
-      show-icon
       :title="errorText"
     />
 

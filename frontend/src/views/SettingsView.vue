@@ -23,14 +23,14 @@ const settingStore = useSettingStore()
 
 /** 分组导航（点击滚动到对应锚点） */
 const SECTIONS = [
-  { id: 'storage', label: '存储路径', icon: 'FolderOpened' },
-  { id: 'download', label: '下载默认值', icon: 'Download' },
-  { id: 'tools', label: '工具与依赖', icon: 'Tools' },
-  { id: 'backup', label: '备份', icon: 'Box' },
-  { id: 'interface', label: '界面与更新', icon: 'Brush' },
-  { id: 'cleanup', label: '数据清理', icon: 'Delete' },
-  { id: 'stats', label: '存储统计', icon: 'PieChart' },
-  { id: 'disclaimer', label: '免责声明', icon: 'Document' },
+  { id: 'storage', label: '存储路径' },
+  { id: 'download', label: '下载默认值' },
+  { id: 'tools', label: '工具与依赖' },
+  { id: 'backup', label: '备份' },
+  { id: 'interface', label: '界面与更新' },
+  { id: 'cleanup', label: '数据清理' },
+  { id: 'stats', label: '存储统计' },
+  { id: 'disclaimer', label: '免责声明' },
 ]
 
 const activeSection = ref('storage')
@@ -187,12 +187,10 @@ onUnmounted(() => {
   <div class="settings-page">
     <PageHeader
       title="设置"
-      icon="Setting"
       description="所有设置项取后端当前生效值，修改后统一提交；仅发生变化的键会被写入。"
     >
       <template #actions>
         <span v-if="dirtyKeys.length" class="dirty-chip">
-          <el-icon><WarningFilled /></el-icon>
           <span>有未保存的更改（{{ dirtyKeys.length }} 项）</span>
         </span>
         <el-button :loading="settingStore.loading" @click="reload">重新加载</el-button>
@@ -217,7 +215,6 @@ onUnmounted(() => {
         :class="{ 'is-active': activeSection === item.id }"
         @click="scrollTo(item.id)"
       >
-        <el-icon><component :is="item.icon" /></el-icon>
         <span>{{ item.label }}</span>
       </button>
     </nav>

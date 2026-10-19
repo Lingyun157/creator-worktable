@@ -101,10 +101,10 @@ function clearFilters() {
             "
           >
             <el-radio-button value="grid">
-              <el-icon><Grid /></el-icon>
+              网格
             </el-radio-button>
             <el-radio-button value="list">
-              <el-icon><List /></el-icon>
+              列表
             </el-radio-button>
           </el-radio-group>
         </div>
@@ -120,7 +120,6 @@ function clearFilters() {
       <EmptyState
         v-if="loadError"
         error
-        icon="WarningFilled"
         title="素材加载失败"
         description="请确认后端服务 http://127.0.0.1:8000 已启动后重试。"
       >
@@ -130,7 +129,6 @@ function clearFilters() {
       <!-- 空态：筛选无结果 -->
       <EmptyState
         v-else-if="!loading && materials.length === 0 && libraryStore.hasActiveFilters"
-        icon="Search"
         title="没有匹配的素材"
         description="试试调整关键字或清除筛选条件。"
       >
@@ -140,7 +138,6 @@ function clearFilters() {
       <!-- 空态：分类为空 -->
       <EmptyState
         v-else-if="!loading && materials.length === 0"
-        icon="Box"
         title="这个分类下还没有素材"
         description="从「视频下载」获取素材，或导入本地已有的视频 / 音频 / 图片文件。"
       >

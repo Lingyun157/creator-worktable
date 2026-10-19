@@ -4,8 +4,6 @@
  */
 withDefaults(
   defineProps<{
-    /** 图标名（Element Plus 图标） */
-    icon?: string
     title?: string
     description?: string
     /** 尺寸 */
@@ -16,7 +14,6 @@ withDefaults(
     loading?: boolean
   }>(),
   {
-    icon: 'Box',
     title: '暂无数据',
     description: '',
     size: 'default',
@@ -28,15 +25,6 @@ withDefaults(
 
 <template>
   <div class="empty-state" :class="[`empty-state--${size}`, { 'is-error': error }]">
-    <template v-if="loading">
-      <el-icon class="empty-state__spinner"><Loading /></el-icon>
-    </template>
-    <template v-else>
-      <div class="empty-state__icon">
-        <el-icon><component :is="icon" /></el-icon>
-      </div>
-    </template>
-
     <div class="empty-state__title">{{ loading ? '加载中…' : title }}</div>
     <p v-if="description && !loading" class="empty-state__desc">{{ description }}</p>
 

@@ -54,7 +54,6 @@ function onDirChange() {
   <SettingsSection
     id="storage"
     title="存储路径"
-    icon="FolderOpened"
     description="下载素材、分类子目录与临时分片的落盘位置，修改后建议先做一次可用性校验。"
   >
     <SettingField label="素材下载目录" tip="API.md 附录：storage.download_dir">
@@ -80,10 +79,6 @@ function onDirChange() {
         :class="{ 'is-bad': !result.writable || Boolean(result.error) }"
       >
         <div class="validate-result__head">
-          <el-icon>
-            <CircleCheckFilled v-if="result.writable && !result.error" />
-            <CircleCloseFilled v-else />
-          </el-icon>
           <span class="mono ellipsis">{{ result.path }}</span>
         </div>
 
@@ -104,7 +99,6 @@ function onDirChange() {
         </div>
 
         <p v-if="result.error" class="validate-result__error">
-          <el-icon><WarningFilled /></el-icon>
           <span>{{ result.error }}</span>
         </p>
       </div>
@@ -152,13 +146,6 @@ function onDirChange() {
   gap: var(--sp-2);
   font-size: 13px;
   color: var(--text-primary);
-}
-.validate-result__head .el-icon {
-  color: var(--accent-emerald);
-  font-size: 15px;
-}
-.validate-result.is-bad .validate-result__head .el-icon {
-  color: var(--accent-rose);
 }
 
 .validate-result__tags {

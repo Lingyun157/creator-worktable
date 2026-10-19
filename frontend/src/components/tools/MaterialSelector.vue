@@ -133,11 +133,9 @@ async function pickFromComputer() {
   <div class="mat-select">
     <div class="mat-select__bar">
       <el-button size="small" @click="open">
-        <el-icon><Plus /></el-icon>
         {{ selected.length ? '重新选择' : '从素材库选择' }}
       </el-button>
       <el-button size="small" :loading="importing" @click="pickFromComputer">
-        <el-icon><FolderOpened /></el-icon>
         从电脑选择
       </el-button>
       <span class="text-xs text-muted">

@@ -95,7 +95,6 @@ watch(
         />
 
         <div v-if="mediaError" class="preview__error">
-          <el-icon><WarningFilled /></el-icon>
           <p>无法加载预览流，素材文件可能已丢失或被移动</p>
           <span class="mono text-xs">{{ material.file_path }}</span>
         </div>
@@ -134,9 +133,7 @@ watch(
 
     <template #footer>
       <el-button @click="visible = false">关闭</el-button>
-      <el-button v-if="material" type="primary" @click="emit('edit', material)">
-        <el-icon><EditPen /></el-icon>编辑信息
-      </el-button>
+      <el-button v-if="material" type="primary" @click="emit('edit', material)">编辑信息</el-button>
     </template>
   </el-dialog>
 </template>
@@ -180,10 +177,6 @@ watch(
   padding: var(--sp-8);
   color: rgba(255, 255, 255, 0.72);
   text-align: center;
-}
-.preview__error .el-icon {
-  font-size: 30px;
-  color: var(--accent-amber);
 }
 .preview__error p {
   font-size: 13.5px;

@@ -60,7 +60,6 @@ function statusTone(status: Task['status']) {
     <EmptyState
       v-else-if="items.length === 0"
       size="small"
-      icon="Tickets"
       title="暂无任务记录"
       description="在「视频下载」提交链接后，任务会实时出现在这里"
     >
@@ -91,7 +90,7 @@ function statusTone(status: Task['status']) {
         />
 
         <div v-if="task.error_message" class="rt-row__error ellipsis" :title="task.error_message">
-          <el-icon><WarningFilled /></el-icon>{{ task.error_message }}
+          {{ task.error_message }}
         </div>
 
         <TaskControlButtons :task-id="task.id" :status="task.status" @changed="emit('changed')" />

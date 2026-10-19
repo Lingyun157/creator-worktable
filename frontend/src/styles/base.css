@@ -1,4 +1,7 @@
-/** 基础样式：重置、排版、滚动条、通用工具类 */
+/**
+ * 基础样式：重置、排版、氛围背景、滚动条、通用工具类
+ * Apple 风格：SF 字体栈、8pt 网格、克制留白
+ */
 
 *,
 *::before,
@@ -15,10 +18,11 @@ body,
 }
 
 body {
-  font-family: 'PingFang SC', 'Microsoft YaHei', 'Segoe UI', 'Helvetica Neue', system-ui,
-    -apple-system, sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'PingFang SC',
+    'Helvetica Neue', 'Microsoft YaHei', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.6;
+  letter-spacing: -0.005em;
   color: var(--text-primary);
   background: var(--bg-body);
   -webkit-font-smoothing: antialiased;
@@ -26,6 +30,26 @@ body {
   transition: background-color var(--dur-base) var(--ease-in-out),
     color var(--dur-base) var(--ease-in-out);
   overflow: hidden;
+}
+
+/* ---------- 氛围光背景层：毛玻璃的“底层景深”，极淡不抢戏 ---------- */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(0, 122, 255, 0.07), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(88, 86, 214, 0.06), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(50, 173, 230, 0.05), transparent 65%);
+}
+
+html.dark body::before {
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(10, 132, 255, 0.12), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(125, 122, 255, 0.1), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(100, 210, 255, 0.06), transparent 65%);
 }
 
 h1,
@@ -36,7 +60,8 @@ h5,
 h6 {
   margin: 0;
   font-weight: 600;
-  line-height: 1.35;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
   color: var(--text-primary);
 }
 
@@ -66,22 +91,22 @@ img {
   max-width: 100%;
 }
 
-/* ---------- 滚动条 ---------- */
+/* ---------- 滚动条（纤细、悬浮出现） ---------- */
 ::-webkit-scrollbar {
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
 }
 ::-webkit-scrollbar-track {
   background: transparent;
 }
 ::-webkit-scrollbar-thumb {
-  background: var(--border-strong);
+  background: rgba(120, 120, 128, 0.32);
   border-radius: var(--r-full);
   border: 2px solid transparent;
   background-clip: content-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--text-muted);
+  background: rgba(120, 120, 128, 0.55);
   background-clip: content-box;
 }
 ::-webkit-scrollbar-corner {
@@ -118,6 +143,7 @@ img {
 }
 .text-xl {
   font-size: 20px;
+  letter-spacing: -0.02em;
 }
 .font-medium {
   font-weight: 500;
@@ -126,7 +152,7 @@ img {
   font-weight: 600;
 }
 .mono {
-  font-family: 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
+  font-family: 'SF Mono', 'JetBrains Mono', 'Cascadia Code', Consolas, 'Courier New', monospace;
   font-size: 0.92em;
 }
 .nowrap {
@@ -220,10 +246,23 @@ img {
   width: 100%;
 }
 
-/* ---------- 通用卡片 ---------- */
+/* ---------- 玻璃拟态（Apple 风：模糊 + 饱和 + 内高光边 + 通透） ---------- */
+.wt-glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  box-shadow: var(--glass-shadow);
+}
+
+.wt-glass--strong {
+  background: var(--glass-bg-strong);
+}
+
+/* ---------- 通用卡片（Apple 风：大圆角、轻影、无边框或极细边） ---------- */
 .wt-card {
   background: var(--bg-surface);
-  border: 1px solid var(--border-base);
+  border: 1px solid var(--border-light);
   border-radius: var(--r-lg);
   box-shadow: var(--shadow-sm);
   transition: box-shadow var(--dur-base) var(--ease-out),
@@ -233,12 +272,19 @@ img {
 
 .wt-card--hover:hover {
   box-shadow: var(--shadow-md);
-  border-color: var(--brand-primary-fade);
+  border-color: var(--border-base);
   transform: translateY(-2px);
 }
 
 .wt-card--flat {
   box-shadow: none;
+}
+
+.wt-card--glass {
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-color: var(--glass-border);
 }
 
 .wt-card__header {
@@ -256,6 +302,7 @@ img {
   gap: var(--sp-2);
   font-size: 15px;
   font-weight: 600;
+  letter-spacing: -0.01em;
 }
 
 .wt-card__body {
@@ -266,7 +313,7 @@ img {
 .wt-eyebrow {
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.14em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
@@ -279,14 +326,7 @@ img {
   -webkit-text-fill-color: transparent;
 }
 
-/* ---------- 玻璃拟态 ---------- */
-.wt-glass {
-  background: var(--bg-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-}
-
-/* ---------- 表格斑马纹 + 悬浮高亮（统一在全局定义一次） ---------- */
+/* ---------- 表格斑马纹 + 悬浮高亮 ---------- */
 .wt-table .el-table__row--striped td.el-table__cell {
   background: var(--bg-surface-2) !important;
 }

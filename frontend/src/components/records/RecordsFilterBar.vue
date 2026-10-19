@@ -70,11 +70,7 @@ onUnmounted(() => {
       clearable
       @input="onKeywordInput()"
       @clear="emit('search')"
-    >
-      <template #prefix>
-        <el-icon><Search /></el-icon>
-      </template>
-    </el-input>
+    />
 
     <el-select
       v-model="statusFilter"
@@ -136,7 +132,6 @@ onUnmounted(() => {
     </el-select>
 
     <el-button :disabled="!hasFilters" @click="emit('reset')">
-      <el-icon><RefreshLeft /></el-icon>
       重置
     </el-button>
   </div>

@@ -140,22 +140,15 @@ async function removeSelected() {
   <transition name="fade-slide">
     <div v-if="count > 0" class="batch-bar wt-glass">
       <div class="batch-bar__info">
-        <el-icon><Select /></el-icon>
         <span>已选择 <strong>{{ count }}</strong> 个素材</span>
       </div>
 
       <div class="batch-bar__actions">
-        <el-button size="small" @click="openTagDialog('add_tags')">
-          <el-icon><PriceTag /></el-icon>批量打标
-        </el-button>
-        <el-button size="small" @click="openTagDialog('remove_tags')">
-          <el-icon><Remove /></el-icon>移除标签
-        </el-button>
-        <el-button size="small" @click="openMoveDialog">
-          <el-icon><FolderAdd /></el-icon>移动分类
-        </el-button>
+        <el-button size="small" @click="openTagDialog('add_tags')">批量打标</el-button>
+        <el-button size="small" @click="openTagDialog('remove_tags')">移除标签</el-button>
+        <el-button size="small" @click="openMoveDialog">移动分类</el-button>
         <el-button size="small" type="danger" plain :loading="submitting" @click="removeSelected">
-          <el-icon><Delete /></el-icon>批量删除
+          批量删除
         </el-button>
         <el-button size="small" text @click="emit('clear')">取消选择</el-button>
       </div>
@@ -228,9 +221,6 @@ async function removeSelected() {
   gap: var(--sp-2);
   font-size: 13px;
   color: var(--text-primary);
-}
-.batch-bar__info .el-icon {
-  color: var(--brand-primary);
 }
 
 .batch-bar__actions {

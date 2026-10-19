@@ -66,7 +66,6 @@ onMounted(async () => {
   <SettingsSection
     id="download"
     title="下载默认值"
-    icon="Download"
     description="新建下载任务时的默认清晰度、并发与命名规则，可在提交任务时单独覆盖。"
   >
     <SettingField label="默认清晰度" hint="提交了平台不支持的档位时，服务端会自动降级到最接近的可用档位。">
@@ -160,7 +159,6 @@ onMounted(async () => {
         placeholder="SESSDATA=…; bili_jct=…"
       />
       <p class="privacy-tip">
-        <el-icon><Lock /></el-icon>
         <span>Cookie 仅本地保存，不会上传到任何服务器；请勿分享给他人。</span>
       </p>
     </SettingField>
@@ -174,7 +172,6 @@ onMounted(async () => {
         placeholder="sessionid=…; ttwid=…"
       />
       <p class="privacy-tip">
-        <el-icon><Lock /></el-icon>
         <span>Cookie 仅本地保存，不会上传到任何服务器；请勿分享给他人。</span>
       </p>
     </SettingField>
@@ -227,8 +224,5 @@ onMounted(async () => {
   gap: 5px;
   font-size: 12px;
   color: var(--text-muted);
-}
-.privacy-tip .el-icon {
-  color: var(--accent-emerald);
 }
 </style>

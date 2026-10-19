@@ -177,34 +177,34 @@ function onMenu(command: string, m: Material) {
         <div class="ml-actions">
           <el-tooltip content="预览" placement="top" :show-after="300">
             <el-button size="small" @click="emit('preview', row)">
-              <el-icon><VideoPlay /></el-icon>
+              预览
             </el-button>
           </el-tooltip>
           <el-tooltip content="编辑" placement="top" :show-after="300">
             <el-button size="small" @click="emit('edit', row)">
-              <el-icon><EditPen /></el-icon>
+              编辑
             </el-button>
           </el-tooltip>
           <el-dropdown trigger="click" @command="(c: string) => onMenu(c, row)">
             <el-button size="small">
-              <el-icon><MoreFilled /></el-icon>
+              更多
             </el-button>
             <template #dropdown>
               <el-dropdown-menu>
                 <el-dropdown-item command="folder">
-                  <el-icon><FolderOpened /></el-icon>打开文件夹
+                  打开文件夹
                 </el-dropdown-item>
                 <el-dropdown-item command="path">
-                  <el-icon><CopyDocument /></el-icon>复制路径
+                  复制路径
                 </el-dropdown-item>
                 <el-dropdown-item command="jianying" divided>
-                  <el-icon><MagicStick /></el-icon>导入剪映
+                  导入剪映
                 </el-dropdown-item>
                 <el-dropdown-item command="premiere">
-                  <el-icon><Film /></el-icon>导入 Premiere
+                  导入 Premiere
                 </el-dropdown-item>
                 <el-dropdown-item command="delete" divided>
-                  <span class="text-rose"><el-icon><Delete /></el-icon>删除</span>
+                  <span class="text-rose">删除</span>
                 </el-dropdown-item>
               </el-dropdown-menu>
             </template>

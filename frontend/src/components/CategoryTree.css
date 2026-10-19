@@ -23,6 +23,24 @@
   color: var(--text-primary);
 }
 
+/* 新建根分类：小文字按钮 */
+.ct-new {
+  height: 24px;
+  padding: 0 12px;
+  border: none;
+  border-radius: var(--r-full);
+  background: var(--bg-fill);
+  color: var(--brand-primary);
+  font-size: 12px;
+  font-weight: 600;
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out);
+}
+.ct-new:hover {
+  background: var(--brand-primary-soft);
+}
+
 .category-tree__body {
   flex: 1;
   min-height: 0;
@@ -88,27 +106,27 @@
   display: none;
 }
 
-.ct-act {
+/* 行内「···」更多按钮（无图标，文字符号） */
+.ct-more {
   display: flex;
   align-items: center;
   justify-content: center;
-  width: 20px;
-  height: 20px;
+  width: 22px;
+  height: 22px;
   border: none;
   border-radius: var(--r-xs);
   background: transparent;
   color: var(--text-muted);
-  font-size: 12px;
+  font-size: 14px;
+  font-weight: 600;
+  letter-spacing: 0.5px;
+  line-height: 1;
   cursor: pointer;
   transition: all var(--dur-fast) var(--ease-out);
 }
-.ct-act:hover {
+.ct-more:hover {
   background: var(--brand-primary-soft);
   color: var(--brand-primary);
-}
-.ct-act--danger:hover {
-  background: rgba(244, 63, 94, 0.12);
-  color: var(--accent-rose);
 }
 
 /* ---------- 颜色选择 ---------- */

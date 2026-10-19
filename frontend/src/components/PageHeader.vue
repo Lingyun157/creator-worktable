@@ -3,16 +3,12 @@
 defineProps<{
   title: string
   description?: string
-  icon?: string
 }>()
 </script>
 
 <template>
   <header class="page-header">
     <div class="page-header__main">
-      <div v-if="icon" class="page-header__icon">
-        <el-icon><component :is="icon" /></el-icon>
-      </div>
       <div class="page-header__text">
         <h2 class="page-header__title">{{ title }}</h2>
         <p v-if="description" class="page-header__desc">{{ description }}</p>

@@ -60,6 +60,13 @@ function onNodeClick(data: Category) {
   libraryStore.selectCategory(isVirtualRoot(data) ? null : data.id)
 }
 
+/** 行内「···」菜单命令分发 */
+function handleNodeCommand(command: string, data: Category) {
+  if (command === 'create') openCreate(data)
+  else if (command === 'rename') openRename(data)
+  else if (command === 'delete') removeCategory(data)
+}
+
 /** el-tree 拖拽判定：虚拟根不可拖动 */
 function allowDrag(node: { data: Category }) {
   return !isVirtualRoot(node.data)
@@ -200,22 +207,14 @@ defineExpose({ openCreate })
 <template>
   <div class="category-tree">
     <div class="category-tree__head">
-      <span class="category-tree__title">
-        <el-icon><FolderOpened /></el-icon>
-        素材分类
-      </span>
-      <el-tooltip content="新建根分类" placement="top">
-        <el-button size="small" text @click="openCreate(null)">
-          <el-icon><Plus /></el-icon>
-        </el-button>
-      </el-tooltip>
+      <span class="category-tree__title">素材分类</span>
+      <button class="ct-new" @click="openCreate(null)">新建</button>
     </div>
 
     <EmptyState
       v-if="errorMessage && categories.length === 0"
       size="small"
       error
-      icon="WarningFilled"
       title="分类加载失败"
       description="请确认后端服务已启动"
     >
@@ -229,9 +228,8 @@ defineExpose({ openCreate })
     <EmptyState
       v-else-if="categories.length === 0"
       size="small"
-      icon="FolderOpened"
       title="暂无分类"
-      description="点击右上角 + 新建第一个分类"
+      description="点击右上角新建第一个分类"
     />
 
     <el-tree
@@ -260,21 +258,16 @@ defineExpose({ openCreate })
           </span>
 
           <span v-if="!isVirtualRoot(data)" class="ct-node__actions" @click.stop>
-            <el-tooltip content="新建子分类" placement="top" :show-after="400">
-              <button class="ct-act" @click="openCreate(data)">
-                <el-icon><Plus /></el-icon>
-              </button>
-            </el-tooltip>
-            <el-tooltip content="重命名" placement="top" :show-after="400">
-              <button class="ct-act" @click="openRename(data)">
-                <el-icon><EditPen /></el-icon>
-              </button>
-            </el-tooltip>
-            <el-tooltip content="删除" placement="top" :show-after="400">
-              <button class="ct-act ct-act--danger" @click="removeCategory(data)">
-                <el-icon><Delete /></el-icon>
-              </button>
-            </el-tooltip>
+            <el-dropdown trigger="click" @command="(cmd: string) => handleNodeCommand(cmd, data)">
+              <button class="ct-more" title="更多操作">···</button>
+              <template #dropdown>
+                <el-dropdown-menu>
+                  <el-dropdown-item command="create">新建子分类</el-dropdown-item>
+                  <el-dropdown-item command="rename">重命名</el-dropdown-item>
+                  <el-dropdown-item command="delete" divided>删除</el-dropdown-item>
+                </el-dropdown-menu>
+              </template>
+            </el-dropdown>
           </span>
         </div>
       </template>

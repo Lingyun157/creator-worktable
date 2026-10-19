@@ -141,9 +141,7 @@ const overLimit = computed(() => props.max > 0 && picked.value.length >= props.m
           placeholder="搜索标题 / 作者 / 标签"
           clearable
           class="picker__search"
-        >
-          <template #prefix><el-icon><Search /></el-icon></template>
-        </el-input>
+        />
         <el-select v-model="typeFilter" placeholder="全部类型" clearable style="width: 130px">
           <el-option
             v-for="t in (['video', 'audio', 'image'] as MediaType[])"
@@ -169,7 +167,6 @@ const overLimit = computed(() => props.max > 0 && picked.value.length >= props.m
           v-if="error"
           size="small"
           error
-          icon="WarningFilled"
           title="素材加载失败"
           description="请确认后端服务已启动"
         >
@@ -179,7 +176,6 @@ const overLimit = computed(() => props.max > 0 && picked.value.length >= props.m
         <EmptyState
           v-else-if="!loading && items.length === 0"
           size="small"
-          icon="Box"
           title="暂无可用素材"
           description="先到「视频下载」或素材库导入素材后再使用工具"
         />

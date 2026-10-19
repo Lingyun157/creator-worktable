@@ -77,13 +77,8 @@ function handleDrop(e: DragEvent) {
       :placeholder="placeholder"
       clearable
       @update:model-value="emit('update:modelValue', $event)"
-    >
-      <template #prepend>
-        <el-icon><component :is="mode === 'file' ? 'Document' : 'FolderOpened'" /></el-icon>
-      </template>
-    </el-input>
+    />
     <el-button :loading="picking" :disabled="disabled" @click="pick">
-      <el-icon><Search /></el-icon>
       <span>浏览</span>
     </el-button>
     <slot />

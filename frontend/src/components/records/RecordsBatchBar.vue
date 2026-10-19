@@ -163,15 +163,12 @@ function exportCsv() {
         已选 <strong>{{ count }}</strong> 条
       </span>
       <el-button size="small" :loading="batchBusy" @click="batchRetry()">
-        <el-icon><RefreshRight /></el-icon>
         批量重试
       </el-button>
       <el-button size="small" type="danger" plain :loading="batchBusy" @click="batchRemove()">
-        <el-icon><Delete /></el-icon>
         批量删除
       </el-button>
       <el-button size="small" @click="exportCsv()">
-        <el-icon><Download /></el-icon>
         导出 CSV
       </el-button>
       <el-button size="small" text @click="emit('clear')">取消选择</el-button>

@@ -244,16 +244,14 @@ defineExpose({ refresh: fetchList })
         <el-select v-model="strategy" style="width: 190px" size="default">
           <el-option v-for="s in STRATEGIES" :key="s.value" :label="s.label" :value="s.value" />
         </el-select>
-        <el-button :loading="scanning" @click="startScan">
-          <el-icon><Search /></el-icon>重新检测
-        </el-button>
+        <el-button :loading="scanning" @click="startScan">重新检测</el-button>
         <el-button
           type="primary"
           :loading="cleaning"
           :disabled="groups.length === 0"
           @click="startClean"
         >
-          <el-icon><Delete /></el-icon>一键清理
+          一键清理
         </el-button>
       </div>
     </div>
@@ -267,7 +265,6 @@ defineExpose({ refresh: fetchList })
       <EmptyState
         v-if="loadError"
         error
-        icon="WarningFilled"
         title="重复素材加载失败"
         description="请确认后端服务已启动"
       >
@@ -276,7 +273,6 @@ defineExpose({ refresh: fetchList })
 
       <EmptyState
         v-else-if="!loading && groups.length === 0"
-        icon="CircleCheck"
         title="没有检测到重复素材"
         description="点击「重新检测」按文件指纹扫描素材库，查找内容重复的文件"
       >
@@ -288,7 +284,6 @@ defineExpose({ refresh: fetchList })
       <div v-for="group in groups" :key="group.group_id" class="dedup-group wt-card">
         <div class="dedup-group__head">
           <div class="dedup-group__title">
-            <el-icon><Files /></el-icon>
             <span>{{ group.count }} 个重复素材</span>
             <el-tag size="small" type="warning" effect="light" class="ml-2">
               可释放 {{ formatBytes(group.wasted_bytes) }}

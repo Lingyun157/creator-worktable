@@ -39,7 +39,7 @@ const missingCount = computed(() => props.stats?.missing_count ?? 0)
     <!-- 磁盘占用 -->
     <div class="wt-card dashboard__disk">
       <div class="wt-card__header">
-        <span class="wt-card__title"><el-icon><Coin /></el-icon>磁盘占用</span>
+        <span class="wt-card__title">磁盘占用</span>
         <span class="text-xs text-muted">
           剩余 {{ formatBytes(stats?.storage.disk_free ?? 0) }}
         </span>
@@ -67,7 +67,7 @@ const missingCount = computed(() => props.stats?.missing_count ?? 0)
     <!-- 素材健康 -->
     <div class="wt-card dashboard__dedup">
       <div class="wt-card__header">
-        <span class="wt-card__title"><el-icon><CopyDocument /></el-icon>素材健康</span>
+        <span class="wt-card__title">素材健康</span>
       </div>
       <div class="wt-card__body health">
         <button class="health__item" type="button" @click="router.push('/materials?tab=dedup')">

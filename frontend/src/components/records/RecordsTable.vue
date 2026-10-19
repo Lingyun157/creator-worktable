@@ -344,7 +344,6 @@ onMounted(() => {
         <EmptyState
           v-if="error"
           error
-          icon="WarningFilled"
           title="下载记录加载失败"
           :description="error"
         >
@@ -353,7 +352,6 @@ onMounted(() => {
 
         <EmptyState
           v-else-if="hasFilters"
-          icon="Search"
           title="没有符合条件的记录"
           description="当前筛选条件下没有任何下载记录，试试放宽条件"
         >
@@ -362,7 +360,6 @@ onMounted(() => {
 
         <EmptyState
           v-else
-          icon="Download"
           title="还没有下载记录"
           description="到「视频下载」页粘贴链接，下载完成后记录会出现在这里"
         />

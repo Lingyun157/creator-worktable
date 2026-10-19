@@ -22,10 +22,10 @@ const emit = defineEmits<{
 
 const settingStore = useSettingStore()
 
-const themeOptions: Array<{ value: ThemeMode; label: string; icon: string }> = [
-  { value: 'light', label: '浅色', icon: 'Sunny' },
-  { value: 'dark', label: '深色', icon: 'Moon' },
-  { value: 'auto', label: '跟随系统', icon: 'Monitor' },
+const themeOptions: Array<{ value: ThemeMode; label: string }> = [
+  { value: 'light', label: '浅色' },
+  { value: 'dark', label: '深色' },
+  { value: 'auto', label: '跟随系统' },
 ]
 
 function onThemeChange(val: string | number | boolean) {
@@ -78,7 +78,6 @@ onMounted(async () => {
   <SettingsSection
     id="interface"
     title="界面与更新"
-    icon="Brush"
     description="主题切换即时生效，其余项随「保存设置」一并提交。"
   >
     <SettingField label="界面主题" hint="选择「跟随系统」时会随操作系统深浅色自动切换。">
@@ -89,7 +88,6 @@ onMounted(async () => {
       >
         <el-radio-button v-for="item in themeOptions" :key="item.value" :value="item.value">
           <span class="theme-option">
-            <el-icon><component :is="item.icon" /></el-icon>
             {{ item.label }}
           </span>
         </el-radio-button>
@@ -147,7 +145,6 @@ onMounted(async () => {
         v-if="update?.has_update"
         class="mt-3"
         type="success"
-        show-icon
         :closable="false"
         :title="`发现新版本 ${update.latest_version}`"
       >
@@ -180,7 +177,6 @@ onMounted(async () => {
       </p>
 
       <p v-if="checkError" class="version-block__error">
-        <el-icon><WarningFilled /></el-icon>
         <span>{{ checkError }}</span>
       </p>
     </div>

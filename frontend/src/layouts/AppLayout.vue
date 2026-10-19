@@ -1,6 +1,7 @@
 <script setup lang="ts">
 /**
- * 整体布局：左侧导航栏（可折叠）+ 顶部栏（全局任务进度指示、主题切换）+ 右侧主内容区
+ * 整体布局：左侧玻璃导航栏（可折叠）+ 顶部玻璃栏（全局任务进度、主题切换）+ 主内容区
+ * Apple 风格：无图标装饰，文字导航 + 玻璃材质 + 大圆角
  * 纯 SPA，无 SSR（PRD 4.1）
  */
 import { computed, onMounted, ref } from 'vue'
@@ -25,7 +26,6 @@ const navItems = computed(() =>
     .map((r) => ({
       path: r.path,
       title: (r.meta?.title as string) ?? '',
-      icon: (r.meta?.icon as string) ?? 'Menu',
     })),
 )
 
@@ -43,6 +43,15 @@ const appVersion = computed(() => settingStore.health?.version ?? '1.0.0')
 const themeLabel = computed(() => {
   const map = { light: '浅色', dark: '深色', auto: '跟随系统' } as const
   return map[settingStore.themeMode] ?? '跟随系统'
+})
+
+/** 下一档主题的预览文案（按钮上显示点击后的结果） */
+const nextThemeLabel = computed(() => {
+  const order = ['light', 'dark', 'auto'] as const
+  const idx = order.indexOf(settingStore.themeMode)
+  const next = order[(idx + 1) % order.length]
+  const map = { light: '浅色', dark: '深色', auto: '跟随系统' } as const
+  return map[next]
 })
 
 function toggleCollapse() {
@@ -75,35 +84,10 @@ onMounted(() => {
 
 <template>
   <div class="layout" :class="{ 'layout--collapsed': collapsed }">
-    <!-- ============ 侧边栏 ============ -->
+    <!-- ============ 侧边栏（悬浮玻璃） ============ -->
     <aside class="sidebar">
       <div class="sidebar__brand" @click="go('/')">
-        <div class="brand__logo">
-          <svg viewBox="0 0 32 32" width="20" height="20" aria-hidden="true">
-            <defs>
-              <linearGradient id="wtLogo" x1="0" y1="0" x2="1" y2="1">
-                <stop offset="0%" stop-color="#fff" stop-opacity="1" />
-                <stop offset="100%" stop-color="#fff" stop-opacity="0.75" />
-              </linearGradient>
-            </defs>
-            <path
-              d="M6 22V10l5 7 5-7v12"
-              fill="none"
-              stroke="url(#wtLogo)"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-            />
-            <circle cx="24" cy="11" r="2.6" fill="#fff" />
-            <path
-              d="M21 22h6"
-              stroke="#fff"
-              stroke-width="2.4"
-              stroke-linecap="round"
-              opacity="0.8"
-            />
-          </svg>
-        </div>
+        <div class="brand__mark" aria-hidden="true" />
         <transition name="fade-slide">
           <div v-if="!collapsed" class="brand__text">
             <div class="brand__name">创作工作台</div>
@@ -122,8 +106,8 @@ onMounted(() => {
           @click="go(item.path)"
         >
           <span class="nav-item__bar" />
-          <el-icon class="nav-item__icon"><component :is="item.icon" /></el-icon>
           <span v-if="!collapsed" class="nav-item__label">{{ item.title }}</span>
+          <span v-else class="nav-item__initial">{{ item.title.slice(0, 1) }}</span>
         </button>
       </nav>
 
@@ -139,10 +123,10 @@ onMounted(() => {
 
     <!-- ============ 主区 ============ -->
     <div class="main">
-      <header class="topbar wt-glass">
+      <header class="topbar">
         <div class="topbar__left">
-          <button class="icon-btn" :title="collapsed ? '展开导航' : '收起导航'" @click="toggleCollapse">
-            <el-icon><Fold v-if="!collapsed" /><Expand v-else /></el-icon>
+          <button class="text-btn" :title="collapsed ? '展开导航' : '收起导航'" @click="toggleCollapse">
+            {{ collapsed ? '展开' : '收起' }}
           </button>
           <div class="topbar__title">
             <span class="topbar__eyebrow">{{ route.name === 'dashboard' ? 'OVERVIEW' : 'WORKSPACE' }}</span>
@@ -151,23 +135,17 @@ onMounted(() => {
         </div>
 
         <div class="topbar__right">
-          <div v-if="settingStore.mockMode" class="chip chip--amber" title="未安装 yt-dlp 或平台接口不可达">
-            <el-icon><WarningFilled /></el-icon>
-            <span>模拟模式</span>
-          </div>
+          <span v-if="settingStore.mockMode" class="chip chip--amber" title="未安装 yt-dlp 或平台接口不可达">
+            模拟模式
+          </span>
 
           <GlobalTaskIndicator />
 
-          <button class="icon-btn" :title="`主题：${themeLabel}`" @click="cycleTheme">
-            <el-icon>
-              <Moon v-if="settingStore.isDark" />
-              <Sunny v-else />
-            </el-icon>
+          <button class="text-btn" :title="`主题：${themeLabel}（点击切换）`" @click="cycleTheme">
+            {{ nextThemeLabel }}
           </button>
 
-          <button class="icon-btn" title="设置" @click="go('/settings')">
-            <el-icon><Setting /></el-icon>
-          </button>
+          <button class="text-btn" title="设置" @click="go('/settings')">设置</button>
         </div>
       </header>
 
@@ -177,7 +155,6 @@ onMounted(() => {
             v-if="settingStore.backendDown"
             class="mb-4"
             type="warning"
-            show-icon
             :closable="false"
             title="无法连接后端服务"
             description="后端 http://127.0.0.1:8000 未响应，页面展示为空数据。请启动后端服务后点击右上角重试。"

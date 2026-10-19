@@ -13,9 +13,7 @@ defineProps<{
   <div class="setting-field">
     <div class="setting-field__label">
       <span>{{ label }}</span>
-      <el-tooltip v-if="tip" :content="tip" placement="top">
-        <el-icon class="setting-field__tip"><QuestionFilled /></el-icon>
-      </el-tooltip>
+      <el-tooltip v-if="tip" :content="tip" placement="top"></el-tooltip>
     </div>
 
     <div class="setting-field__control">

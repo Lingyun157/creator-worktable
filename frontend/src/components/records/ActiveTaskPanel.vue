@@ -113,10 +113,6 @@ onUnmounted(() => {
   <section class="active-panel wt-card">
     <div class="wt-card__header">
       <div class="wt-card__title">
-        <el-icon :class="{ 'is-spin': tasks.length > 0 }">
-          <Loading v-if="tasks.length" />
-          <CircleCheck v-else />
-        </el-icon>
         <span>进行中的任务</span>
         <el-tag v-if="tasks.length" size="small" type="primary" effect="light">
           {{ tasks.length }}
@@ -146,7 +142,6 @@ onUnmounted(() => {
       <EmptyState
         v-else-if="error && tasks.length === 0"
         error
-        icon="WarningFilled"
         title="活跃任务加载失败"
         :description="error"
       >
@@ -156,7 +151,6 @@ onUnmounted(() => {
       <EmptyState
         v-else-if="tasks.length === 0"
         size="small"
-        icon="CircleCheck"
         title="当前没有进行中的任务"
         description="在「视频下载」页提交任务后，这里会实时显示进度"
       />
@@ -234,16 +228,6 @@ onUnmounted(() => {
 
 .panel-status__text {
   font-size: 12px;
-}
-
-.is-spin {
-  animation: ap-spin 1.4s linear infinite;
-}
-
-@keyframes ap-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .task-list {

@@ -72,7 +72,6 @@ onMounted(load)
   <SettingsSection
     id="stats"
     title="存储占用统计"
-    icon="PieChart"
     description="素材库体积构成与磁盘余量，磁盘占用超过 85% 时会告警。"
   >
     <template #actions>
@@ -85,7 +84,6 @@ onMounted(load)
       v-else-if="!stats"
       size="small"
       error
-      icon="PieChart"
       title="存储统计不可用"
       description="无法获取存储占用数据，请确认后端服务已启动后重试。"
     >
@@ -97,27 +95,23 @@ onMounted(load)
         <StatCard
           label="素材总量"
           :value="formatNumber(stats.library_count)"
-          icon="Files"
           sub="素材库登记条目"
         />
         <StatCard
           label="素材占用"
           :value="formatBytes(stats.library_size)"
-          icon="FolderOpened"
           tone="emerald"
           sub="素材文件总体积"
         />
         <StatCard
           label="临时文件"
           :value="formatBytes(stats.temp_size)"
-          icon="Timer"
           tone="amber"
           sub="可在数据清理中释放"
         />
         <StatCard
           label="缓存占用"
           :value="formatBytes(stats.cache_size)"
-          icon="Collection"
           tone="violet"
           sub="缩略图与解析缓存"
         />
@@ -126,7 +120,6 @@ onMounted(load)
       <div class="disk-block">
         <div class="flex-between gap-3">
           <div class="disk-block__title">
-            <el-icon><Coin /></el-icon>
             <span>磁盘占用</span>
             <span class="mono text-muted text-xs">{{ stats.disk.path }}</span>
           </div>
@@ -151,7 +144,6 @@ onMounted(load)
         </div>
 
         <p v-if="diskDanger" class="disk-block__warn">
-          <el-icon><WarningFilled /></el-icon>
           <span>磁盘占用已超过 {{ DISK_WARN_PERCENT }}%，建议先清理临时文件或缓存。</span>
         </p>
       </div>
@@ -162,7 +154,6 @@ onMounted(load)
           <EmptyState
             v-if="!categoryBars.length"
             size="small"
-            icon="Files"
             title="暂无分类占用数据"
           />
           <ul v-else class="bars">
@@ -183,7 +174,6 @@ onMounted(load)
           <EmptyState
             v-if="!platformBars.length"
             size="small"
-            icon="Platform"
             title="暂无平台占用数据"
           />
           <ul v-else class="bars">
@@ -204,7 +194,6 @@ onMounted(load)
           <EmptyState
             v-if="!mediaTypeBars.length"
             size="small"
-            icon="VideoCamera"
             title="暂无类型占用数据"
           />
           <ul v-else class="bars">

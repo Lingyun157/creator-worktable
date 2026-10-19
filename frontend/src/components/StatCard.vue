@@ -4,7 +4,6 @@ withDefaults(
   defineProps<{
     label: string
     value: string | number
-    icon?: string
     /** 强调色：primary / amber / emerald / rose / violet */
     tone?: 'primary' | 'amber' | 'emerald' | 'rose' | 'violet'
     /** 副标题（如"较昨日 +3"） */
@@ -15,7 +14,7 @@ withDefaults(
     spark?: number[]
     loading?: boolean
   }>(),
-  { tone: 'primary', icon: 'DataLine', sub: '', subTone: 'default', loading: false },
+  { tone: 'primary', sub: '', subTone: 'default', loading: false },
 )
 </script>
 
@@ -23,9 +22,6 @@ withDefaults(
   <div class="stat-card wt-card wt-card--hover" :class="`stat-card--${tone}`">
     <div class="stat-card__top">
       <span class="stat-card__label">{{ label }}</span>
-      <span v-if="icon" class="stat-card__icon">
-        <el-icon><component :is="icon" /></el-icon>
-      </span>
     </div>
 
     <el-skeleton v-if="loading" :rows="1" animated class="mt-3" />

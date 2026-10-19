@@ -101,11 +101,7 @@ defineExpose({ resize, getChart: () => chart.value })
 <template>
   <div class="chart-box" :style="{ height }">
     <div v-if="loading" v-loading="true" class="chart-box__loading" element-loading-background="transparent" />
-    <div
-      v-else-if="!option"
-      class="chart-box__empty"
-    >
-      <el-icon><DataLine /></el-icon>
+    <div v-else-if="!option" class="chart-box__empty">
       <span>{{ emptyText }}</span>
     </div>
     <div v-show="!loading && option" ref="containerRef" class="chart-box__canvas" />
@@ -134,9 +130,5 @@ defineExpose({ resize, getChart: () => chart.value })
   gap: var(--sp-2);
   color: var(--text-muted);
   font-size: 13px;
-}
-.chart-box__empty .el-icon {
-  font-size: 22px;
-  opacity: 0.5;
 }
 </style>

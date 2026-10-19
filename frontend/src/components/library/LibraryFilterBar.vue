@@ -167,9 +167,7 @@ function resetAll() {
         class="filter-bar__search"
         placeholder="搜索标题 / 作者 / 备注 / 标签"
         clearable
-      >
-        <template #prefix><el-icon><Search /></el-icon></template>
-      </el-input>
+      />
 
       <el-select
         v-model="libraryStore.selectedTagIds"
@@ -241,15 +239,14 @@ function resetAll() {
         @update:model-value="(v: string | number | boolean | undefined) => (libraryStore.order = v as SortOrder)"
       >
         <el-radio-button value="desc">
-          <el-icon><SortDown /></el-icon>
+          降序
         </el-radio-button>
         <el-radio-button value="asc">
-          <el-icon><SortUp /></el-icon>
+          升序
         </el-radio-button>
       </el-radio-group>
 
       <el-button text @click="advancedOpen = !advancedOpen">
-        <el-icon><Filter /></el-icon>
         {{ advancedOpen ? '收起' : '高级筛选' }}
       </el-button>
     </div>

@@ -2,6 +2,7 @@
 /**
  * 任务控制按钮组：暂停 / 继续 / 取消 / 重试 / 删除
  * 依据任务状态机（API.md 2.6）决定按钮可用性
+ * Apple 风：无图标，文字胶囊按钮
  */
 import { computed, ref } from 'vue'
 import { ElMessageBox } from 'element-plus'
@@ -17,10 +18,8 @@ const props = withDefaults(
     size?: 'small' | 'default'
     /** 是否显示删除按钮 */
     deletable?: boolean
-    /** 是否只显示图标 */
-    iconOnly?: boolean
   }>(),
-  { size: 'small', deletable: false, iconOnly: true },
+  { size: 'small', deletable: false },
 )
 
 const emit = defineEmits<{
@@ -90,41 +89,16 @@ async function remove() {
 </script>
 
 <template>
-  <div class="task-actions" :class="{ 'is-icon-only': iconOnly }">
-    <el-tooltip v-if="canPause" content="暂停" placement="top" :show-after="300">
-      <el-button :size="size" :disabled="busy" @click="run('pause')">
-        <el-icon><VideoPause /></el-icon>
-        <span v-if="!iconOnly">暂停</span>
-      </el-button>
-    </el-tooltip>
-
-    <el-tooltip v-if="canResume" content="继续" placement="top" :show-after="300">
-      <el-button :size="size" type="primary" :disabled="busy" @click="run('resume')">
-        <el-icon><VideoPlay /></el-icon>
-        <span v-if="!iconOnly">继续</span>
-      </el-button>
-    </el-tooltip>
-
-    <el-tooltip v-if="canRetry" content="重试" placement="top" :show-after="300">
-      <el-button :size="size" :disabled="busy" @click="run('retry')">
-        <el-icon><RefreshRight /></el-icon>
-        <span v-if="!iconOnly">重试</span>
-      </el-button>
-    </el-tooltip>
-
-    <el-tooltip v-if="canCancel" content="取消" placement="top" :show-after="300">
-      <el-button :size="size" :disabled="busy" @click="run('cancel')">
-        <el-icon><CircleClose /></el-icon>
-        <span v-if="!iconOnly">取消</span>
-      </el-button>
-    </el-tooltip>
-
-    <el-tooltip v-if="deletable" content="删除记录" placement="top" :show-after="300">
-      <el-button :size="size" type="danger" plain :disabled="busy" @click="remove">
-        <el-icon><Delete /></el-icon>
-        <span v-if="!iconOnly">删除</span>
-      </el-button>
-    </el-tooltip>
+  <div class="task-actions">
+    <el-button v-if="canPause" :size="size" :disabled="busy" @click="run('pause')">暂停</el-button>
+    <el-button v-if="canResume" :size="size" type="primary" :disabled="busy" @click="run('resume')">
+      继续
+    </el-button>
+    <el-button v-if="canRetry" :size="size" :disabled="busy" @click="run('retry')">重试</el-button>
+    <el-button v-if="canCancel" :size="size" :disabled="busy" @click="run('cancel')">取消</el-button>
+    <el-button v-if="deletable" :size="size" type="danger" plain :disabled="busy" @click="remove">
+      删除
+    </el-button>
   </div>
 </template>
 

@@ -137,7 +137,6 @@ onMounted(async () => {
   <SettingsSection
     id="backup"
     title="备份"
-    icon="Box"
     description="素材库打包备份的默认输出位置与格式，也可以立即发起一次备份。"
   >
     <template #actions>
@@ -211,7 +210,6 @@ onMounted(async () => {
         v-else-if="!records.length"
         size="small"
         :error="listFailed"
-        icon="Box"
         :title="listFailed ? '备份记录加载失败' : '暂无备份记录'"
         :description="listFailed ? '后端服务可能未启动，稍后重试。' : '点击上方「开始备份」创建第一份备份。'"
       />

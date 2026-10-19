@@ -88,7 +88,6 @@ function onTargetsChange() {
   <SettingsSection
     id="cleanup"
     title="数据清理"
-    icon="Delete"
     description="先预演查看将清理的内容，确认无误后再执行；真实清理不可恢复。"
   >
     <div class="cleanup-targets">
@@ -121,7 +120,6 @@ function onTargetsChange() {
       v-if="executed"
       class="mt-3"
       type="success"
-      show-icon
       :closable="false"
       :title="`清理完成：${executed.total_count} 项`"
       :description="`已释放 ${formatBytes(executed.total_bytes)}，可重新预演查看剩余可清理内容。`"
@@ -159,7 +157,6 @@ function onTargetsChange() {
     <EmptyState
       v-else-if="!executed"
       size="small"
-      icon="MagicStick"
       title="尚未预演"
       description="选择清理目标后点击「预演清理」，这里会列出将被清理的数量与体积。"
     />

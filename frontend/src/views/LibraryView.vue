@@ -224,17 +224,16 @@ const totalSize = computed(() => facets.value?.total_size ?? 0)
     <PageHeader
       title="素材库"
       description="统一管理下载与本地导入的视频、音频、图片素材，支持分类、标签、检索、预览与查重。"
-      icon="Files"
     >
       <template #actions>
         <el-button :disabled="selectMode" @click="importVisible = true">
-          <el-icon><Upload /></el-icon>导入本地素材
+          导入本地素材
         </el-button>
         <el-button :type="selectMode ? 'primary' : 'default'" @click="toggleSelectMode">
-          <el-icon><Select /></el-icon>{{ selectMode ? '退出批量' : '批量管理' }}
+          {{ selectMode ? '退出批量' : '批量管理' }}
         </el-button>
         <el-button :loading="loading" @click="refreshAll">
-          <el-icon><Refresh /></el-icon>刷新
+          刷新
         </el-button>
       </template>
     </PageHeader>
@@ -242,12 +241,12 @@ const totalSize = computed(() => facets.value?.total_size ?? 0)
     <el-tabs v-model="activeTab" class="library__tabs" @tab-change="changeTab">
       <el-tab-pane name="materials">
         <template #label>
-          <span class="tab-label"><el-icon><Grid /></el-icon>素材浏览</span>
+          <span class="tab-label">素材浏览</span>
         </template>
       </el-tab-pane>
       <el-tab-pane name="dedup">
         <template #label>
-          <span class="tab-label"><el-icon><CopyDocument /></el-icon>重复素材</span>
+          <span class="tab-label">重复素材</span>
         </template>
       </el-tab-pane>
     </el-tabs>

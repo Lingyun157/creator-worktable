@@ -14,12 +14,12 @@ const router = useRouter()
 
 const LEVEL_META: Record<
   DashboardNotice['level'],
-  { icon: string; tone: string }
+  { tone: string }
 > = {
-  info: { icon: 'InfoFilled', tone: 'info' },
-  success: { icon: 'CircleCheckFilled', tone: 'success' },
-  warning: { icon: 'WarningFilled', tone: 'warning' },
-  error: { icon: 'CircleCloseFilled', tone: 'error' },
+  info: { tone: 'info' },
+  success: { tone: 'success' },
+  warning: { tone: 'warning' },
+  error: { tone: 'error' },
 }
 
 const items = computed(() => props.notices ?? [])
@@ -48,9 +48,7 @@ function go(notice: DashboardNotice) {
       :class="[`notice--${meta(n.level).tone}`, { 'is-clickable': Boolean(n.action) }]"
       @click="go(n)"
     >
-      <el-icon class="notice__icon"><component :is="meta(n.level).icon" /></el-icon>
       <span class="notice__text">{{ n.message }}</span>
-      <el-icon v-if="n.action" class="notice__arrow"><ArrowRight /></el-icon>
     </button>
   </div>
 </template>

@@ -2,8 +2,6 @@
 /** 设置分组卡片外壳：标题 + 说明 + 右侧操作插槽 + 内容区 */
 defineProps<{
   title: string
-  /** Element Plus 图标名 */
-  icon?: string
   description?: string
 }>()
 </script>
@@ -12,9 +10,6 @@ defineProps<{
   <section class="wt-card settings-section">
     <header class="wt-card__header">
       <div class="settings-section__head">
-        <span v-if="icon" class="settings-section__icon">
-          <el-icon><component :is="icon" /></el-icon>
-        </span>
         <div class="settings-section__text">
           <h3 class="wt-card__title">{{ title }}</h3>
           <p v-if="description" class="settings-section__desc">{{ description }}</p>

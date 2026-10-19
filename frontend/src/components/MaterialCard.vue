@@ -40,18 +40,6 @@ const typeLabel = computed(() => MEDIA_TYPE_LABELS[props.material.media_type] ??
 
 const platformLabel = computed(() => PLATFORM_LABELS[props.material.platform] ?? '本地')
 
-/** 卡片图标（缩略图失败时展示） */
-const fallbackIcon = computed(() => {
-  switch (props.material.media_type) {
-    case 'audio':
-      return 'Headset'
-    case 'image':
-      return 'Picture'
-    default:
-      return 'VideoCamera'
-  }
-})
-
 function onCardClick() {
   if (props.selectable) emit('toggle-select', props.material)
 }
@@ -99,9 +87,7 @@ function onMenu(command: string) {
         loading="lazy"
         @error="thumbError = true"
       />
-      <div v-else class="material-card__thumb-fallback">
-        <el-icon><component :is="fallbackIcon" /></el-icon>
-      </div>
+      <div v-else class="material-card__thumb-fallback"></div>
 
       <!-- 角标 -->
       <div class="material-card__badges">
@@ -131,40 +117,24 @@ function onMenu(command: string) {
       <!-- 悬浮操作层 -->
       <div v-if="showActions" class="material-card__overlay" @click.stop>
         <el-tooltip content="在线预览" placement="top" :show-after="200">
-          <button class="ov-btn" @click="emit('preview', material)">
-            <el-icon><VideoPlay /></el-icon>
-          </button>
+          <button class="ov-btn" @click="emit('preview', material)"></button>
         </el-tooltip>
         <el-tooltip content="编辑信息" placement="top" :show-after="200">
-          <button class="ov-btn" @click="emit('edit', material)">
-            <el-icon><EditPen /></el-icon>
-          </button>
+          <button class="ov-btn" @click="emit('edit', material)"></button>
         </el-tooltip>
         <el-tooltip content="打开文件夹" placement="top" :show-after="200">
-          <button class="ov-btn" @click="emit('open-folder', material)">
-            <el-icon><FolderOpened /></el-icon>
-          </button>
+          <button class="ov-btn" @click="emit('open-folder', material)"></button>
         </el-tooltip>
         <el-dropdown trigger="click" @command="onMenu">
-          <button class="ov-btn">
-            <el-icon><MoreFilled /></el-icon>
-          </button>
+          <button class="ov-btn"></button>
           <template #dropdown>
             <el-dropdown-menu>
-              <el-dropdown-item command="path">
-                <el-icon><CopyDocument /></el-icon>复制路径
-              </el-dropdown-item>
-              <el-dropdown-item command="jianying" divided>
-                <el-icon><MagicStick /></el-icon>导入剪映
-              </el-dropdown-item>
-              <el-dropdown-item command="premiere">
-                <el-icon><Film /></el-icon>导入 Premiere
-              </el-dropdown-item>
-              <el-dropdown-item command="edit" divided>
-                <el-icon><EditPen /></el-icon>编辑标题 / 标签
-              </el-dropdown-item>
+              <el-dropdown-item command="path">复制路径</el-dropdown-item>
+              <el-dropdown-item command="jianying" divided>导入剪映</el-dropdown-item>
+              <el-dropdown-item command="premiere">导入 Premiere</el-dropdown-item>
+              <el-dropdown-item command="edit" divided>编辑标题 / 标签</el-dropdown-item>
               <el-dropdown-item command="delete" divided>
-                <span class="text-rose"><el-icon><Delete /></el-icon>删除素材</span>
+                <span class="text-rose">删除素材</span>
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>

@@ -10,7 +10,6 @@ const router = useRouter()
   <div class="not-found">
     <EmptyState
       size="large"
-      icon="Compass"
       title="页面不存在"
       description="你访问的页面可能已被移动或删除，请从左侧导航重新进入。"
     >

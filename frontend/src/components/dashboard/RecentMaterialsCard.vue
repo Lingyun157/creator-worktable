@@ -36,7 +36,6 @@ function goLibrary() {
     <EmptyState
       v-else-if="items.length === 0"
       size="small"
-      icon="Files"
       title="素材库还是空的"
       description="下载或导入素材后，最新入库的素材会展示在这里"
     >

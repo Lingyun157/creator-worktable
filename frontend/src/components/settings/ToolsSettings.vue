@@ -60,7 +60,6 @@ onMounted(() => {
   <SettingsSection
     id="tools"
     title="工具与依赖"
-    icon="Tools"
     description="ffmpeg / yt-dlp 等外部依赖的探测结果与路径配置，留空表示自动探测系统 PATH。"
   >
     <template #actions>
@@ -71,7 +70,6 @@ onMounted(() => {
       v-if="settingStore.mockMode"
       class="mock-alert"
       type="warning"
-      show-icon
       :closable="false"
       title="当前运行在模拟模式"
       description="未检测到可用的下载依赖，下载与解析返回的是结构化示例数据，不会真正落盘。配置 yt-dlp 后重新检测即可恢复真实下载。"
@@ -84,7 +82,6 @@ onMounted(() => {
     <EmptyState
       v-else-if="!dependencies.length"
       size="small"
-      icon="Connection"
       error
       title="依赖检测不可用"
       description="无法获取后端依赖清单，请确认后端服务已启动后重试。"
@@ -101,10 +98,6 @@ onMounted(() => {
       >
         <div class="dep-card__head">
           <span class="dep-card__name">
-            <el-icon class="dep-card__state">
-              <CircleCheckFilled v-if="dep.available" />
-              <CircleCloseFilled v-else />
-            </el-icon>
             {{ dep.name }}
           </span>
           <el-tag v-if="dep.required" size="small" type="danger" effect="plain">必需</el-tag>

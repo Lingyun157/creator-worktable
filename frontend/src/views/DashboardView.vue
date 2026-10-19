@@ -192,14 +192,13 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
     <PageHeader
       title="创作总览"
       description="素材获取、入库与创作工具的实时概览，所有数据来自本地服务。"
-      icon="HomeFilled"
     >
       <template #actions>
         <el-button :loading="loading" @click="refreshAll">
-          <el-icon><Refresh /></el-icon>刷新
+          刷新
         </el-button>
         <el-button type="primary" @click="router.push('/download')">
-          <el-icon><Download /></el-icon>去下载素材
+          去下载素材
         </el-button>
       </template>
     </PageHeader>
@@ -208,7 +207,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
     <EmptyState
       v-if="error"
       error
-      icon="WarningFilled"
       title="无法加载总览数据"
       description="后端服务 http://127.0.0.1:8000 未响应，请启动服务后重试。"
     >
@@ -224,7 +222,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <StatCard
           label="素材总数"
           :value="formatNumber(stats?.materials.total ?? 0)"
-          icon="Files"
           tone="primary"
           :sub="`总时长 ${formatDurationText(stats?.materials.duration)}`"
           :spark="materialSpark"
@@ -233,7 +230,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <StatCard
           label="占用空间"
           :value="formatBytesLong(stats?.materials.size ?? 0)"
-          icon="FolderOpened"
           tone="violet"
           :sub="`临时文件 ${formatBytes(stats?.storage.temp_size ?? 0)}`"
           :loading="loading"
@@ -241,7 +237,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <StatCard
           label="今日新增"
           :value="formatNumber(stats?.materials.today_added ?? 0)"
-          icon="Plus"
           tone="emerald"
           :sub="`今日下载 ${stats?.downloads.today ?? 0} 个`"
           :loading="loading"
@@ -249,7 +244,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <StatCard
           label="下载成功率"
           :value="formatPercent(stats?.downloads.success_rate ?? 0)"
-          icon="CircleCheck"
           tone="amber"
           :sub="`累计下载 ${formatNumber(stats?.downloads.total ?? 0)} · 失败 ${stats?.downloads.failed ?? 0}`"
           :loading="loading"
@@ -257,7 +251,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <StatCard
           label="活跃任务"
           :value="formatNumber(stats?.tasks.active ?? 0)"
-          icon="Loading"
           tone="primary"
           :sub="`运行 ${stats?.tasks.running ?? 0} · 排队 ${stats?.tasks.queued ?? 0} · 暂停 ${stats?.tasks.paused ?? 0}`"
           :loading="loading"
@@ -271,7 +264,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       <div class="dashboard__row dashboard__row--charts mb-4">
         <div class="wt-card">
           <div class="wt-card__header">
-            <span class="wt-card__title"><el-icon><PieChart /></el-icon>平台分布</span>
+            <span class="wt-card__title">平台分布</span>
           </div>
           <div class="wt-card__body">
             <ChartBox :option="platformOption" height="242px" :loading="loading" empty-text="暂无素材数据" />
@@ -280,7 +273,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
 
         <div class="wt-card">
           <div class="wt-card__header">
-            <span class="wt-card__title"><el-icon><Histogram /></el-icon>类型分布</span>
+            <span class="wt-card__title">类型分布</span>
           </div>
           <div class="wt-card__body">
             <ChartBox :option="mediaTypeOption" height="242px" :loading="loading" empty-text="暂无素材数据" />
@@ -291,7 +284,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       <div class="wt-card mb-4">
         <div class="wt-card__header">
           <span class="wt-card__title">
-            <el-icon><TrendCharts /></el-icon>下载趋势
+            下载趋势
           </span>
           <el-radio-group v-model="trendDays" size="small">
             <el-radio-button :value="7">近 7 天</el-radio-button>
@@ -316,7 +309,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       <div class="dashboard__row dashboard__row--bottom">
         <div class="wt-card">
           <div class="wt-card__header">
-            <span class="wt-card__title"><el-icon><Tickets /></el-icon>最近任务</span>
+            <span class="wt-card__title">最近任务</span>
             <el-button size="small" text type="primary" @click="router.push('/records')">
               查看全部
             </el-button>
@@ -328,7 +321,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
 
         <div class="wt-card">
           <div class="wt-card__header">
-            <span class="wt-card__title"><el-icon><Picture /></el-icon>最近入库素材</span>
+            <span class="wt-card__title">最近入库素材</span>
             <el-button size="small" text type="primary" @click="router.push('/materials')">
               进入素材库
             </el-button>
@@ -342,7 +335,6 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       <EmptyState
         v-if="!loading && !hasAnyData"
         class="mt-3"
-        icon="Sunny"
         title="欢迎使用创作工作台"
         description="还没有任何素材。粘贴一条 B站 或 抖音 链接开始下载，或从本地导入已有素材。"
       >

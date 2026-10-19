@@ -29,7 +29,6 @@ const visible = computed({
   <el-dialog v-model="visible" title="清理预演（未执行）" width="600px" align-center>
     <el-alert
       type="warning"
-      show-icon
       :closable="false"
       title="以下为预演结果，尚未删除任何文件"
       description="确认无误后点击「确认执行清理」才会真正删除重复文件。"

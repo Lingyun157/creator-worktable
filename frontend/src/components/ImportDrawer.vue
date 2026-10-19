@@ -228,15 +228,11 @@ watch(visible, (open) => {
               placeholder="拖拽文件/文件夹到此处，或点击右侧按钮浏览"
               clearable
               @keyup.enter="scan"
-            >
-              <template #prefix><el-icon><FolderOpened /></el-icon></template>
-            </el-input>
+            />
             <el-button :loading="picking" @click="pickDir" title="选择目录">
-              <el-icon><FolderOpened /></el-icon>
               <span class="hide-xs">目录</span>
             </el-button>
             <el-button :loading="picking" @click="pickFiles" title="选择文件">
-              <el-icon><Document /></el-icon>
               <span class="hide-xs">文件</span>
             </el-button>
           </div>
@@ -246,9 +242,7 @@ watch(visible, (open) => {
 
           <div class="import-step__row">
             <el-checkbox v-model="form.recursive">递归扫描子目录</el-checkbox>
-            <el-button type="primary" :loading="scanning" @click="scan">
-              <el-icon><Search /></el-icon>开始扫描
-            </el-button>
+            <el-button type="primary" :loading="scanning" @click="scan">开始扫描</el-button>
           </div>
         </div>
       </section>
@@ -287,7 +281,6 @@ watch(visible, (open) => {
           <EmptyState
             v-if="importable.length === 0"
             size="small"
-            icon="WarningFilled"
             title="没有可导入的文件"
             description="该目录下没有受支持的视频 / 音频 / 图片文件"
           />

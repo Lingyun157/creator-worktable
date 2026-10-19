@@ -70,10 +70,6 @@ function onTaskChanged() {
   >
     <template #reference>
       <button class="task-indicator" :class="{ 'is-active': activeCount > 0 }">
-        <span class="task-indicator__ring" :style="{ '--p': `${taskStore.overallProgress}%` }">
-          <el-icon v-if="activeCount > 0" class="is-spin"><Loading /></el-icon>
-          <el-icon v-else><CircleCheck /></el-icon>
-        </span>
         <span class="task-indicator__text">
           <span class="task-indicator__count">{{ activeCount }}</span>
           <span class="task-indicator__label">活跃任务</span>
@@ -131,7 +127,6 @@ function onTaskChanged() {
       </div>
 
       <div v-else class="task-panel__empty">
-        <el-icon><Select /></el-icon>
         <span>当前没有进行中的任务</span>
       </div>
     </div>
@@ -163,31 +158,6 @@ function onTaskChanged() {
   border-color: var(--brand-primary-fade);
   background: var(--brand-primary-soft);
   color: var(--brand-primary);
-}
-
-.task-indicator__ring {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--bg-sunken);
-  font-size: 13px;
-}
-
-.task-indicator.is-active .task-indicator__ring {
-  background: var(--brand-gradient);
-  color: #fff;
-}
-
-.is-spin {
-  animation: ti-spin 1.1s linear infinite;
-}
-@keyframes ti-spin {
-  to {
-    transform: rotate(360deg);
-  }
 }
 
 .task-indicator__text {
@@ -322,9 +292,5 @@ function onTaskChanged() {
   padding: var(--sp-6) 0 var(--sp-4);
   color: var(--text-muted);
   font-size: 13px;
-}
-.task-panel__empty .el-icon {
-  font-size: 26px;
-  opacity: 0.5;
 }
 </style>

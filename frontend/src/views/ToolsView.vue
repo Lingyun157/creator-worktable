@@ -166,13 +166,13 @@ onMounted(() => {
 
 <template>
   <div class="tools-view">
-    <PageHeader title="创作工具" description="格式转换、片段截取、音视频分离、画质压缩、时长统计、字幕提取与封面裁剪" icon="MagicStick">
+    <PageHeader title="创作工具" description="格式转换、片段截取、音视频分离、画质压缩、时长统计、字幕提取与封面裁剪">
       <template #actions>
         <el-button :loading="loading" @click="loadTools">
-          <el-icon><Refresh /></el-icon>刷新工具清单
+          刷新工具清单
         </el-button>
         <el-button @click="goSettings">
-          <el-icon><Setting /></el-icon>工具设置
+          工具设置
         </el-button>
       </template>
     </PageHeader>
@@ -181,7 +181,6 @@ onMounted(() => {
       v-if="!ffmpegAvailable && !loadError"
       class="tools-view__alert"
       type="warning"
-      show-icon
       :closable="false"
       title="未检测到 ffmpeg"
       description="大部分媒体处理工具（格式转换、片段截取、音视频分离、画质压缩、字幕提取、封面裁剪）需要 ffmpeg 才能使用，请在「设置 → 工具」中配置 ffmpeg 路径。"
@@ -192,7 +191,6 @@ onMounted(() => {
         v-if="loadError"
         error
         size="large"
-        icon="WarningFilled"
         title="工具清单加载失败"
         description="无法获取工具列表，请确认后端服务已启动后重试。"
       >
@@ -202,7 +200,6 @@ onMounted(() => {
       <EmptyState
         v-else-if="!loading && tools.length === 0"
         size="large"
-        icon="MagicStick"
         title="暂无可用工具"
         description="后端未返回任何工具卡片，请检查服务版本或稍后重试。"
       >
@@ -230,7 +227,6 @@ onMounted(() => {
     <section v-if="recent.length" class="wt-card tools-view__recent">
       <div class="wt-card__header">
         <div class="wt-card__title">
-          <el-icon><Tickets /></el-icon>
           最近提交的工具任务
         </div>
         <el-button size="small" text @click="recent = []">清空列表</el-button>
