@@ -133,11 +133,16 @@ onBeforeUnmount(() => {
 
     <!-- ============ 悬浮指挥坞 ============ -->
     <header class="dock wt-glass" :class="{ 'is-condensed': condensed }">
-      <div class="dock__brand" @click="go('/')">
+      <div
+        class="dock__brand"
+        :title="`创作工作台 v${formatVersion(appVersion)}`"
+        @click="go('/')"
+      >
         <span class="dock__mark" aria-hidden="true" />
         <span class="dock__name">创作工作台</span>
-        <span class="dock__version mono">v{{ formatVersion(appVersion) }}</span>
       </div>
+
+      <span class="dock__sep" aria-hidden="true" />
 
       <nav class="dock__nav wt-scroll" ref="navRef">
         <span
@@ -157,6 +162,8 @@ onBeforeUnmount(() => {
           {{ item.title }}
         </button>
       </nav>
+
+      <span class="dock__sep" aria-hidden="true" />
 
       <div class="dock__tail">
         <span

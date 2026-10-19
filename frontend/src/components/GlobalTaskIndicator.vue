@@ -140,11 +140,11 @@ function onTaskChanged() {
   display: flex;
   align-items: center;
   gap: var(--sp-2);
-  height: 34px;
-  padding: 0 12px 0 8px;
-  border: 1px solid var(--border-base);
+  height: 32px;
+  padding: 0 11px;
+  border: 1px solid transparent;
   border-radius: var(--r-full);
-  background: var(--bg-surface);
+  background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
   cursor: pointer;
@@ -153,8 +153,8 @@ function onTaskChanged() {
 }
 
 .task-indicator:hover {
-  border-color: var(--brand-primary);
-  color: var(--brand-primary);
+  background: var(--bg-fill);
+  color: var(--text-primary);
 }
 
 .task-indicator:active {
@@ -173,7 +173,7 @@ function onTaskChanged() {
 }
 
 .task-indicator.is-active {
-  border-color: var(--brand-primary-fade);
+  border-color: transparent;
   background: var(--brand-primary-soft);
   color: var(--brand-primary);
 }
@@ -186,7 +186,7 @@ function onTaskChanged() {
 }
 .task-indicator__count {
   font-size: 13px;
-  font-weight: 600;
+  font-weight: 650;
   font-variant-numeric: tabular-nums;
 }
 .task-indicator__label {

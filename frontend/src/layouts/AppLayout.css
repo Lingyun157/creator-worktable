@@ -56,9 +56,11 @@
   display: flex;
   align-items: center;
   gap: var(--sp-3);
-  width: min(1120px, calc(100vw - 28px));
+  /* 贴合内容的紧凑胶囊，而非拉满宽的横条——像 macOS Dock 一样悬浮 */
+  width: max-content;
+  max-width: calc(100vw - 28px);
   height: var(--dock-height);
-  padding: 0 var(--sp-3) 0 var(--sp-4);
+  padding: 0 8px 0 var(--sp-4);
   border-radius: var(--r-full);
   /* 入场：从上方落下 + 回弹（backwards 填充，避免锁定后续 condensed 形变） */
   animation: wt-dock-in 0.9s var(--ease-spring) backwards;
@@ -74,27 +76,46 @@
   box-shadow: var(--shadow-lg);
 }
 
+/* 发丝分隔线：品牌 | 导航 | 尾部 三段秩序 */
+.dock__sep {
+  flex-shrink: 0;
+  width: 1px;
+  height: 22px;
+  background: var(--border-base);
+  opacity: 0.7;
+}
+
 /* 品牌 */
 .dock__brand {
   display: flex;
   align-items: center;
-  gap: var(--sp-2);
+  gap: 10px;
   flex-shrink: 0;
-  padding-right: var(--sp-2);
   cursor: pointer;
   border-radius: var(--r-full);
 }
 
+/* 渐变方圆标：内高光 + 底部投影，玻璃质感的小徽章 */
 .dock__mark {
+  position: relative;
   flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--r-sm);
+  width: 26px;
+  height: 26px;
+  border-radius: 9px;
   background: var(--brand-gradient);
   background-size: 220% 220%;
-  box-shadow: var(--shadow-xs);
+  box-shadow: 0 2px 8px var(--brand-primary-fade), 0 1px 2px rgba(0, 0, 0, 0.12);
   animation: wt-gradient-pan 7s var(--ease-in-out) infinite alternate;
   transition: transform var(--dur-base) var(--ease-spring);
+}
+
+/* 顶部内高光，让色块有「釉面」厚度 */
+.dock__mark::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.32), transparent 58%);
 }
 
 .dock__brand:hover .dock__mark {
@@ -109,19 +130,12 @@
   white-space: nowrap;
 }
 
-.dock__version {
-  font-size: 10.5px;
-  color: var(--text-muted);
-  white-space: nowrap;
-}
-
 /* 导航：胶囊 + 滑块 pill */
 .dock__nav {
   position: relative;
   display: flex;
   align-items: center;
   gap: 2px;
-  flex: 1;
   min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
@@ -218,12 +232,13 @@
   color: var(--accent-amber);
 }
 
-/* 状态点：呼吸涟漪（Apple「live」指示） */
+/* 状态点：呼吸涟漪（Apple「live」指示）——小而静，不与任务胶囊抢注意力 */
 .dock-status {
   position: relative;
   flex-shrink: 0;
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
+  margin-right: 2px;
   border-radius: 50%;
   background: var(--accent-emerald);
 }
@@ -233,8 +248,9 @@
   position: absolute;
   inset: -3px;
   border-radius: 50%;
-  border: 1.5px solid var(--accent-emerald);
-  animation: wt-ring 2.8s var(--ease-out) infinite;
+  border: 1px solid var(--accent-emerald);
+  opacity: 0.55;
+  animation: wt-ring 3.2s var(--ease-out) infinite;
 }
 
 .dock-status.is-down {
@@ -292,15 +308,12 @@
 }
 
 /* ---------------- 响应式 ---------------- */
-@media (max-width: 1180px) {
-  .dock__version {
-    display: none;
-  }
-}
-
 @media (max-width: 980px) {
   .dock {
     gap: var(--sp-2);
+  }
+  .dock__sep {
+    display: none;
   }
   .dock__name {
     display: none;
