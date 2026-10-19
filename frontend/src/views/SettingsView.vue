@@ -186,6 +186,7 @@ onUnmounted(() => {
 <template>
   <div class="settings-page">
     <PageHeader
+      eyebrow="06 — PREFERENCES"
       title="设置"
       description="所有设置项取后端当前生效值，修改后统一提交；仅发生变化的键会被写入。"
     >
@@ -206,33 +207,37 @@ onUnmounted(() => {
       </template>
     </PageHeader>
 
-    <nav class="settings-nav">
-      <button
-        v-for="item in SECTIONS"
-        :key="item.id"
-        type="button"
-        class="settings-nav__item"
-        :class="{ 'is-active': activeSection === item.id }"
-        @click="scrollTo(item.id)"
-      >
-        <span>{{ item.label }}</span>
-      </button>
-    </nav>
+    <div class="settings-layout">
+      <nav class="settings-index">
+        <div class="settings-index__title">目录</div>
+        <button
+          v-for="(item, i) in SECTIONS"
+          :key="item.id"
+          type="button"
+          class="settings-index__item"
+          :class="{ 'is-active': activeSection === item.id }"
+          @click="scrollTo(item.id)"
+        >
+          <span class="settings-index__num mono">{{ String(i + 1).padStart(2, '0') }}</span>
+          <span>{{ item.label }}</span>
+        </button>
+      </nav>
 
-    <div class="settings-body">
-      <StorageSettings id="storage" :model="draft" :disabled="settingStore.saving" />
-      <DownloadDefaultsSettings id="download" :model="draft" :disabled="settingStore.saving" />
-      <ToolsSettings id="tools" :model="draft" :disabled="settingStore.saving" />
-      <BackupSettings id="backup" :model="draft" :disabled="settingStore.saving" />
-      <InterfaceSettings
-        id="interface"
-        :model="draft"
-        :disabled="settingStore.saving"
-        @theme-change="onThemeChange"
-      />
-      <CleanupSettings id="cleanup" />
-      <StorageStatsCard id="stats" />
-      <DisclaimerCard id="disclaimer" />
+      <div class="settings-body">
+        <StorageSettings id="storage" :model="draft" :disabled="settingStore.saving" />
+        <DownloadDefaultsSettings id="download" :model="draft" :disabled="settingStore.saving" />
+        <ToolsSettings id="tools" :model="draft" :disabled="settingStore.saving" />
+        <BackupSettings id="backup" :model="draft" :disabled="settingStore.saving" />
+        <InterfaceSettings
+          id="interface"
+          :model="draft"
+          :disabled="settingStore.saving"
+          @theme-change="onThemeChange"
+        />
+        <CleanupSettings id="cleanup" />
+        <StorageStatsCard id="stats" />
+        <DisclaimerCard id="disclaimer" />
+      </div>
     </div>
   </div>
 </template>
@@ -255,52 +260,92 @@ onUnmounted(() => {
   font-weight: 500;
 }
 
-.settings-nav {
-  position: sticky;
-  top: 0;
-  z-index: var(--z-sticky);
-  display: flex;
-  gap: var(--sp-1);
-  flex-wrap: wrap;
-  margin-bottom: var(--sp-4);
-  padding: var(--sp-2);
-  border: 1px solid var(--border-base);
-  border-radius: var(--r-lg);
-  background: var(--bg-glass);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  box-shadow: var(--shadow-xs);
+/* ---------------- 编号索引 + 章节 ---------------- */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: var(--sp-6);
+  align-items: start;
 }
 
-.settings-nav__item {
-  display: inline-flex;
+.settings-index {
+  position: sticky;
+  top: calc(var(--dock-inset) + var(--dock-height) + var(--sp-4));
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--sp-4);
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+}
+
+.settings-index__title {
+  margin-bottom: var(--sp-2);
+  padding: 0 var(--sp-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.18em;
+  color: var(--text-muted);
+}
+
+.settings-index__item {
+  display: flex;
   align-items: center;
-  gap: 5px;
-  height: 32px;
-  padding: 0 12px;
-  border: 1px solid transparent;
-  border-radius: var(--r-full);
+  gap: var(--sp-3);
+  width: 100%;
+  padding: 8px var(--sp-2);
+  border: none;
+  border-radius: var(--r-sm);
   background: transparent;
   color: var(--text-secondary);
   font-family: inherit;
   font-size: 13px;
+  text-align: left;
   cursor: pointer;
-  transition: all var(--dur-fast) var(--ease-out);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
-.settings-nav__item:hover {
+
+.settings-index__item:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
-.settings-nav__item.is-active {
-  border-color: var(--brand-primary-fade);
+
+.settings-index__item.is-active {
   background: var(--brand-primary-soft);
   color: var(--brand-primary);
   font-weight: 600;
+}
+
+.settings-index__num {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.settings-index__item.is-active .settings-index__num {
+  color: var(--brand-primary);
 }
 
 .settings-body {
   display: flex;
   flex-direction: column;
   gap: var(--sp-5);
+  min-width: 0;
+}
+
+@media (max-width: 980px) {
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .settings-index {
+    position: static;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .settings-index__title {
+    width: 100%;
+  }
 }
 </style>

@@ -1,19 +1,42 @@
-.dashboard__row {
+.dashboard {
+  display: flex;
+  flex-direction: column;
+}
+
+/* 页面区块间距 */
+.dash-block {
+  margin-bottom: var(--sp-6);
+}
+
+/* ---------------- 图表区：趋势大卡 + 分布堆叠 ---------------- */
+.dash-charts {
   display: grid;
-  gap: var(--sp-4);
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  gap: var(--sp-5);
+  align-items: start;
 }
 
-.dashboard__row--charts {
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+.dash-dist {
+  display: grid;
+  gap: var(--sp-5);
 }
 
-.dashboard__row--bottom {
+.chart-card__foot {
+  margin-top: var(--sp-3);
+}
+
+/* ---------------- 最近动态 ---------------- */
+.dash-feed {
+  display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr);
+  gap: var(--sp-5);
+  align-items: start;
 }
 
+/* ---------------- 响应式 ---------------- */
 @media (max-width: 1180px) {
-  .dashboard__row--charts,
-  .dashboard__row--bottom {
+  .dash-charts,
+  .dash-feed {
     grid-template-columns: minmax(0, 1fr);
   }
 }

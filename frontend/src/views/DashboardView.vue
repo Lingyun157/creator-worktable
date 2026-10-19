@@ -2,13 +2,16 @@
 /**
  * 首页 Dashboard（API.md 第十六章）
  * 数据源：GET /stats/dashboard + GET /stats/trend?days=7
+ *
+ * 构图（独立站式 editorial 布局）：
+ * hero 标题 → 指标带（大数字 + 分隔小指标）→ 快速行动磁贴 →
+ * 趋势 / 分布图表区 → 磁盘与健康 → 最近动态信息流
  */
 import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import type { EChartsOption } from 'echarts'
 import { statsApi } from '@/api'
 import PageHeader from '@/components/PageHeader.vue'
-import StatCard from '@/components/StatCard.vue'
 import ChartBox from '@/components/ChartBox.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import DashboardNotices from '@/components/dashboard/DashboardNotices.vue'
@@ -68,7 +71,7 @@ onMounted(() => {
   void refreshAll()
 })
 
-/* ---------------- 统计卡片 ---------------- */
+/* ---------------- 统计 ---------------- */
 const materialSpark = computed(() => {
   const today = stats.value?.materials.today_added ?? 0
   const base = [0.3, 0.45, 0.4, 0.6, 0.75, 0.65]
@@ -190,16 +193,13 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
 <template>
   <div class="dashboard">
     <PageHeader
+      eyebrow="01 — OVERVIEW"
       title="创作总览"
       description="素材获取、入库与创作工具的实时概览，所有数据来自本地服务。"
     >
       <template #actions>
-        <el-button :loading="loading" @click="refreshAll">
-          刷新
-        </el-button>
-        <el-button type="primary" @click="router.push('/download')">
-          去下载素材
-        </el-button>
+        <el-button :loading="loading" @click="refreshAll">刷新</el-button>
+        <el-button type="primary" @click="router.push('/download')">去下载素材</el-button>
       </template>
     </PageHeader>
 
@@ -215,104 +215,134 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
 
     <template v-else>
       <!-- 提醒 -->
-      <DashboardNotices v-if="stats?.notices?.length" :notices="stats.notices" class="mb-4" />
+      <DashboardNotices v-if="stats?.notices?.length" :notices="stats.notices" class="dash-block" />
 
-      <!-- 统计卡片 -->
-      <div class="wt-grid-stats mb-4">
-        <StatCard
-          label="素材总数"
-          :value="formatNumber(stats?.materials.total ?? 0)"
-          tone="primary"
-          :sub="`总时长 ${formatDurationText(stats?.materials.duration)}`"
-          :spark="materialSpark"
-          :loading="loading"
-        />
-        <StatCard
-          label="占用空间"
-          :value="formatBytesLong(stats?.materials.size ?? 0)"
-          tone="violet"
-          :sub="`临时文件 ${formatBytes(stats?.storage.temp_size ?? 0)}`"
-          :loading="loading"
-        />
-        <StatCard
-          label="今日新增"
-          :value="formatNumber(stats?.materials.today_added ?? 0)"
-          tone="emerald"
-          :sub="`今日下载 ${stats?.downloads.today ?? 0} 个`"
-          :loading="loading"
-        />
-        <StatCard
-          label="下载成功率"
-          :value="formatPercent(stats?.downloads.success_rate ?? 0)"
-          tone="amber"
-          :sub="`累计下载 ${formatNumber(stats?.downloads.total ?? 0)} · 失败 ${stats?.downloads.failed ?? 0}`"
-          :loading="loading"
-        />
-        <StatCard
-          label="活跃任务"
-          :value="formatNumber(stats?.tasks.active ?? 0)"
-          tone="primary"
-          :sub="`运行 ${stats?.tasks.running ?? 0} · 排队 ${stats?.tasks.queued ?? 0} · 暂停 ${stats?.tasks.paused ?? 0}`"
-          :loading="loading"
-        />
-      </div>
+      <!-- ============ 指标带 ============ -->
+      <section v-if="stats" class="wt-card wt-stat-band dash-block">
+        <div class="wt-stat-band__lead">
+          <span class="wt-stat-band__label">素材总数</span>
+          <div class="wt-stat-band__value">{{ formatNumber(stats.materials.total ?? 0) }}</div>
+          <p class="wt-stat-band__sub">
+            总时长 {{ formatDurationText(stats.materials.duration) }} · 今日下载 {{ stats.downloads.today ?? 0 }} 个
+          </p>
+          <div class="wt-stat-band__spark" aria-hidden="true">
+            <span
+              v-for="(v, i) in materialSpark"
+              :key="i"
+              :style="{ height: `${Math.max(12, Math.min(100, v * 100))}%` }"
+            />
+          </div>
+        </div>
 
-      <!-- 磁盘占用 + 素材健康 -->
-      <DashboardStorageRow :stats="stats" :loading="loading" />
+        <div class="wt-stat-band__grid">
+          <div class="wt-stat">
+            <span class="wt-stat__label">占用空间</span>
+            <span class="wt-stat__value">{{ formatBytesLong(stats.materials.size ?? 0) }}</span>
+            <span class="wt-stat__sub">临时文件 {{ formatBytes(stats.storage.temp_size ?? 0) }}</span>
+          </div>
+          <div class="wt-stat">
+            <span class="wt-stat__label">今日新增</span>
+            <span class="wt-stat__value">{{ formatNumber(stats.materials.today_added ?? 0) }}</span>
+            <span class="wt-stat__sub">今日下载 {{ stats.downloads.today ?? 0 }} 个</span>
+          </div>
+          <div class="wt-stat">
+            <span class="wt-stat__label">下载成功率</span>
+            <span class="wt-stat__value">{{ formatPercent(stats.downloads.success_rate ?? 0) }}</span>
+            <span class="wt-stat__sub">
+              累计 {{ formatNumber(stats.downloads.total ?? 0) }} · 失败 {{ stats.downloads.failed ?? 0 }}
+            </span>
+          </div>
+          <div class="wt-stat">
+            <span class="wt-stat__label">活跃任务</span>
+            <span class="wt-stat__value">{{ formatNumber(stats.tasks.active ?? 0) }}</span>
+            <span class="wt-stat__sub">
+              运行 {{ stats.tasks.running ?? 0 }} · 排队 {{ stats.tasks.queued ?? 0 }} · 暂停
+              {{ stats.tasks.paused ?? 0 }}
+            </span>
+          </div>
+        </div>
+      </section>
 
-      <!-- 图表区 -->
-      <div class="dashboard__row dashboard__row--charts mb-4">
-        <div class="wt-card">
+      <!-- ============ 快速行动 ============ -->
+      <section class="wt-cta-row dash-block">
+        <button type="button" class="wt-cta wt-cta--primary" @click="router.push('/download')">
+          <span class="wt-cta__title">下载新素材</span>
+          <span class="wt-cta__desc">粘贴 B站 / 抖音 链接，解析后一键入库</span>
+          <span class="wt-cta__arrow">→</span>
+        </button>
+        <button type="button" class="wt-cta" @click="router.push('/materials?import=1')">
+          <span class="wt-cta__title">导入本地素材</span>
+          <span class="wt-cta__desc">把磁盘上的视频 / 音频 / 图片收进素材库</span>
+          <span class="wt-cta__arrow">→</span>
+        </button>
+        <button type="button" class="wt-cta" @click="router.push('/tools')">
+          <span class="wt-cta__title">打开创作工具</span>
+          <span class="wt-cta__desc">格式转换、截取、配音提取与画质增强</span>
+          <span class="wt-cta__arrow">→</span>
+        </button>
+      </section>
+
+      <!-- ============ 图表区 ============ -->
+      <section class="dash-charts dash-block">
+        <div class="wt-card chart-card">
           <div class="wt-card__header">
-            <span class="wt-card__title">平台分布</span>
+            <span class="wt-card__title">下载趋势</span>
+            <el-radio-group v-model="trendDays" size="small">
+              <el-radio-button :value="7">近 7 天</el-radio-button>
+              <el-radio-button :value="14">近 14 天</el-radio-button>
+              <el-radio-button :value="30">近 30 天</el-radio-button>
+            </el-radio-group>
           </div>
           <div class="wt-card__body">
-            <ChartBox :option="platformOption" height="242px" :loading="loading" empty-text="暂无素材数据" />
+            <ChartBox
+              :option="trendOption"
+              height="300px"
+              :loading="trendLoading"
+              empty-text="所选区间内没有下载记录"
+            />
+            <div v-if="trend" class="chart-card__foot text-xs text-muted">
+              区间累计下载 {{ formatNumber(trend.total) }} 个
+            </div>
           </div>
         </div>
 
-        <div class="wt-card">
-          <div class="wt-card__header">
-            <span class="wt-card__title">类型分布</span>
+        <div class="dash-dist">
+          <div class="wt-card">
+            <div class="wt-card__header">
+              <span class="wt-card__title">平台分布</span>
+            </div>
+            <div class="wt-card__body">
+              <ChartBox :option="platformOption" height="228px" :loading="loading" empty-text="暂无素材数据" />
+            </div>
           </div>
-          <div class="wt-card__body">
-            <ChartBox :option="mediaTypeOption" height="242px" :loading="loading" empty-text="暂无素材数据" />
+          <div class="wt-card">
+            <div class="wt-card__header">
+              <span class="wt-card__title">类型分布</span>
+            </div>
+            <div class="wt-card__body">
+              <ChartBox :option="mediaTypeOption" height="228px" :loading="loading" empty-text="暂无素材数据" />
+            </div>
           </div>
         </div>
+      </section>
+
+      <!-- ============ 磁盘占用 + 素材健康 ============ -->
+      <DashboardStorageRow :stats="stats" :loading="loading" class="dash-block" />
+
+      <!-- ============ 最近动态 ============ -->
+      <div class="wt-section-head">
+        <span class="wt-section-head__index">LIVE</span>
+        <span class="wt-section-head__title">最近动态</span>
+        <span class="wt-section-head__hint">任务与素材的实时快照</span>
       </div>
 
-      <div class="wt-card mb-4">
-        <div class="wt-card__header">
-          <span class="wt-card__title">
-            下载趋势
-          </span>
-          <el-radio-group v-model="trendDays" size="small">
-            <el-radio-button :value="7">近 7 天</el-radio-button>
-            <el-radio-button :value="14">近 14 天</el-radio-button>
-            <el-radio-button :value="30">近 30 天</el-radio-button>
-          </el-radio-group>
-        </div>
-        <div class="wt-card__body">
-          <ChartBox
-            :option="trendOption"
-            height="268px"
-            :loading="trendLoading"
-            empty-text="所选区间内没有下载记录"
-          />
-          <div v-if="trend" class="text-xs text-muted mt-2">
-            区间累计下载 {{ formatNumber(trend.total) }} 个
-          </div>
-        </div>
-      </div>
-
-      <!-- 最近任务 + 最近入库 -->
-      <div class="dashboard__row dashboard__row--bottom">
+      <section class="dash-feed">
         <div class="wt-card">
           <div class="wt-card__header">
             <span class="wt-card__title">最近任务</span>
-            <el-button size="small" text type="primary" @click="router.push('/records')">
-              查看全部
-            </el-button>
+            <button type="button" class="wt-arrow-link" @click="router.push('/records')">
+              查看全部<span class="wt-arrow-link__arrow">→</span>
+            </button>
           </div>
           <div class="wt-card__body">
             <RecentTasksCard :tasks="stats?.recent_tasks ?? []" :loading="loading" @changed="fetchDashboard" />
@@ -322,19 +352,19 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
         <div class="wt-card">
           <div class="wt-card__header">
             <span class="wt-card__title">最近入库素材</span>
-            <el-button size="small" text type="primary" @click="router.push('/materials')">
-              进入素材库
-            </el-button>
+            <button type="button" class="wt-arrow-link" @click="router.push('/materials')">
+              进入素材库<span class="wt-arrow-link__arrow">→</span>
+            </button>
           </div>
           <div class="wt-card__body">
             <RecentMaterialsCard :materials="stats?.recent_materials ?? []" :loading="loading" />
           </div>
         </div>
-      </div>
+      </section>
 
       <EmptyState
         v-if="!loading && !hasAnyData"
-        class="mt-3"
+        class="dash-block"
         title="欢迎使用创作工作台"
         description="还没有任何素材。粘贴一条 B站 或 抖音 链接开始下载，或从本地导入已有素材。"
       >

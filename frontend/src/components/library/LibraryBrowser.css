@@ -1,7 +1,7 @@
 .library__layout {
   display: grid;
-  grid-template-columns: 248px minmax(0, 1fr);
-  gap: var(--sp-4);
+  grid-template-columns: 252px minmax(0, 1fr);
+  gap: var(--sp-5);
   align-items: start;
 }
 
@@ -13,9 +13,10 @@
 
 .library__side {
   position: sticky;
-  top: var(--sp-2);
-  max-height: calc(100vh - 190px);
+  top: calc(var(--dock-inset) + var(--dock-height) + var(--sp-4));
+  max-height: calc(100vh - var(--dock-inset) - var(--dock-height) - var(--sp-8));
   overflow: hidden;
+  border-radius: var(--r-xl);
 }
 
 .library__main {

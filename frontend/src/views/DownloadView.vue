@@ -142,15 +142,16 @@ onUnmounted(() => {
 <template>
   <div class="dl">
     <PageHeader
-      title="视频下载"
-      description="粘贴 B站 / 抖音 链接，解析后确认清晰度与选集，一键下载并自动入库"
+      eyebrow="02 — ACQUIRE"
+      title="把链接变成素材"
+      description="粘贴 B站 / 抖音 链接，解析后确认清晰度与选集，一键下载并自动入库。"
     >
       <template #actions>
-        <el-button type="primary" :disabled="!canSubmit" :loading="submitting" @click="handleSubmit">
-          一键下载{{ readyEntries.length ? `（${readyEntries.length} 条）` : '' }}
-        </el-button>
         <el-button @click="goRecords">
           下载记录
+        </el-button>
+        <el-button type="primary" :disabled="!canSubmit" :loading="submitting" @click="handleSubmit">
+          一键下载{{ readyEntries.length ? `（${readyEntries.length} 条）` : '' }}
         </el-button>
       </template>
     </PageHeader>
@@ -203,26 +204,26 @@ onUnmounted(() => {
 .dl {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-6);
 }
 
 .dl__grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 344px;
-  gap: var(--sp-5);
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: var(--sp-6);
   align-items: start;
 }
 
 .dl__main {
   display: flex;
   flex-direction: column;
-  gap: var(--sp-5);
+  gap: var(--sp-6);
   min-width: 0;
 }
 
 .dl__aside {
   position: sticky;
-  top: var(--sp-4);
+  top: calc(var(--dock-inset) + var(--dock-height) + var(--sp-4));
 }
 
 @media (max-width: 1180px) {

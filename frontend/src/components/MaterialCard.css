@@ -4,6 +4,7 @@
   overflow: hidden;
   cursor: pointer;
   position: relative;
+  border-radius: var(--r-xl);
 }
 
 .material-card.is-selected {
@@ -30,7 +31,7 @@
   transition: transform var(--dur-slow) var(--ease-out);
 }
 .material-card:hover .material-card__thumb img {
-  transform: scale(1.05);
+  transform: scale(1.06);
 }
 
 .material-card__thumb-fallback {
@@ -46,14 +47,14 @@
 
 .material-card__badges {
   position: absolute;
-  top: 8px;
-  left: 8px;
+  top: 10px;
+  left: 10px;
   display: flex;
   gap: 5px;
 }
 
 .badge {
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: var(--r-xs);
   font-size: 11px;
   font-weight: 600;
@@ -71,9 +72,9 @@
 
 .material-card__duration {
   position: absolute;
-  right: 8px;
-  bottom: 8px;
-  padding: 2px 6px;
+  right: 10px;
+  bottom: 10px;
+  padding: 2px 7px;
   border-radius: var(--r-xs);
   background: rgba(20, 26, 46, 0.75);
   color: #fff;
@@ -83,9 +84,9 @@
 
 .material-card__flag {
   position: absolute;
-  top: 8px;
-  right: 8px;
-  padding: 2px 7px;
+  top: 10px;
+  right: 10px;
+  padding: 2px 8px;
   border-radius: var(--r-xs);
   font-size: 11px;
   font-weight: 600;
@@ -100,23 +101,22 @@
 
 .material-card__check {
   position: absolute;
-  left: 8px;
-  bottom: 8px;
-  padding: 2px 4px;
+  left: 10px;
+  bottom: 10px;
+  padding: 3px 5px;
   border-radius: var(--r-sm);
   background: rgba(255, 255, 255, 0.9);
   line-height: 1;
 }
 
-/* ---------- 悬浮操作 ---------- */
+/* ---------- 悬浮操作（文字按钮，无图标） ---------- */
 .material-card__overlay {
   position: absolute;
   inset: 0;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--sp-2);
-  background: linear-gradient(180deg, rgba(13, 16, 32, 0.1) 0%, rgba(13, 16, 32, 0.62) 100%);
+  align-items: flex-end;
+  padding: var(--sp-3);
+  background: linear-gradient(180deg, rgba(13, 16, 32, 0.04) 30%, rgba(13, 16, 32, 0.66) 100%);
   opacity: 0;
   transition: opacity var(--dur-base) var(--ease-out);
 }
@@ -124,23 +124,35 @@
   opacity: 1;
 }
 
-.ov-btn {
+.material-card__overlay-actions {
   display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  width: 100%;
+}
+
+.ov-btn {
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
-  border: none;
-  border-radius: var(--r-md);
-  background: rgba(255, 255, 255, 0.92);
-  color: #1a2036;
-  font-size: 15px;
+  height: 28px;
+  padding: 0 12px;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: var(--r-full);
+  background: rgba(255, 255, 255, 0.16);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  color: #fff;
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 500;
   cursor: pointer;
   transition: all var(--dur-fast) var(--ease-out);
 }
+
 .ov-btn:hover {
-  background: #fff;
-  color: var(--brand-primary);
+  background: rgba(255, 255, 255, 0.92);
+  color: #1a2036;
   transform: translateY(-2px);
 }
 
@@ -149,7 +161,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: var(--sp-3) var(--sp-4) var(--sp-4);
+  padding: var(--sp-4);
   flex: 1;
 }
 
@@ -172,7 +184,7 @@
 
 .material-card__platform {
   flex-shrink: 0;
-  padding: 1px 6px;
+  padding: 1px 7px;
   border-radius: var(--r-xs);
   background: var(--bg-sunken);
   color: var(--text-secondary);
@@ -198,7 +210,7 @@
 }
 
 .mini-tag {
-  padding: 1px 7px;
+  padding: 1px 8px;
   border: 1px solid color-mix(in srgb, var(--tag-color, #4c7df9) 30%, transparent);
   border-radius: var(--r-full);
   background: color-mix(in srgb, var(--tag-color, #4c7df9) 10%, transparent);
@@ -208,6 +220,7 @@
   cursor: pointer;
   transition: all var(--dur-fast) var(--ease-out);
 }
+
 .mini-tag:hover {
   background: color-mix(in srgb, var(--tag-color, #4c7df9) 20%, transparent);
 }

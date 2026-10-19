@@ -376,3 +376,268 @@ img {
   font-size: 13px;
   color: var(--text-secondary);
 }
+
+/* ================= 氛围网格层（独立站式景深，极淡不抢戏） ================= */
+body::after {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+  background-size: var(--grid-size) var(--grid-size);
+  -webkit-mask-image: radial-gradient(ellipse 90% 75% at 50% 0%, #000 25%, transparent 78%);
+  mask-image: radial-gradient(ellipse 90% 75% at 50% 0%, #000 25%, transparent 78%);
+}
+
+/* ================= Editorial 章节头（编号 + 标题 + 提示） ================= */
+.wt-section-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--sp-3);
+  margin-bottom: var(--sp-4);
+}
+
+.wt-section-head__index {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: var(--brand-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-section-head__title {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  color: var(--text-primary);
+}
+
+.wt-section-head__hint {
+  margin-left: auto;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+/* ================= 统计带（左侧 hero 大数字 + 右侧分隔小指标） ================= */
+.wt-stat-band {
+  display: grid;
+  grid-template-columns: minmax(270px, 350px) minmax(0, 1fr);
+  overflow: hidden;
+}
+
+.wt-stat-band__lead {
+  padding: var(--sp-6);
+  background: linear-gradient(165deg, var(--brand-primary-fade), transparent 68%);
+}
+
+.wt-stat-band__label {
+  display: block;
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.wt-stat-band__value {
+  margin-top: var(--sp-2);
+  font-size: var(--hero-number);
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 1.02;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-stat-band__sub {
+  margin-top: var(--sp-2);
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.wt-stat-band__spark {
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  height: 34px;
+  margin-top: var(--sp-4);
+}
+.wt-stat-band__spark span {
+  flex: 1;
+  min-height: 2px;
+  border-radius: 3px 3px 0 0;
+  background: var(--brand-primary);
+  opacity: 0.28;
+}
+
+.wt-stat-band__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1px;
+  background: var(--border-light);
+}
+
+.wt-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+  padding: var(--sp-4) var(--sp-5);
+  background: var(--bg-surface);
+}
+
+.wt-stat__label {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.wt-stat__value {
+  font-size: 22px;
+  font-weight: 650;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  color: var(--text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.wt-stat__sub {
+  font-size: 11.5px;
+  color: var(--text-muted);
+}
+
+@media (max-width: 900px) {
+  .wt-stat-band {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .wt-stat-band__lead {
+    border-bottom: 1px solid var(--border-light);
+  }
+}
+
+/* ================= 快速行动磁贴（独立站式大 CTA） ================= */
+.wt-cta-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--sp-4);
+}
+
+.wt-cta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: var(--sp-5);
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-xl);
+  background: var(--bg-surface);
+  box-shadow: var(--shadow-sm);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  overflow: hidden;
+  transition: transform var(--dur-base) var(--ease-out),
+    box-shadow var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out),
+    background var(--dur-base) var(--ease-out);
+}
+
+.wt-cta:hover {
+  transform: translateY(-3px);
+  box-shadow: var(--shadow-md);
+  border-color: var(--brand-primary-fade);
+}
+
+.wt-cta:active {
+  transform: translateY(-1px) scale(0.99);
+}
+
+.wt-cta__title {
+  font-size: 15.5px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.wt-cta__desc {
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: var(--text-secondary);
+}
+
+.wt-cta__arrow {
+  position: absolute;
+  top: var(--sp-5);
+  right: var(--sp-5);
+  font-size: 17px;
+  font-weight: 600;
+  color: var(--text-muted);
+  transition: transform var(--dur-base) var(--ease-spring), color var(--dur-fast) var(--ease-out);
+}
+
+.wt-cta:hover .wt-cta__arrow {
+  transform: translateX(4px);
+  color: var(--brand-primary);
+}
+
+.wt-cta--primary {
+  background: var(--brand-primary);
+  border-color: transparent;
+  box-shadow: var(--shadow-md);
+}
+
+.wt-cta--primary .wt-cta__title {
+  color: #fff;
+}
+
+.wt-cta--primary .wt-cta__desc {
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.wt-cta--primary .wt-cta__arrow {
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.wt-cta--primary:hover {
+  background: var(--brand-primary-strong);
+  border-color: transparent;
+}
+
+.wt-cta--primary:hover .wt-cta__arrow {
+  color: #fff;
+}
+
+@media (max-width: 900px) {
+  .wt-cta-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* ================= 文字链按钮（→ 结尾） ================= */
+.wt-arrow-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--brand-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+
+.wt-arrow-link:hover {
+  color: var(--brand-primary-strong);
+}
+
+.wt-arrow-link__arrow {
+  transition: transform var(--dur-fast) var(--ease-spring);
+}
+
+.wt-arrow-link:hover .wt-arrow-link__arrow {
+  transform: translateX(3px);
+}

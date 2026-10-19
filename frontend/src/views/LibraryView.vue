@@ -222,6 +222,7 @@ const totalSize = computed(() => facets.value?.total_size ?? 0)
 <template>
   <div class="library">
     <PageHeader
+      eyebrow="03 — LIBRARY"
       title="素材库"
       description="统一管理下载与本地导入的视频、音频、图片素材，支持分类、标签、检索、预览与查重。"
     >
@@ -238,18 +239,26 @@ const totalSize = computed(() => facets.value?.total_size ?? 0)
       </template>
     </PageHeader>
 
-    <el-tabs v-model="activeTab" class="library__tabs" @tab-change="changeTab">
-      <el-tab-pane name="materials">
-        <template #label>
-          <span class="tab-label">素材浏览</span>
-        </template>
-      </el-tab-pane>
-      <el-tab-pane name="dedup">
-        <template #label>
-          <span class="tab-label">重复素材</span>
-        </template>
-      </el-tab-pane>
-    </el-tabs>
+    <div class="library__tabs">
+      <div class="seg">
+        <button
+          type="button"
+          class="seg__item"
+          :class="{ 'is-active': activeTab === 'materials' }"
+          @click="changeTab('materials')"
+        >
+          素材浏览
+        </button>
+        <button
+          type="button"
+          class="seg__item"
+          :class="{ 'is-active': activeTab === 'dedup' }"
+          @click="changeTab('dedup')"
+        >
+          重复素材
+        </button>
+      </div>
+    </div>
 
     <!-- ============ 素材浏览 ============ -->
     <LibraryBrowser

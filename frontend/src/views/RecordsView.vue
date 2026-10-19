@@ -12,7 +12,6 @@ import { downloadApi, taskApi } from '@/api'
 import { notifySuccess } from '@/api/http'
 import { useTaskStore } from '@/stores'
 import PageHeader from '@/components/PageHeader.vue'
-import StatCard from '@/components/StatCard.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import ActiveTaskPanel from '@/components/records/ActiveTaskPanel.vue'
 import RecordsTable from '@/components/records/RecordsTable.vue'
@@ -39,37 +38,27 @@ const clearing = ref(false)
 
 const activeCount = computed(() => taskStore.activeTasks.length)
 
+/** 统计带：左侧 hero 大数字 + 右侧四格分隔指标 */
 const statCards = computed(() => {
   const s = summary.value
   return [
     {
-      label: '总记录数',
-      value: s ? formatNumber(s.total) : '—',
-      tone: 'primary' as const,
-      sub: s ? `成功 ${formatNumber(s.success)} · 失败 ${formatNumber(s.failed)}` : '统计数据不可用',
-    },
-    {
       label: '成功下载',
       value: s ? formatNumber(s.success) : '—',
-      tone: 'emerald' as const,
       sub: s ? `成功率 ${formatPercent(s.success_rate)}` : '',
     },
     {
       label: '失败',
       value: s ? formatNumber(s.failed) : '—',
-      tone: 'rose' as const,
       sub: s ? `已取消 ${formatNumber(s.canceled)}` : '',
     },
     {
       label: '进行中',
       value: s ? formatNumber(s.running) : '—',
-      tone: 'amber' as const,
-      sub: `当前活跃任务 ${activeCount.value} 个`,
-    },
-    {
+      sub: `活跃任务 ${activeCount.value} 个 · 含排队与暂停`,
+    },    {
       label: '累计体积',
       value: s ? formatBytes(s.total_size, 2) : '—',
-      tone: 'violet' as const,
       sub: s ? '已下载文件合计' : '',
     },
   ]
@@ -170,6 +159,7 @@ onUnmounted(() => {
 <template>
   <div class="records-view">
     <PageHeader
+      eyebrow="05 — TIMELINE"
       title="下载记录"
       description="查看全部下载任务的状态统计与历史记录，进行中的任务会实时刷新进度。"
     >
@@ -214,18 +204,23 @@ onUnmounted(() => {
       </template>
     </PageHeader>
 
-    <!-- ============ 状态统计 ============ -->
-    <div class="wt-grid-stats mb-4">
-      <StatCard
-        v-for="card in statCards"
-        :key="card.label"
-        :label="card.label"
-        :value="card.value"
-        :tone="card.tone"
-        :sub="card.sub"
-        :loading="loadingSummary && !summary"
-      />
-    </div>
+    <!-- ============ 状态统计带 ============ -->
+    <section class="wt-card wt-stat-band mb-5">
+      <div class="wt-stat-band__lead">
+        <span class="wt-stat-band__label">总记录数</span>
+        <div class="wt-stat-band__value">{{ summary ? formatNumber(summary.total) : '—' }}</div>
+        <p class="wt-stat-band__sub">
+          {{ summary ? `成功 ${formatNumber(summary.success)} · 失败 ${formatNumber(summary.failed)}` : '统计数据不可用' }}
+        </p>
+      </div>
+      <div class="wt-stat-band__grid">
+        <div v-for="card in statCards" :key="card.label" class="wt-stat">
+          <span class="wt-stat__label">{{ card.label }}</span>
+          <span class="wt-stat__value">{{ card.value }}</span>
+          <span class="wt-stat__sub">{{ card.sub }}</span>
+        </div>
+      </div>
+    </section>
 
     <el-alert
       v-if="summaryError"

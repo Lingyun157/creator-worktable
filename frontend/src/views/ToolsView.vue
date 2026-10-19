@@ -166,7 +166,11 @@ onMounted(() => {
 
 <template>
   <div class="tools-view">
-    <PageHeader title="创作工具" description="格式转换、片段截取、音视频分离、画质压缩、时长统计、字幕提取与封面裁剪">
+    <PageHeader
+      eyebrow="04 — STUDIO"
+      title="创作工具"
+      description="格式转换、片段截取、音视频分离、画质压缩、时长统计、字幕提取与封面裁剪。"
+    >
       <template #actions>
         <el-button :loading="loading" @click="loadTools">
           刷新工具清单
@@ -211,11 +215,11 @@ onMounted(() => {
           共 {{ tools.length }} 个工具，其中 {{ availableCount }} 个可用
         </div>
 
-        <section v-for="group in groups" :key="group.key" class="tools-view__group">
-          <div class="tools-view__group-head">
-            <span class="wt-eyebrow">{{ group.label }}</span>
-            <span class="tools-view__group-line" />
-            <span class="text-xs text-muted">{{ group.items.length }} 个</span>
+        <section v-for="(group, gi) in groups" :key="group.key" class="tools-view__group">
+          <div class="wt-section-head">
+            <span class="wt-section-head__index">{{ String(gi + 1).padStart(2, '0') }}</span>
+            <span class="wt-section-head__title">{{ group.label }}</span>
+            <span class="wt-section-head__hint">{{ group.items.length }} 个工具</span>
           </div>
           <div class="wt-grid-auto">
             <ToolCard v-for="tool in group.items" :key="tool.key" :tool="tool" @open="openTool" />
@@ -280,8 +284,14 @@ onMounted(() => {
 </template>
 
 <style scoped>
+.tools-view {
+  display: flex;
+  flex-direction: column;
+}
+
 .tools-view__alert {
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--sp-5);
+  border-radius: var(--r-lg);
 }
 
 .tools-view__content {
@@ -289,28 +299,15 @@ onMounted(() => {
 }
 
 .tools-view__summary {
-  margin-bottom: var(--sp-4);
+  margin-bottom: var(--sp-5);
 }
 
 .tools-view__group {
-  margin-bottom: var(--sp-6);
-}
-
-.tools-view__group-head {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  margin-bottom: var(--sp-3);
-}
-
-.tools-view__group-line {
-  flex: 1;
-  height: 1px;
-  background: var(--border-base);
+  margin-bottom: var(--sp-7);
 }
 
 .tools-view__recent {
-  margin-top: var(--sp-5);
+  margin-top: var(--sp-6);
 }
 
 .tools-view__recent-body {

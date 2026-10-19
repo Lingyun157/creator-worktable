@@ -116,29 +116,25 @@ function onMenu(command: string) {
 
       <!-- 悬浮操作层 -->
       <div v-if="showActions" class="material-card__overlay" @click.stop>
-        <el-tooltip content="在线预览" placement="top" :show-after="200">
-          <button class="ov-btn" @click="emit('preview', material)"></button>
-        </el-tooltip>
-        <el-tooltip content="编辑信息" placement="top" :show-after="200">
-          <button class="ov-btn" @click="emit('edit', material)"></button>
-        </el-tooltip>
-        <el-tooltip content="打开文件夹" placement="top" :show-after="200">
-          <button class="ov-btn" @click="emit('open-folder', material)"></button>
-        </el-tooltip>
-        <el-dropdown trigger="click" @command="onMenu">
-          <button class="ov-btn"></button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item command="path">复制路径</el-dropdown-item>
-              <el-dropdown-item command="jianying" divided>导入剪映</el-dropdown-item>
-              <el-dropdown-item command="premiere">导入 Premiere</el-dropdown-item>
-              <el-dropdown-item command="edit" divided>编辑标题 / 标签</el-dropdown-item>
-              <el-dropdown-item command="delete" divided>
-                <span class="text-rose">删除素材</span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <div class="material-card__overlay-actions">
+          <button type="button" class="ov-btn" @click="emit('preview', material)">预览</button>
+          <button type="button" class="ov-btn" @click="emit('edit', material)">编辑</button>
+          <button type="button" class="ov-btn" @click="emit('open-folder', material)">文件夹</button>
+          <el-dropdown trigger="click" @command="onMenu">
+            <button type="button" class="ov-btn">更多</button>
+            <template #dropdown>
+              <el-dropdown-menu>
+                <el-dropdown-item command="path">复制路径</el-dropdown-item>
+                <el-dropdown-item command="jianying" divided>导入剪映</el-dropdown-item>
+                <el-dropdown-item command="premiere">导入 Premiere</el-dropdown-item>
+                <el-dropdown-item command="edit" divided>编辑标题 / 标签</el-dropdown-item>
+                <el-dropdown-item command="delete" divided>
+                  <span class="text-rose">删除素材</span>
+                </el-dropdown-item>
+              </el-dropdown-menu>
+            </template>
+          </el-dropdown>
+        </div>
       </div>
     </div>
 

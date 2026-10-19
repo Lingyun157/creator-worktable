@@ -37,7 +37,8 @@ const missing = computed(() => props.tool.missing_deps ?? [])
         </span>
       </div>
       <div v-else class="tool-card__foot">
-        <span class="text-xs text-muted">点击开始</span>
+        <span class="text-xs">点击开始</span>
+        <span class="tool-card__arrow">→</span>
       </div>
     </div>
   </button>
@@ -49,7 +50,8 @@ const missing = computed(() => props.tool.missing_deps ?? [])
   align-items: flex-start;
   gap: var(--sp-3);
   width: 100%;
-  padding: var(--sp-4);
+  padding: var(--sp-5);
+  border-radius: var(--r-xl);
   text-align: left;
   font-family: inherit;
   cursor: pointer;
@@ -59,7 +61,7 @@ const missing = computed(() => props.tool.missing_deps ?? [])
 .tool-card:hover:not(.is-disabled) {
   box-shadow: var(--shadow-md);
   border-color: var(--brand-primary-fade);
-  transform: translateY(-2px);
+  transform: translateY(-3px);
 }
 
 .tool-card.is-disabled {
@@ -98,15 +100,16 @@ const missing = computed(() => props.tool.missing_deps ?? [])
 }
 
 .tool-card__title {
-  font-size: 14.5px;
-  font-weight: 600;
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
 }
 
 .tool-card__desc {
-  margin-top: 4px;
+  margin-top: 5px;
   font-size: 12.5px;
-  line-height: 1.6;
+  line-height: 1.65;
   color: var(--text-secondary);
   min-height: 40px;
 }
@@ -116,24 +119,25 @@ const missing = computed(() => props.tool.missing_deps ?? [])
   align-items: center;
   justify-content: flex-end;
   gap: 6px;
-  margin-top: var(--sp-2);
+  margin-top: var(--sp-3);
   color: var(--brand-primary);
+  font-weight: 500;
 }
 
 .tool-card__arrow {
-  transition: transform var(--dur-fast) var(--ease-out);
+  transition: transform var(--dur-fast) var(--ease-spring);
 }
 
 .tool-card:hover:not(.is-disabled) .tool-card__arrow {
-  transform: translateX(3px);
+  transform: translateX(4px);
 }
 
 .tool-card__deps {
   display: flex;
   align-items: center;
   gap: 6px;
-  margin-top: var(--sp-2);
-  padding: 6px var(--sp-2);
+  margin-top: var(--sp-3);
+  padding: 6px var(--sp-3);
   border-radius: var(--r-sm);
   background: var(--accent-amber-soft);
   color: var(--accent-amber);
