@@ -272,7 +272,7 @@ onUnmounted(() => {
 
 .settings-index {
   position: sticky;
-  top: calc(var(--dock-inset) + var(--dock-height) + var(--sp-4));
+  top: var(--sticky-top);
   display: flex;
   flex-direction: column;
   gap: 2px;

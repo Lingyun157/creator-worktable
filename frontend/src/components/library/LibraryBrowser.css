@@ -13,8 +13,8 @@
 
 .library__side {
   position: sticky;
-  top: calc(var(--dock-inset) + var(--dock-height) + var(--sp-4));
-  max-height: calc(100vh - var(--dock-inset) - var(--dock-height) - var(--sp-8));
+  top: var(--sticky-top);
+  max-height: calc(100vh - var(--topbar-height) - var(--sp-8));
   overflow: hidden;
   border-radius: var(--r-xl);
 }

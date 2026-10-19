@@ -25,7 +25,7 @@ const router = useRouter()
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  min-height: calc(100vh - var(--dock-inset) - var(--dock-height) - 160px);
+  min-height: calc(100vh - var(--topbar-height) - 160px);
   padding: var(--sp-8) 0;
 }
 

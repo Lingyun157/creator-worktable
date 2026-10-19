@@ -10,16 +10,16 @@ import { materialApi } from '@/api'
 import { notifySuccess } from '@/api/http'
 import { useLibraryStore } from '@/stores'
 import PageHeader from '@/components/PageHeader.vue'
-import MaterialPreviewDialog from '@/components/MaterialPreviewDialog.vue'
-import MaterialEditDialog from '@/components/MaterialEditDialog.vue'
 import ImportDrawer from '@/components/ImportDrawer.vue'
 import DuplicatePanel from '@/components/DuplicatePanel.vue'
 import LibraryBrowser from '@/components/library/LibraryBrowser.vue'
+import { useDetailPanel, openDetail } from '@/composables/useDetailPanel'
 import type { EditorTarget, Material, MaterialStatus } from '@/types'
 
 const route = useRoute()
 const router = useRouter()
 const libraryStore = useLibraryStore()
+const detail = useDetailPanel()
 
 const activeTab = ref<'materials' | 'dedup'>('materials')
 const materials = ref<Material[]>([])
@@ -28,9 +28,6 @@ const loadError = ref(false)
 const facets = ref<{ total_size: number } | null>(null)
 const selectMode = ref(false)
 
-const previewVisible = ref(false)
-const currentMaterial = ref<Material | null>(null)
-const editVisible = ref(false)
 const importVisible = ref(false)
 
 const dedupRef = ref<InstanceType<typeof DuplicatePanel>>()
@@ -67,6 +64,7 @@ async function refreshAll() {
 onMounted(async () => {
   libraryStore.restoreViewMode()
   applyRouteQuery()
+  detail.onChange = refreshAll
   await Promise.allSettled([libraryStore.loadCategories(), libraryStore.loadTags()])
   await fetchList()
 })
@@ -109,22 +107,6 @@ function changeTab(tab: string | number) {
 }
 
 /* ---------------- 单素材操作 ---------------- */
-
-function openPreview(m: Material) {
-  currentMaterial.value = m
-  previewVisible.value = true
-}
-
-function openEdit(m: Material) {
-  currentMaterial.value = m
-  previewVisible.value = false
-  editVisible.value = true
-}
-
-function onSaved() {
-  notifySuccess('已更新')
-  void refreshAll()
-}
 
 /** 删除素材：先确认记录删除，再单独确认是否删除物理文件 */
 async function removeMaterial(m: Material) {
@@ -240,7 +222,10 @@ onMounted(() => {
   nextTick(moveSegPill)
   window.addEventListener('resize', moveSegPill)
 })
-onBeforeUnmount(() => window.removeEventListener('resize', moveSegPill))
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', moveSegPill)
+  detail.onChange = null
+})
 </script>
 
 <template>
@@ -299,8 +284,8 @@ onBeforeUnmount(() => window.removeEventListener('resize', moveSegPill))
       :select-mode="selectMode"
       :total-size="totalSize"
       @search="fetchList"
-      @preview="openPreview"
-      @edit="openEdit"
+      @preview="openDetail"
+      @edit="openDetail"
       @delete="removeMaterial"
       @open-folder="openFolder"
       @copy-path="copyPath"
@@ -314,17 +299,7 @@ onBeforeUnmount(() => window.removeEventListener('resize', moveSegPill))
     <!-- ============ 查重 ============ -->
     <DuplicatePanel v-else ref="dedupRef" @changed="libraryStore.loadCategories(true)" />
 
-    <!-- ============ 弹窗 / 抽屉 ============ -->
-    <MaterialPreviewDialog
-      v-model="previewVisible"
-      :material="currentMaterial"
-      @edit="openEdit"
-    />
-    <MaterialEditDialog
-      v-model="editVisible"
-      :material="currentMaterial"
-      @saved="onSaved"
-    />
+    <!-- ============ 导入抽屉 ============ -->
     <ImportDrawer v-model="importVisible" @imported="refreshAll" />
   </div>
 </template>

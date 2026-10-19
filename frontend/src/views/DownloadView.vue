@@ -232,7 +232,7 @@ onUnmounted(() => {
 
 .dl__aside {
   position: sticky;
-  top: calc(var(--dock-inset) + var(--dock-height) + var(--sp-4));
+  top: var(--sticky-top);
 }
 
 @media (max-width: 1180px) {

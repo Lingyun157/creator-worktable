@@ -1,19 +1,30 @@
 <script setup lang="ts">
 /**
- * 整体布局：顶部悬浮玻璃「指挥坞」+ 全幅内容舞台
+ * 整体布局：左侧固定导航栏 + 顶部工具条 + 内容舞台 + 右侧详情面板
  *
- * 设计参考主流独立站（Linear / Vercel / Arc）的空间语言：
- * - 放弃「侧边栏 + 顶栏」的模板双轨，改为屏幕顶部居中的浮动玻璃圆角条，
- *   承载品牌、导航、任务与主题，像 macOS Dock 一样悬浮在内容之上；
- * - 内容区是全幅舞台：每页以自己的 editorial 大标题开场，滚动时从坞下穿过，
- *   玻璃模糊天然形成层次；
- * - 动效体系（Apple 级）：坞入场下落回弹、导航滑块跟随激活项、滚动收缩加深
- *   模糊、顶部渐变进度条、氛围光斑漂浮 + 指针视差、状态点呼吸涟漪。
+ * 复刻「创作者工作台」三栏工作台视觉：
+ * - 左侧固定栏承载品牌字标与全局导航（图标 + 文案，激活态左侧品牌渐变指示条）；
+ * - 顶部工具条承载面包屑（品牌 / 当前页）与全局操作（任务、主题）；
+ * - 内容区是独立滚动舞台，每页自带 editorial 大标题开场；
+ * - 右侧详情面板全局挂载，由 useDetailPanel 驱动，素材库等页面点击卡片唤起。
+ *
+ * 动效体系（Apple 级）：氛围光斑漂浮 + 指针视差、顶部滚动渐变进度条、
+ * 导航激活指示条弹簧展开、顶栏滚动后加深投影、状态点呼吸涟漪。
  */
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
+import { computed, type Component, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ElMessage } from 'element-plus'
+import {
+  HomeFilled,
+  Download,
+  Files,
+  MagicStick,
+  List,
+  Setting,
+  ArrowRight,
+} from '@element-plus/icons-vue'
 import GlobalTaskIndicator from '@/components/GlobalTaskIndicator.vue'
+import SideDetailPanel from '@/components/SideDetailPanel.vue'
 import { useSettingStore } from '@/stores'
 import { useDockScroll, usePointerParallax } from '@/composables/useMotion'
 import { formatVersion } from '@/layouts/version'
@@ -21,6 +32,16 @@ import { formatVersion } from '@/layouts/version'
 const route = useRoute()
 const router = useRouter()
 const settingStore = useSettingStore()
+
+/** 路由 meta.icon -> 组件 映射 */
+const iconMap: Record<string, Component> = {
+  HomeFilled,
+  Download,
+  Files,
+  MagicStick,
+  List,
+  Setting,
+}
 
 /** 固定六项导航（PRD 4.1） */
 const navItems = computed(() =>
@@ -31,6 +52,7 @@ const navItems = computed(() =>
     .map((r) => ({
       path: r.path,
       title: (r.meta?.title as string) ?? '',
+      icon: (r.meta?.icon as string) ?? '',
     })),
 )
 
@@ -41,6 +63,7 @@ const activePath = computed(() => {
   return matched?.path ?? route.path
 })
 
+const pageTitle = computed(() => (route.meta?.title as string) ?? '工作台')
 const appVersion = computed(() => settingStore.health?.version ?? '1.0.0')
 
 const themeLabel = computed(() => {
@@ -75,43 +98,12 @@ function go(path: string) {
   void router.push(path)
 }
 
-/* ================= 滚动状态：进度 + 坞收缩 ================= */
+/* ================= 滚动状态：进度 + 顶栏收缩 ================= */
 const stageRef = ref<HTMLElement>()
 const { progress, condensed } = useDockScroll(stageRef)
 
 /* ================= 氛围光斑：漂浮 + 指针视差 ================= */
 usePointerParallax()
-
-/* ================= 导航滑块：跟随激活项弹簧滑动 ================= */
-const navRef = ref<HTMLElement>()
-const pill = reactive({ x: 0, w: 0, ready: false })
-
-function movePill() {
-  const nav = navRef.value
-  if (!nav) return
-  const active = nav.querySelector<HTMLElement>('.dock-link.is-active')
-  if (!active) {
-    pill.ready = false
-    return
-  }
-  pill.x = active.offsetLeft
-  pill.w = active.offsetWidth
-  pill.ready = true
-}
-
-watch(activePath, () => nextTick(movePill))
-watch(navItems, () => nextTick(movePill))
-
-onMounted(() => {
-  nextTick(movePill)
-  // 字体加载 / 窗口尺寸变化后重新测量
-  window.addEventListener('resize', movePill)
-  document.fonts?.ready.then(() => nextTick(movePill)).catch(() => {})
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', movePill)
-})
 </script>
 
 <template>
@@ -131,92 +123,108 @@ onBeforeUnmount(() => {
       aria-hidden="true"
     />
 
-    <!-- ============ 悬浮指挥坞 ============ -->
-    <header class="dock wt-glass" :class="{ 'is-condensed': condensed }">
+    <!-- ============ 左侧固定导航栏 ============ -->
+    <aside class="sidebar">
       <div
-        class="dock__brand"
+        class="sidebar__brand"
         :title="`创作工作台 v${formatVersion(appVersion)}`"
         @click="go('/')"
       >
-        <span class="dock__beacon" aria-hidden="true" />
-        <span class="dock__name"><span class="accent">创</span>作工作台</span>
+        <span class="sidebar__beacon" aria-hidden="true" />
+        <span class="sidebar__name"><span class="accent">创</span>作工作台</span>
       </div>
 
-      <span class="dock__sep" aria-hidden="true" />
-
-      <nav class="dock__nav wt-scroll" ref="navRef">
-        <span
-          class="dock-pill"
-          :class="{ 'is-on': pill.ready }"
-          :style="{ '--pill-x': `${pill.x}px`, '--pill-w': `${pill.w}px` }"
-          aria-hidden="true"
-        />
+      <nav class="sidebar__nav wt-scroll">
         <button
           v-for="item in navItems"
           :key="item.path"
-          class="dock-link"
+          class="nav-item"
           :class="{ 'is-active': activePath === item.path }"
           type="button"
+          :aria-current="activePath === item.path ? 'page' : undefined"
           @click="go(item.path)"
         >
-          {{ item.title }}
+          <span class="nav-item__bar" aria-hidden="true" />
+          <el-icon class="nav-item__icon" :size="18">
+            <component :is="iconMap[item.icon]" />
+          </el-icon>
+          <span class="nav-item__label">{{ item.title }}</span>
         </button>
       </nav>
 
-      <span class="dock__sep" aria-hidden="true" />
-
-      <div class="dock__tail">
+      <div class="sidebar__foot">
         <span
           v-if="settingStore.mockMode"
-          class="dock-chip dock-chip--amber"
+          class="sidebar-chip sidebar-chip--amber"
           title="未安装 yt-dlp 或平台接口不可达"
         >
           模拟模式
         </span>
 
-        <span
-          class="dock-status"
-          :class="{ 'is-down': settingStore.backendDown }"
-          :title="settingStore.backendDown ? '后端未连接' : '本地服务正常'"
-        />
-
-        <GlobalTaskIndicator />
+        <div class="sidebar__status">
+          <span
+            class="sidebar-status"
+            :class="{ 'is-down': settingStore.backendDown }"
+            :title="settingStore.backendDown ? '后端未连接' : '本地服务正常'"
+          />
+          <span class="sidebar-status__text">
+            {{ settingStore.backendDown ? '离线' : '在线' }}
+          </span>
+        </div>
 
         <button
-          class="dock-btn wt-press"
+          class="sidebar-btn wt-press"
           type="button"
           :title="`主题：${themeLabel}（点击切换）`"
           @click="cycleTheme"
         >
-          {{ nextThemeLabel }}
+          <span class="sidebar-btn__dot" :class="`is-${settingStore.themeMode}`" />
+          {{ nextThemeLabel }}主题
         </button>
       </div>
-    </header>
+    </aside>
 
-    <!-- ============ 内容舞台 ============ -->
-    <main class="stage wt-scroll" ref="stageRef">
-      <div class="stage__inner">
-        <el-alert
-          v-if="settingStore.backendDown"
-          class="stage__alert"
-          type="warning"
-          :closable="false"
-          title="无法连接后端服务"
-          description="后端 http://127.0.0.1:8000 未响应，页面展示为空数据。请启动后端服务后点击右上角重试。"
-        >
-          <template #default>
-            <div class="flex-between gap-3">
-              <span class="text-sm text-secondary">
-                后端 http://127.0.0.1:8000 未响应，页面已进入只读降级状态。
-              </span>
-              <el-button size="small" @click="settingStore.loadSettings(true)">重试连接</el-button>
-            </div>
-          </template>
-        </el-alert>
+    <!-- ============ 主区域（顶栏 + 舞台） ============ -->
+    <div class="main">
+      <header class="topbar" :class="{ 'is-condensed': condensed }">
+        <div class="topbar__lead">
+          <span class="topbar__crumb">创作者多功能工作台</span>
+          <el-icon class="topbar__sep" :size="13"><ArrowRight /></el-icon>
+          <span class="topbar__title">{{ pageTitle }}</span>
+        </div>
 
-        <slot />
-      </div>
-    </main>
+        <div class="topbar__actions">
+          <GlobalTaskIndicator />
+        </div>
+      </header>
+
+      <main class="stage wt-scroll" ref="stageRef">
+        <div class="stage__inner">
+          <el-alert
+            v-if="settingStore.backendDown"
+            class="stage__alert"
+            type="warning"
+            :closable="false"
+            title="无法连接后端服务"
+            description="后端 http://127.0.0.1:8000 未响应，页面展示为空数据。请启动后端服务后点击右上角重试。"
+          >
+            <template #default>
+              <div class="flex-between gap-3">
+                <span class="text-sm text-secondary">
+                  后端 http://127.0.0.1:8000 未响应，页面已进入只读降级状态。
+                </span>
+                <el-button size="small" @click="settingStore.loadSettings(true)">重试连接</el-button>
+              </div>
+            </template>
+          </el-alert>
+
+          <slot />
+        </div>
+      </main>
+
+      <!-- 全局右侧详情面板 -->
+      <SideDetailPanel />
+    </div>
   </div>
 </template>
 

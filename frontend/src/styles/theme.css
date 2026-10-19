@@ -5,15 +5,15 @@
  */
 
 :root {
-  /* ---------- 品牌色（iOS Blue） ---------- */
-  --brand-primary: #007aff;
-  --brand-primary-strong: #0071e3;
-  --brand-primary-soft: rgba(0, 122, 255, 0.1);
-  --brand-primary-fade: rgba(0, 122, 255, 0.05);
-  --brand-violet: #5856d6;
-  --brand-cyan: #32ade6;
-  --brand-gradient: linear-gradient(135deg, #007aff 0%, #5856d6 100%);
-  --brand-gradient-soft: linear-gradient(135deg, rgba(0, 122, 255, 0.1) 0%, rgba(88, 86, 214, 0.07) 100%);
+  /* ---------- 品牌色（暖橙 · 参考工作台视觉） ---------- */
+  --brand-primary: #ff7a45;
+  --brand-primary-strong: #f56b33;
+  --brand-primary-soft: rgba(255, 122, 69, 0.11);
+  --brand-primary-fade: rgba(255, 122, 69, 0.06);
+  --brand-violet: #ff9a3c;
+  --brand-cyan: #ffb03a;
+  --brand-gradient: linear-gradient(135deg, #ff7a45 0%, #ffb03a 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(255, 122, 69, 0.12) 0%, rgba(255, 176, 58, 0.08) 100%);
 
   /* ---------- 语义色（iOS Semantic Colors） ---------- */
   --accent-amber: #ff9500;
@@ -23,8 +23,8 @@
   --accent-emerald: #34c759;
   --accent-emerald-soft: rgba(52, 199, 89, 0.12);
 
-  /* ---------- 中性色（浅色，iOS systemGray） ---------- */
-  --bg-body: #f2f2f7;
+  /* ---------- 中性色（浅色） ---------- */
+  --bg-body: #f5f6f8;
   --bg-surface: #ffffff;
   --bg-surface-2: #f7f7fa;
   --bg-sunken: #efeff4;
@@ -41,12 +41,12 @@
   --border-strong: rgba(60, 60, 67, 0.22);
   --border-light: rgba(60, 60, 67, 0.06);
 
-  --sidebar-bg: rgba(255, 255, 255, 0.76);
+  --sidebar-bg: #ffffff;
   --sidebar-text: rgba(60, 60, 67, 0.75);
   --sidebar-text-active: var(--brand-primary);
-  --sidebar-active-bg: rgba(255, 255, 255, 0.9);
+  --sidebar-active-bg: var(--brand-primary-soft);
 
-  --topbar-bg: rgba(249, 249, 251, 0.8);
+  --topbar-bg: rgba(245, 246, 248, 0.85);
 
   /* ---------- 圆角（Apple 大圆角体系） ---------- */
   --r-xs: 6px;
@@ -86,10 +86,12 @@
   --content-max: 1560px;
   --control-height: 40px;
 
-  /* ---------- 悬浮指挥坞 + 全幅舞台（独立站式空间布局） ---------- */
-  --dock-height: 58px;
-  --dock-inset: 14px;
+  /* ---------- 侧边栏 + 顶栏（工作台三栏布局） ---------- */
+  --sidebar-width: 248px;
+  --topbar-height: 64px;
   --stage-max: 1280px;
+  /* 页内粘性元素的吸顶偏移（相对滚动容器） */
+  --sticky-top: var(--sp-4);
 
   /* ---------- 展示排版（editorial hero） ---------- */
   --display-1: clamp(28px, 3.4vw, 42px);
@@ -127,14 +129,14 @@
 
 /* ================= 深色主题（iOS Dark） ================= */
 html.dark {
-  --brand-primary: #0a84ff;
-  --brand-primary-strong: #409cff;
-  --brand-primary-soft: rgba(10, 132, 255, 0.16);
-  --brand-primary-fade: rgba(10, 132, 255, 0.09);
-  --brand-violet: #7d7aff;
-  --brand-cyan: #64d2ff;
-  --brand-gradient: linear-gradient(135deg, #0a84ff 0%, #7d7aff 100%);
-  --brand-gradient-soft: linear-gradient(135deg, rgba(10, 132, 255, 0.16) 0%, rgba(125, 122, 255, 0.1) 100%);
+  --brand-primary: #ff8a5c;
+  --brand-primary-strong: #ff9d75;
+  --brand-primary-soft: rgba(255, 138, 92, 0.17);
+  --brand-primary-fade: rgba(255, 138, 92, 0.1);
+  --brand-violet: #ffb03a;
+  --brand-cyan: #ffc46b;
+  --brand-gradient: linear-gradient(135deg, #ff8a5c 0%, #ffb03a 100%);
+  --brand-gradient-soft: linear-gradient(135deg, rgba(255, 138, 92, 0.18) 0%, rgba(255, 176, 58, 0.12) 100%);
 
   --accent-amber: #ff9f0a;
   --accent-amber-soft: rgba(255, 159, 10, 0.16);
@@ -160,12 +162,12 @@ html.dark {
   --border-strong: rgba(255, 255, 255, 0.22);
   --border-light: rgba(255, 255, 255, 0.07);
 
-  --sidebar-bg: rgba(28, 28, 30, 0.76);
+  --sidebar-bg: #232326;
   --sidebar-text: rgba(235, 235, 245, 0.65);
-  --sidebar-text-active: #409cff;
-  --sidebar-active-bg: rgba(44, 44, 46, 0.9);
+  --sidebar-text-active: #ff9d75;
+  --sidebar-active-bg: rgba(255, 138, 92, 0.16);
 
-  --topbar-bg: rgba(22, 22, 24, 0.8);
+  --topbar-bg: rgba(28, 28, 30, 0.85);
 
   --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
   --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.35), 0 4px 12px rgba(0, 0, 0, 0.28);

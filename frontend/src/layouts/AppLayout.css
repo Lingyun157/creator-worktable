@@ -1,15 +1,23 @@
-/* ============ 独立站式空间布局：悬浮指挥坞 + 全幅舞台 ============ */
+/* ============ 三栏工作台布局：左侧固定栏 + 顶栏 + 滚动舞台 ============ */
 
 .shell {
   position: relative;
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
   height: 100vh;
   overflow: hidden;
   background: var(--bg-body);
 }
 
 /* ---------------- 氛围光斑（视差跟随指针） ---------------- */
+.ambience {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+}
+
 .orb {
   transform: translate3d(
     calc(var(--px, 0) * var(--depth, 0) * 1px),
@@ -46,92 +54,43 @@
   transform: scaleX(var(--p, 0));
 }
 
-/* ---------------- 悬浮指挥坞 ---------------- */
-.dock {
-  position: fixed;
-  top: var(--dock-inset);
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: var(--z-dock, 900);
+/* ================= 左侧固定导航栏 ================= */
+.sidebar {
+  position: relative;
+  z-index: 2;
   display: flex;
-  align-items: center;
-  gap: var(--sp-3);
-  /* 贴合内容的紧凑胶囊，而非拉满宽的横条——像 macOS Dock 一样悬浮 */
-  width: max-content;
-  max-width: calc(100vw - 28px);
-  height: var(--dock-height);
-  padding: 0 8px 0 var(--sp-4);
-  border-radius: var(--r-full);
-  /* 入场：从上方落下 + 回弹（backwards 填充，避免锁定后续 condensed 形变） */
-  animation: wt-dock-in 0.9s var(--ease-spring) backwards;
-  transition: transform var(--dur-base) var(--ease-spring),
-    background var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out),
-    border-color var(--dur-base) var(--ease-out);
-}
-
-/* 滚动后收缩：更聚焦、更模糊、更沉稳 */
-.dock.is-condensed {
-  transform: translateX(-50%) scale(0.965);
-  background: var(--glass-bg-strong);
-  box-shadow: var(--shadow-lg);
-}
-
-/* 极光描边：顶部一线缓慢流动的渐变光，给静态玻璃条注入生命感 */
-.dock::before {
-  content: '';
-  position: absolute;
-  left: 16px;
-  right: 16px;
-  top: 0;
-  height: 1px;
-  border-radius: 1px;
-  background: linear-gradient(
-    90deg,
-    transparent 0%,
-    var(--brand-primary) 28%,
-    var(--brand-violet) 72%,
-    transparent 100%
-  );
-  background-size: 220% 100%;
-  opacity: 0.5;
-  animation: wt-pan-x 9s linear infinite;
-  pointer-events: none;
-}
-
-@keyframes wt-pan-x {
-  from {
-    background-position: 0% 0;
-  }
-  to {
-    background-position: 220% 0;
-  }
-}
-
-/* 发丝分隔线：品牌 | 导航 | 尾部 三段秩序 */
-.dock__sep {
-  flex-shrink: 0;
-  width: 1px;
-  height: 22px;
-  background: var(--border-base);
-  opacity: 0.7;
+  flex-direction: column;
+  height: 100vh;
+  padding: var(--sp-5) var(--sp-3) var(--sp-4);
+  background: var(--sidebar-bg);
+  border-right: 1px solid var(--border-light);
+  /* 顶部一缕内高光，给纯色栏注入玻璃质感 */
+  box-shadow: inset 1px 0 0 var(--glass-border);
 }
 
 /* 品牌 */
-.dock__brand {
+.sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 10px;
-  flex-shrink: 0;
+  gap: 11px;
+  height: 46px;
+  padding: 0 var(--sp-3);
+  margin-bottom: var(--sp-5);
   cursor: pointer;
-  border-radius: var(--r-full);
+  border-radius: var(--r-md);
+  transition: background var(--dur-fast) var(--ease-out);
+}
+
+.sidebar__brand:hover {
+  background: var(--bg-hover);
 }
 
 /* 品牌信标：取代笨重蓝色方块，一枚会呼吸的渐变光点 */
-.dock__beacon {
+.sidebar__beacon {
   position: relative;
   flex-shrink: 0;
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: var(--brand-gradient);
   background-size: 200% 200%;
@@ -140,8 +99,7 @@
   transition: transform var(--dur-base) var(--ease-spring);
 }
 
-/* 外环呼吸涟漪 */
-.dock__beacon::after {
+.sidebar__beacon::after {
   content: '';
   position: absolute;
   inset: -4px;
@@ -150,20 +108,19 @@
   animation: wt-ring 3s var(--ease-out) infinite;
 }
 
-.dock__brand:hover .dock__beacon {
+.sidebar__brand:hover .sidebar__beacon {
   transform: scale(1.25);
 }
 
-/* 字标：首字以品牌渐变着色，纯文字、无图标装饰 */
-.dock__name {
-  font-size: 15px;
-  font-weight: 650;
+.sidebar__name {
+  font-size: 16px;
+  font-weight: 700;
   letter-spacing: -0.02em;
   color: var(--text-primary);
   white-space: nowrap;
 }
 
-.dock__name .accent {
+.sidebar__name .accent {
   background: var(--brand-gradient);
   -webkit-background-clip: text;
   background-clip: text;
@@ -171,95 +128,90 @@
   color: transparent;
 }
 
-/* 导航：胶囊 + 滑块 pill */
-.dock__nav {
+/* 导航 */
+.sidebar__nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  flex: 1;
+  min-height: 0;
+  padding: 2px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.nav-item {
   position: relative;
   display: flex;
   align-items: center;
-  gap: 2px;
-  min-width: 0;
-  overflow-x: auto;
-  scrollbar-width: none;
-}
-
-.dock__nav::-webkit-scrollbar {
-  display: none;
-}
-
-/* 滑块：absolute 定位，跟随激活按钮弹簧滑动（品牌浅染态，取代白色块） */
-.dock-pill {
-  position: absolute;
-  left: 0;
-  top: 50%;
-  width: var(--pill-w, 0);
-  height: 36px;
-  border-radius: var(--r-full);
-  background: var(--brand-primary-soft);
-  border: 1px solid var(--brand-primary-fade);
-  box-shadow: var(--shadow-xs);
-  transform: translate3d(var(--pill-x, 0), -50%, 0);
-  opacity: 0;
-  pointer-events: none;
-  transition: transform 0.55s var(--ease-spring), width 0.55s var(--ease-spring),
-    opacity var(--dur-fast) var(--ease-out);
-}
-
-.dock-pill.is-on {
-  opacity: 1;
-}
-
-.dock-link {
-  position: relative;
-  z-index: 1;
-  flex-shrink: 0;
-  display: inline-flex;
-  align-items: center;
-  height: 36px;
-  padding: 0 14px;
-  border: 1px solid transparent;
-  border-radius: var(--r-full);
+  gap: 12px;
+  height: 44px;
+  padding: 0 var(--sp-3);
+  border: none;
+  border-radius: var(--r-md);
   background: transparent;
-  color: var(--text-secondary);
+  color: var(--sidebar-text);
   font-family: inherit;
-  font-size: 13.5px;
+  font-size: 14px;
   font-weight: 500;
   letter-spacing: -0.01em;
   white-space: nowrap;
   cursor: pointer;
-  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-    border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-spring);
+  transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out);
 }
 
-.dock-link:hover {
+.nav-item:hover {
   background: var(--bg-hover);
   color: var(--text-primary);
 }
 
-.dock-link:active {
-  transform: scale(0.94);
+.nav-item:active {
+  transform: scale(0.98);
 }
 
-/* 激活态：文字以品牌色呼应滑块 */
-.dock-link.is-active {
-  background: transparent;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--brand-primary);
+.nav-item.is-active {
+  background: var(--sidebar-active-bg);
+  color: var(--sidebar-text-active);
   font-weight: 650;
 }
 
-/* 尾部：状态点 + 任务指示 + 主题 */
-.dock__tail {
-  display: flex;
-  align-items: center;
-  gap: var(--sp-2);
+.nav-item__icon {
   flex-shrink: 0;
 }
 
-.dock-chip {
+/* 左侧品牌渐变指示条：激活时弹簧展开 */
+.nav-item__bar {
+  position: absolute;
+  left: 0;
+  top: 50%;
+  width: 3px;
+  height: 22px;
+  border-radius: 0 3px 3px 0;
+  background: var(--brand-primary);
+  transform: translateY(-50%) scaleY(0);
+  opacity: 0;
+  transition: transform var(--dur-base) var(--ease-spring), opacity var(--dur-fast) var(--ease-out);
+}
+
+.nav-item.is-active .nav-item__bar {
+  transform: translateY(-50%) scaleY(1);
+  opacity: 1;
+}
+
+/* 栏底：状态 + 主题 */
+.sidebar__foot {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sp-3);
+  padding: var(--sp-4) var(--sp-2) var(--sp-2);
+  margin-top: var(--sp-4);
+  border-top: 1px solid var(--border-light);
+}
+
+.sidebar-chip {
   display: inline-flex;
   align-items: center;
+  align-self: flex-start;
   height: 26px;
   padding: 0 11px;
   border-radius: var(--r-full);
@@ -268,23 +220,28 @@
   white-space: nowrap;
 }
 
-.dock-chip--amber {
+.sidebar-chip--amber {
   background: var(--accent-amber-soft);
   color: var(--accent-amber);
 }
 
-/* 状态点：呼吸涟漪（Apple「live」指示）——小而静，不与任务胶囊抢注意力 */
-.dock-status {
+.sidebar__status {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  padding: 0 var(--sp-2);
+}
+
+.sidebar-status {
   position: relative;
   flex-shrink: 0;
-  width: 6px;
-  height: 6px;
-  margin-right: 2px;
+  width: 7px;
+  height: 7px;
   border-radius: 50%;
   background: var(--accent-emerald);
 }
 
-.dock-status::after {
+.sidebar-status::after {
   content: '';
   position: absolute;
   inset: -3px;
@@ -294,53 +251,141 @@
   animation: wt-ring 3.2s var(--ease-out) infinite;
 }
 
-.dock-status.is-down {
+.sidebar-status.is-down {
   background: var(--accent-amber);
 }
 
-.dock-status.is-down::after {
+.sidebar-status.is-down::after {
   border-color: var(--accent-amber);
 }
 
-.dock-btn {
+.sidebar-status__text {
+  font-size: 12.5px;
+  color: var(--text-muted);
+}
+
+.sidebar-btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  height: 32px;
-  padding: 0 13px;
-  border: none;
-  border-radius: var(--r-full);
-  background: var(--bg-fill);
+  gap: 8px;
+  height: 38px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
   color: var(--text-secondary);
   font-family: inherit;
-  font-size: 12.5px;
-  font-weight: 500;
+  font-size: 13px;
+  font-weight: 550;
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-spring);
+    border-color var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-spring);
 }
 
-.dock-btn:hover {
-  background: var(--bg-fill-strong);
+.sidebar-btn:hover {
+  background: var(--brand-primary-soft);
+  border-color: var(--brand-primary-fade);
+  color: var(--brand-primary);
+}
+
+.sidebar-btn:active {
+  transform: scale(0.97);
+}
+
+.sidebar-btn__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.sidebar-btn__dot.is-light {
+  background: var(--accent-amber);
+}
+
+.sidebar-btn__dot.is-dark {
+  background: #3a3a3c;
+}
+
+.sidebar-btn__dot.is-auto {
+  background: linear-gradient(135deg, var(--accent-amber) 0%, #3a3a3c 100%);
+}
+
+/* ================= 主区域 ================= */
+.main {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  height: 100vh;
+}
+
+/* 顶部工具条：玻璃质感，滚动后加深投影 */
+.topbar {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--sp-4);
+  height: var(--topbar-height);
+  padding: 0 var(--sp-6);
+  border-bottom: 1px solid var(--border-light);
+  background: var(--topbar-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  transition: box-shadow var(--dur-base) var(--ease-out), background var(--dur-base) var(--ease-out);
+}
+
+.topbar.is-condensed {
+  box-shadow: var(--shadow-sm);
+}
+
+.topbar__lead {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  min-width: 0;
+}
+
+.topbar__crumb {
+  font-size: 13px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.topbar__sep {
+  color: var(--text-muted);
+}
+
+.topbar__title {
+  font-size: 15px;
+  font-weight: 650;
+  letter-spacing: -0.01em;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
-.dock-btn:active {
-  transform: scale(0.92);
+.topbar__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--sp-2);
+  flex-shrink: 0;
 }
 
-/* ---------------- 内容舞台 ---------------- */
+/* 内容舞台 */
 .stage {
   flex: 1;
   min-height: 0;
+  overflow-y: auto;
 }
 
 .stage__inner {
   max-width: var(--stage-max);
   margin: 0 auto;
-  padding: calc(var(--dock-inset) + var(--dock-height) + var(--sp-6)) var(--sp-6)
-    var(--sp-8);
+  padding: var(--sp-7) var(--sp-6) var(--sp-8);
 }
 
 .stage__alert {
@@ -349,31 +394,41 @@
 }
 
 /* ---------------- 响应式 ---------------- */
-@media (max-width: 980px) {
-  .dock {
-    gap: var(--sp-2);
+@media (max-width: 860px) {
+  .shell {
+    grid-template-columns: 72px 1fr;
   }
-  .dock__sep {
+  .sidebar__name,
+  .nav-item__label,
+  .sidebar__status__text,
+  .sidebar-btn__dot {
     display: none;
   }
-  .dock__name {
+  .sidebar__brand {
+    justify-content: center;
+    padding: 0;
+  }
+  .nav-item {
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar__status {
+    justify-content: center;
+    padding: 0;
+  }
+  .sidebar-btn {
+    padding: 0;
+  }
+  .topbar {
+    padding: 0 var(--sp-4);
+  }
+  .topbar__crumb {
     display: none;
   }
-  .dock-link {
-    padding: 0 11px;
-    font-size: 12.5px;
+  .topbar__sep {
+    display: none;
   }
   .stage__inner {
-    padding-left: var(--sp-4);
-    padding-right: var(--sp-4);
-  }
-}
-
-@media (max-width: 760px) {
-  .dock-chip--amber {
-    display: none;
-  }
-  .dock-status {
-    display: none;
+    padding: var(--sp-5) var(--sp-4) var(--sp-7);
   }
 }

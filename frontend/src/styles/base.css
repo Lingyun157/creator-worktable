@@ -40,16 +40,16 @@ body::before {
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(0, 122, 255, 0.07), transparent 60%),
-    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(88, 86, 214, 0.06), transparent 60%),
-    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(50, 173, 230, 0.05), transparent 65%);
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(255, 122, 69, 0.08), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(255, 159, 67, 0.07), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(255, 176, 58, 0.05), transparent 65%);
 }
 
 html.dark body::before {
   background:
-    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(10, 132, 255, 0.12), transparent 60%),
-    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(125, 122, 255, 0.1), transparent 60%),
-    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(100, 210, 255, 0.06), transparent 65%);
+    radial-gradient(ellipse 80% 60% at 15% 0%, rgba(255, 138, 92, 0.13), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 85% 10%, rgba(255, 159, 67, 0.1), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 50% 100%, rgba(255, 176, 58, 0.07), transparent 65%);
 }
 
 h1,
@@ -587,7 +587,7 @@ body::after {
   bottom: 0;
   left: 0;
   width: 40%;
-  background: linear-gradient(105deg, transparent, rgba(0, 122, 255, 0.08), transparent);
+  background: linear-gradient(105deg, transparent, rgba(255, 122, 69, 0.1), transparent);
   transform: translateX(-180%) skewX(-18deg);
   pointer-events: none;
 }
@@ -885,7 +885,7 @@ html {
   height: 34vw;
 }
 .orb--blue::before {
-  background: radial-gradient(circle, rgba(0, 122, 255, 0.16), transparent 62%);
+  background: radial-gradient(circle, rgba(255, 122, 69, 0.15), transparent 62%);
 }
 
 .orb--violet {
@@ -897,7 +897,7 @@ html {
   --orb-delay: -8s;
 }
 .orb--violet::before {
-  background: radial-gradient(circle, rgba(88, 86, 214, 0.13), transparent 62%);
+  background: radial-gradient(circle, rgba(255, 159, 67, 0.12), transparent 62%);
   animation-delay: var(--orb-delay, 0s);
 }
 
@@ -910,18 +910,18 @@ html {
   --orb-delay: -14s;
 }
 .orb--cyan::before {
-  background: radial-gradient(circle, rgba(50, 173, 230, 0.11), transparent 62%);
+  background: radial-gradient(circle, rgba(255, 176, 58, 0.1), transparent 62%);
   animation-delay: var(--orb-delay, 0s);
 }
 
 html.dark .orb--blue::before {
-  background: radial-gradient(circle, rgba(10, 132, 255, 0.2), transparent 62%);
+  background: radial-gradient(circle, rgba(255, 138, 92, 0.19), transparent 62%);
 }
 html.dark .orb--violet::before {
-  background: radial-gradient(circle, rgba(125, 122, 255, 0.16), transparent 62%);
+  background: radial-gradient(circle, rgba(255, 159, 67, 0.15), transparent 62%);
 }
 html.dark .orb--cyan::before {
-  background: radial-gradient(circle, rgba(100, 210, 255, 0.12), transparent 62%);
+  background: radial-gradient(circle, rgba(255, 176, 58, 0.11), transparent 62%);
 }
 
 /* ---------- 尊重系统「减少动态效果」偏好 ---------- */
