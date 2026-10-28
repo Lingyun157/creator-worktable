@@ -687,8 +687,10 @@ def _interpolate_one(ctx, params, material, settings, materials, output_dir, ind
             out_path,
             target_fps=target_fps,
             mi_mode=str(params.get("mi_mode") or "mci"),
-            me_mode=str(params.get("me_mode") or "bidir"),
-            vsbmc=bool(params.get("vsbmc", True)),
+            mc_mode=str(params.get("mc_mode") or "obmc"),
+            me_mode=str(params.get("me_mode") or "bilat"),
+            vsbmc=bool(params.get("vsbmc", False)),
+            search_param=int(params.get("search_param") or 16),
             crf=int(params.get("crf", 18)),
             preset=str(params.get("preset") or "medium"),
         )

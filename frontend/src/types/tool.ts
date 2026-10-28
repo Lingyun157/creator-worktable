@@ -186,8 +186,12 @@ export interface InterpolatePayload {
   engine?: EnhanceEngine
   model?: string | null
   mi_mode?: InterpolateMiMode
+  /** 运动估计块模式：obmc（默认，快）/ aobmc（更准但慢一倍） */
+  mc_mode?: 'obmc' | 'aobmc'
   me_mode?: InterpolateMeMode
   vsbmc?: boolean
+  /** 运动估计搜索精度，4~64；越小越快、越大越准（默认 16） */
+  search_param?: number
   crf?: number
   preset?: string
   output_dir?: string

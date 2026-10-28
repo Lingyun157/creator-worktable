@@ -133,7 +133,13 @@ const overLimit = computed(() => props.max > 0 && picked.value.length >= props.m
 </script>
 
 <template>
-  <el-drawer v-model="visible" :title="title" size="620px" destroy-on-close>
+  <!--
+    append-to-body 是必需的：该抽屉常常在 el-dialog（工具表单）内部被唤起，
+    而 .el-dialog 上的 backdrop-filter 会为后代 position:fixed 元素创建包含块，
+    导致抽屉被「关」在弹窗区域里——宽度被压、高度超出后底部按钮直接看不见。
+    传送到 body 后才是真正的视口级右侧抽屉。
+  -->
+  <el-drawer v-model="visible" :title="title" size="620px" append-to-body destroy-on-close>
     <div class="picker">
       <div class="picker__toolbar">
         <el-input

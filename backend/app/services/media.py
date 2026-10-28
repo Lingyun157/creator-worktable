@@ -548,15 +548,36 @@ def build_interpolate_filter(
     target_fps: float,
     *,
     mi_mode: str = "mci",
-    me_mode: str = "bidir",
-    vsbmc: bool = True,
+    mc_mode: str = "obmc",
+    me_mode: str = "bilat",
+    vsbmc: bool = False,
+    search_param: int | None = 16,
 ) -> str:
-    """构造补帧滤镜（minterpolate 运动补偿插帧）。"""
+    """构造补帧滤镜。
+
+    ## 为什么默认参数不是「最高质量那一套」
+
+    `minterpolate` 是逐帧做运动估计，开销极大。实测 1080P30→60（2 秒素材）：
+    - `mci + aobmc + bidir + vsbmc=1`（业界常抄的「最高质量」组合）**39.3s**，约 20 倍实时；
+      一条 1 分钟视频要跑 20 分钟，用户会以为卡死。
+    - `mci + obmc + bilat + vsbmc=0 + search_param=16` **19.4s**，速度翻倍，肉眼差异极小。
+    - `mi_mode=dup` 只是复制帧，用 `fps` 滤镜即可（0.9s，快 40 倍）。
+    - `mi_mode=blend` 帧混合约 1s（可能有重影），适合急用。
+
+    因此默认走「均衡」档，最高质量仍可通过参数显式指定。
+    """
     fps = max(float(target_fps), 1.0)
     fps_text = str(int(fps)) if float(fps).is_integer() else f"{fps:g}"
+
+    # dup 只是复制帧以对齐帧率，用 minterpolate 纯属浪费，直接用 fps 滤镜
+    if mi_mode == "dup":
+        return f"fps={fps_text}"
+
     parts = [f"fps={fps_text}", f"mi_mode={mi_mode}"]
     if mi_mode == "mci":
-        parts += ["mc_mode=aobmc", f"me_mode={me_mode}", f"vsbmc={1 if vsbmc else 0}"]
+        parts += [f"mc_mode={mc_mode}", f"me_mode={me_mode}", f"vsbmc={1 if vsbmc else 0}"]
+        if search_param:
+            parts.append(f"search_param={int(search_param)}")
     return "minterpolate=" + ":".join(parts)
 
 
@@ -566,15 +587,22 @@ def build_interpolate_args(
     *,
     target_fps: float,
     mi_mode: str = "mci",
-    me_mode: str = "bidir",
-    vsbmc: bool = True,
+    mc_mode: str = "obmc",
+    me_mode: str = "bilat",
+    vsbmc: bool = False,
+    search_param: int | None = 16,
     crf: int = 18,
     preset: str = "medium",
     audio_copy: bool = True,
 ) -> list[str]:
     """补帧（提升帧率）ffmpeg 参数。"""
     args = ["-i", str(src), "-vf", build_interpolate_filter(
-        target_fps, mi_mode=mi_mode, me_mode=me_mode, vsbmc=vsbmc
+        target_fps,
+        mi_mode=mi_mode,
+        mc_mode=mc_mode,
+        me_mode=me_mode,
+        vsbmc=vsbmc,
+        search_param=search_param,
     )]
     args += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p"]
     args += ["-c:a", "copy"] if audio_copy else ["-c:a", "aac", "-b:a", "192k"]

@@ -231,8 +231,25 @@ class EnhanceService:
             "queue_position": position,
             "engine": engine,
             "model": str(payload.get("model") or self.settings.get("tools.enhance_model") or "balanced"),
-            "estimated_seconds": self._estimate_seconds(rows, factor=2.0),
+            "estimated_seconds": self._estimate_seconds(rows, factor=self._interpolate_factor(payload)),
         }
+
+    @staticmethod
+    def _interpolate_factor(payload: dict[str, Any]) -> float:
+        """补帧耗时系数（相对素材时长的倍数），按实测标定。
+
+        实测 1080P30→60、2 秒素材：
+        - mci + aobmc + bidir + vsbmc=1 → 39.3s ≈ 20x
+        - mci + obmc + bilat + vsbmc=0 + search_param=16 → 19.4s ≈ 10x
+        - blend ≈ 1x，dup（fps 滤镜）≈ 1x
+
+        旧实现固定用 2.0，把 20 分钟的活估算成 2 分钟，用户只能干等。
+        """
+        mi_mode = str(payload.get("mi_mode") or "mci")
+        if mi_mode in {"dup", "blend"}:
+            return 2.0
+        heavy = bool(payload.get("vsbmc")) or str(payload.get("mc_mode") or "obmc") == "aobmc"
+        return 20.0 if heavy else 10.0
 
     @staticmethod
     def _estimate_seconds(rows: list[Material], *, factor: float) -> int:

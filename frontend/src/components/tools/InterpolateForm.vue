@@ -10,7 +10,7 @@ import type { FormInstance, FormRules } from 'element-plus'
 import { toolApi } from '@/api'
 import { useSettingStore } from '@/stores'
 import { makeIdempotencyKey } from '@/utils'
-import { formatBytes } from '@/utils/format'
+import { formatBytes, formatEta } from '@/utils/format'
 import MaterialSelector from './MaterialSelector.vue'
 import PathInput from '@/components/PathInput.vue'
 import { materialIdsRule, outputDirPlaceholder, type ToolFormProps, type ToolFormSubmit } from './types'
@@ -43,8 +43,11 @@ const form = ref({
   engine: 'auto' as EnhanceEngine,
   model: 'balanced',
   mi_mode: 'mci' as InterpolateMiMode,
-  me_mode: 'bidir' as 'bidir' | 'bilat',
-  vsbmc: true,
+  // 默认走「均衡」档：vsbmc 关、me_mode=bilat、search_param=16。
+  // 实测 1080P 下比「aobmc+bidir+vsbmc=1」快一倍（约 10 倍片长 vs 20 倍），肉眼差异极小。
+  me_mode: 'bilat' as 'bidir' | 'bilat',
+  vsbmc: false,
+  search_param: 16,
   crf: 18,
   preset: 'medium',
   output_dir: '',
@@ -82,6 +85,16 @@ const targetHint = computed(() =>
     ? `全部输出固定为 ${form.value.target_fps}fps`
     : `按每个素材自身帧率 × ${form.value.multiplier} 计算目标帧率（如 25fps → ${25 * form.value.multiplier}fps）`,
 )
+
+/** 补帧耗时量级提示：minterpolate 是逐帧运动估计，比普通转码慢一个数量级 */
+const speedHint = computed(() => {
+  if (form.value.mi_mode === 'dup') return 'dup 仅复制帧对齐帧率，几乎不耗时（不做真实插帧）。'
+  if (form.value.mi_mode === 'blend') return 'blend 帧混合约 1 倍片长，可能有重影。'
+  const heavy = form.value.vsbmc || form.value.me_mode === 'bidir'
+  return heavy
+    ? '当前为最高质量组合，1080P 下约 15~20 倍片长（1 分钟视频约需 15~20 分钟）。想更快可关闭「可变块运动补偿」或改用 bilat。'
+    : '均衡档，1080P 下约 10 倍片长（1 分钟视频约 10 分钟）；追求极致质量可开启「可变块运动补偿」并用 bidir。'
+})
 
 const engineHint = computed(() => {
   if (form.value.engine === 'ffmpeg') {
@@ -143,8 +156,9 @@ function reset() {
     engine: 'auto',
     model: 'balanced',
     mi_mode: 'mci',
-    me_mode: 'bidir',
-    vsbmc: true,
+    me_mode: 'bilat',
+    vsbmc: false,
+    search_param: 16,
     crf: 18,
     preset: 'medium',
     output_dir: settingStore.settings['tools.output_dir'] ?? '',
@@ -185,6 +199,7 @@ async function submit() {
       mi_mode: form.value.mi_mode,
       me_mode: form.value.me_mode,
       vsbmc: form.value.vsbmc,
+      search_param: form.value.search_param,
       crf: form.value.crf,
       preset: form.value.preset,
       output_dir: form.value.output_dir.trim() || undefined,
@@ -193,7 +208,11 @@ async function submit() {
     const res = await toolApi.interpolate(payload, makeIdempotencyKey('interpolate'))
     const total = res.total ?? res.task_ids?.length ?? 0
     const engineLabel = res.engine === 'ai' ? 'AI' : 'ffmpeg'
-    emit('submitted', { taskIds: res.task_ids ?? [], message: `已创建 ${total} 个视频补帧任务（${engineLabel} 引擎）` })
+    const eta = res.estimated_seconds ? `，预计耗时 ${formatEta(res.estimated_seconds)}` : ''
+    emit('submitted', {
+      taskIds: res.task_ids ?? [],
+      message: `已创建 ${total} 个视频补帧任务（${engineLabel} 引擎${eta}）`,
+    })
     visible.value = false
   } catch {
     /* 业务错误已由 api 层统一提示 */
@@ -264,6 +283,18 @@ async function submit() {
           </el-select>
         </el-form-item>
 
+        <el-form-item label="搜索精度 search_param">
+          <el-input-number
+            v-model="form.search_param"
+            :min="4"
+            :max="64"
+            :step="4"
+            controls-position="right"
+            :disabled="!useMci"
+            style="width: 100%"
+          />
+        </el-form-item>
+
         <el-form-item label="AI 模型档位">
           <el-select v-model="form.model" :disabled="form.engine === 'ffmpeg'" style="width: 100%">
             <el-option v-for="m in models" :key="m.value" :label="m.label" :value="m.value" />
@@ -281,12 +312,13 @@ async function submit() {
         </el-form-item>
       </div>
 
-      <el-form-item label="运动补偿场景检测 vsbmc">
+      <el-form-item label="可变块运动补偿 vsbmc（更准但更慢）">
         <el-switch v-model="form.vsbmc" :disabled="!useMci" />
       </el-form-item>
 
       <p v-if="sourceHint" class="form-tip text-xs text-muted">{{ sourceHint }}</p>
       <p class="form-tip text-xs text-muted">{{ targetHint }}</p>
+      <p class="form-tip text-xs text-muted">{{ speedHint }}</p>
       <p class="form-tip text-xs text-muted">{{ engineHint }}</p>
 
       <el-form-item label="输出目录">

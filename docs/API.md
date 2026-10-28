@@ -1483,14 +1483,18 @@
 | `target_fps` | float | 否 | `null` | `mode=target_fps` 时必填，>0 且 ≤480 |
 | `engine` | enum | 否 | `auto` | `auto` / `ffmpeg` / `ai` |
 | `model` | string | 否 | 设置项 | AI 模型档位 |
-| `mi_mode` | enum | 否 | `mci` | `mci` 运动补偿 / `blend` 帧混合 / `dup` 复制帧 |
-| `me_mode` | enum | 否 | `bidir` | `bidir` / `bilat`，仅 `mi_mode=mci` 生效 |
-| `vsbmc` | bool | 否 | `true` | 运动补偿场景变化检测 |
+| `mi_mode` | enum | 否 | `mci` | `mci` 运动补偿 / `blend` 帧混合 / `dup` 复制帧（`dup` 自动改用 `fps` 滤镜，不跑运动估计） |
+| `mc_mode` | enum | 否 | `obmc` | `obmc` 更快 / `aobmc` 更准但耗时约翻倍，仅 `mi_mode=mci` 生效 |
+| `me_mode` | enum | 否 | `bilat` | `bilat` 更快 / `bidir` 更准但更慢，仅 `mi_mode=mci` 生效 |
+| `vsbmc` | bool | 否 | `false` | 可变块运动补偿，更准但明显更慢 |
+| `search_param` | int | 否 | `16` | 运动估计搜索精度 4~64，越小越快 |
 | `crf` / `preset` / `output_dir` / `add_to_library` | — | 否 | 同 13.10 | |
 
-响应 `data`：`{ "task_ids": ["tsk_..."], "total": 1, "queue_position": 1, "engine": "ffmpeg", "model": "balanced", "estimated_seconds": 9 }`。
+响应 `data`：`{ "task_ids": ["tsk_..."], "total": 1, "queue_position": 1, "engine": "ffmpeg", "model": "balanced", "estimated_seconds": 610 }`。
 
-> `minterpolate` 为逐帧运动估计，耗时显著高于普通转码，建议先用短片段试跑。
+> `minterpolate` 为逐帧运动估计，耗时显著高于普通转码：1080P 实测 `mci+obmc+bilat+vsbmc=0` 约 10 倍片长，
+> 改用 `aobmc+bidir+vsbmc=1` 约 20 倍，`blend`/`dup` 约 1~2 倍。`estimated_seconds` 会按所选参数估算，
+> 建议先用短片段试跑。默认值已按「均衡」档标定（旧默认是最高质量组合，慢一倍）。
 
 > 两个工具均新增任务类型 `upscale` / `interpolate`，产出任务 `result` 结构与其他工具一致（`material_ids` / `output_paths` / `file_size`）。`GET /tools` 的响应新增 `enhance_engines` 字段：`{ "ffmpeg": true, "upscale_ai": false, "interpolate_ai": false }`，用于前端提示走的是 AI 还是 ffmpeg 通道。
 

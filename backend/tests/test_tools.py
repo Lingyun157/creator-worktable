@@ -417,3 +417,42 @@ def test_interpolate_to_target_fps(client, tmp_root):
     after = _probe(task["result"]["output_paths"][0])
     num, _, den = str(after.get("fps") or "0/1").partition("/")
     assert int(num) / max(int(den or 1), 1) == 120, after
+
+
+def test_interpolate_filter_defaults_are_the_fast_profile():
+    """补帧默认参数必须是「均衡」档——旧默认 mci+aobmc+bidir+vsbmc=1 实测慢一倍。
+
+    实测 1080P30→60（2s）：最高质量组合 39.3s，均衡组合 19.4s，blend 0.96s。
+    """
+    from app.services.media import build_interpolate_filter
+
+    default = build_interpolate_filter(60)
+    assert "mi_mode=mci" in default
+    assert "mc_mode=obmc" in default
+    assert "me_mode=bilat" in default
+    assert "vsbmc=0" in default
+    assert "search_param=16" in default
+
+    heavy = build_interpolate_filter(60, mc_mode="aobmc", me_mode="bidir", vsbmc=True, search_param=32)
+    assert "mc_mode=aobmc" in heavy and "vsbmc=1" in heavy and "search_param=32" in heavy
+
+
+def test_interpolate_filter_dup_uses_plain_fps():
+    """mi_mode=dup 只复制帧，不该走 minterpolate（快 40 倍）。"""
+    from app.services.media import build_interpolate_args, build_interpolate_filter
+
+    assert build_interpolate_filter(60, mi_mode="dup") == "fps=60"
+    args = build_interpolate_args(__import__("pathlib").Path("a.mp4"), __import__("pathlib").Path("b.mp4"),
+                                  target_fps=50, mi_mode="dup")
+    assert args[args.index("-vf") + 1] == "fps=50"
+
+
+def test_interpolate_estimate_reflects_real_cost():
+    """预计耗时不能再用 2 倍片长糊弄（实测 10~20 倍），否则用户以为卡死。"""
+    from app.services.enhance_service import EnhanceService
+
+    assert EnhanceService._interpolate_factor({"mi_mode": "mci"}) == 10.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "mci", "vsbmc": True}) == 20.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "mci", "mc_mode": "aobmc"}) == 20.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "blend"}) == 2.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "dup"}) == 2.0

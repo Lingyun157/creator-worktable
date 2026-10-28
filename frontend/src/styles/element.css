@@ -296,6 +296,11 @@ html.dark {
 
 /* ================= 弹窗（大圆角 + 玻璃遮罩） ================= */
 .el-dialog {
+  /* 竖向 flex + 视口上限：内容再多也不会把「开始/确定」按钮顶出屏幕，
+     超出部分由 __body 内部滚动消化（矮屏 / 表单较长的工具弹窗尤其明显） */
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 32px);
   border-radius: var(--r-xl);
   box-shadow: var(--shadow-lg);
   overflow: hidden;
@@ -306,6 +311,7 @@ html.dark {
 }
 
 .el-dialog__header {
+  flex: 0 0 auto;
   margin: 0;
   padding: var(--sp-5) var(--sp-6);
   border-bottom: 1px solid var(--border-light);
@@ -333,21 +339,30 @@ html.dark {
 }
 
 .el-dialog__body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .el-dialog__footer {
+  flex: 0 0 auto;
   padding: var(--sp-4) var(--sp-6) var(--sp-5);
   border-top: 1px solid var(--border-light);
 }
 
 .el-drawer {
+  display: flex;
+  flex-direction: column;
+  max-width: 92vw;
   background: var(--glass-bg-strong);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
 }
 
 .el-drawer__header {
+  flex: 0 0 auto;
   margin-bottom: 0;
   padding: var(--sp-5) var(--sp-6);
   border-bottom: 1px solid var(--border-light);
@@ -357,7 +372,17 @@ html.dark {
 }
 
 .el-drawer__body {
+  flex: 1 1 auto;
+  min-height: 0;
   padding: var(--sp-5) var(--sp-6);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.el-drawer__footer {
+  flex: 0 0 auto;
+  padding: var(--sp-4) var(--sp-6);
+  border-top: 1px solid var(--border-light);
 }
 
 /* 遮罩：毛玻璃 */

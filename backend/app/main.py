@@ -15,7 +15,7 @@ from pathlib import Path
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
@@ -178,7 +178,11 @@ if _dist.exists():
         icon = _dist / "favicon.ico"
         if icon.exists():
             return FileResponse(icon)
-        return JSONResponse(status_code=204, content=None)
+        # 注意：204 必须带**空 body**。JSONResponse(204, content=None) 会写出 b"null"，
+        # 而 Starlette 又不会给 204 设置 Content-Length，uvicorn 认为期望长度是 0，
+        # 于是每次请求 favicon 都会抛
+        # `RuntimeError: Response content longer than Content-Length`（浏览器每次开页都会触发）。
+        return Response(status_code=204)
 
     @app.get("/", include_in_schema=False)
     async def index():

@@ -230,8 +230,16 @@ class InterpolateIn(SchemaBase):
     engine: Literal["auto", "ffmpeg", "ai"] = "auto"
     model: str | None = Field(default=None, description="AI 模型档位：fast/balanced/quality")
     mi_mode: Literal["mci", "blend", "dup"] = Field(default="mci", description="mci=运动补偿，blend=混合，dup=复制帧")
-    me_mode: Literal["bidir", "bilat"] = "bidir"
-    vsbmc: bool = True
+    mc_mode: Literal["obmc", "aobmc"] = Field(
+        default="obmc",
+        description="运动估计块模式：obmc 更快（默认），aobmc 更准但耗时约翻倍",
+    )
+    me_mode: Literal["bidir", "bilat"] = Field(
+        default="bilat",
+        description="运动估计方向：bilat 更快（默认），bidir 更准但更慢",
+    )
+    vsbmc: bool = Field(default=False, description="可变块运动补偿，更准但明显更慢")
+    search_param: int = Field(default=16, ge=4, le=64, description="运动估计搜索精度，越小越快")
     crf: int = Field(default=18, ge=0, le=51)
     preset: str = "medium"
     output_dir: str | None = None
