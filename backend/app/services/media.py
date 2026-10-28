@@ -595,7 +595,7 @@ def build_interpolate_args(
     preset: str = "medium",
     audio_copy: bool = True,
 ) -> list[str]:
-    """补帧（提升帧率）ffmpeg 参数。"""
+    """补帧（提升帧率）ffmpeg 参数（单进程整片处理）。"""
     args = ["-i", str(src), "-vf", build_interpolate_filter(
         target_fps,
         mi_mode=mi_mode,
@@ -607,6 +607,51 @@ def build_interpolate_args(
     args += ["-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p"]
     args += ["-c:a", "copy"] if audio_copy else ["-c:a", "aac", "-b:a", "192k"]
     args += ["-movflags", "+faststart", "-y", str(dst)]
+    return args
+
+
+def build_interpolate_segment_args(
+    src: Path,
+    dst: Path,
+    *,
+    start: float,
+    duration: float,
+    target_fps: float,
+    mi_mode: str = "mci",
+    mc_mode: str = "obmc",
+    me_mode: str = "bilat",
+    vsbmc: bool = False,
+    search_param: int | None = 16,
+    crf: int = 18,
+    preset: str = "veryfast",
+    margin: float = 0.15,
+) -> list[str]:
+    """补帧的「单个时间片段」ffmpeg 参数（供多进程并行）。
+
+    `minterpolate` 不支持 slice threading，单个 ffmpeg 进程只能吃满 1 个核，
+    16 核机器上 99% 的 CPU 都在闲置。因此把时间轴切成 N 段、每段独立进程处理，
+    再用 concat 拼接，是多核机器上唯一可行的提速手段。
+
+    `margin` 额外多取一点尾巴，用于抵消 `minterpolate` 在片段起点丢弃的首帧
+    （每段固定少 2~3 帧）。多出来的部分由最终 `-t 总时长` 裁掉，保证音画同步。
+    """
+    seg_duration = max(duration + margin, 0.1)
+    args = [
+        "-ss", f"{max(start, 0):.3f}",
+        "-t", f"{seg_duration:.3f}",
+        "-i", str(src),
+        "-vf", build_interpolate_filter(
+            target_fps,
+            mi_mode=mi_mode,
+            mc_mode=mc_mode,
+            me_mode=me_mode,
+            vsbmc=vsbmc,
+            search_param=search_param,
+        ),
+        "-an",
+        "-c:v", "libx264", "-preset", preset, "-crf", str(crf), "-pix_fmt", "yuv420p",
+        "-y", str(dst),
+    ]
     return args
 
 

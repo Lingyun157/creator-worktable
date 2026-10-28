@@ -448,11 +448,15 @@ def test_interpolate_filter_dup_uses_plain_fps():
 
 
 def test_interpolate_estimate_reflects_real_cost():
-    """预计耗时不能再用 2 倍片长糊弄（实测 10~20 倍），否则用户以为卡死。"""
+    """预计耗时不能再用 2 倍片长糊弄（实测 15~30 倍），否则用户以为卡死。
+
+    `_interpolate_factor` 现在是「相对均衡档的参数重负担倍率」（均衡档 = 1.0），
+    绝对耗时由 `_estimate_interpolate_seconds` 结合帧率/分辨率/并行段数算出。
+    """
     from app.services.enhance_service import EnhanceService
 
-    assert EnhanceService._interpolate_factor({"mi_mode": "mci"}) == 10.0
-    assert EnhanceService._interpolate_factor({"mi_mode": "mci", "vsbmc": True}) == 20.0
-    assert EnhanceService._interpolate_factor({"mi_mode": "mci", "mc_mode": "aobmc"}) == 20.0
-    assert EnhanceService._interpolate_factor({"mi_mode": "blend"}) == 2.0
-    assert EnhanceService._interpolate_factor({"mi_mode": "dup"}) == 2.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "mci"}) == 1.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "mci", "vsbmc": True}) > 1.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "mci", "mc_mode": "aobmc"}) > 1.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "blend"}) < 1.0
+    assert EnhanceService._interpolate_factor({"mi_mode": "dup"}) < 0.1

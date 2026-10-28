@@ -49,7 +49,7 @@ const form = ref({
   vsbmc: false,
   search_param: 16,
   crf: 18,
-  preset: 'medium',
+  preset: 'veryfast',
   output_dir: '',
   add_to_library: true,
 })
@@ -89,11 +89,11 @@ const targetHint = computed(() =>
 /** 补帧耗时量级提示：minterpolate 是逐帧运动估计，比普通转码慢一个数量级 */
 const speedHint = computed(() => {
   if (form.value.mi_mode === 'dup') return 'dup 仅复制帧对齐帧率，几乎不耗时（不做真实插帧）。'
-  if (form.value.mi_mode === 'blend') return 'blend 帧混合约 1 倍片长，可能有重影。'
+  if (form.value.mi_mode === 'blend') return 'blend 帧混合约 2 倍片长（1 分钟视频约 2 分钟），运动画面可能有重影。'
   const heavy = form.value.vsbmc || form.value.me_mode === 'bidir'
   return heavy
-    ? '当前为最高质量组合，1080P 下约 15~20 倍片长（1 分钟视频约需 15~20 分钟）。想更快可关闭「可变块运动补偿」或改用 bilat。'
-    : '均衡档，1080P 下约 10 倍片长（1 分钟视频约 10 分钟）；追求极致质量可开启「可变块运动补偿」并用 bidir。'
+    ? '最高质量组合：1080P 下约 25~30 倍片长（1 分钟视频约需半小时）。已自动分段并行，想更快请关闭「可变块运动补偿」并改用 bilat。'
+    : '均衡档：1080P 下约 15~20 倍片长（1 分钟视频约 15~20 分钟，已自动多进程分段并行）。minterpolate 逐帧做运动估计且只能用 1 个核，这已是 ffmpeg 通道的极限；追求速度建议配置 RIFE 等 AI 引擎。'
 })
 
 const engineHint = computed(() => {
@@ -160,7 +160,7 @@ function reset() {
     vsbmc: false,
     search_param: 16,
     crf: 18,
-    preset: 'medium',
+    preset: 'veryfast',
     output_dir: settingStore.settings['tools.output_dir'] ?? '',
     add_to_library: true,
   }

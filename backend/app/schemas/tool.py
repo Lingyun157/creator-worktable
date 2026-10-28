@@ -241,7 +241,11 @@ class InterpolateIn(SchemaBase):
     vsbmc: bool = Field(default=False, description="可变块运动补偿，更准但明显更慢")
     search_param: int = Field(default=16, ge=4, le=64, description="运动估计搜索精度，越小越快")
     crf: int = Field(default=18, ge=0, le=51)
-    preset: str = "medium"
+    preset: str = "veryfast"
+    parallel: int | None = Field(
+        default=None, ge=1, le=8,
+        description="并行段数（null=按 CPU 核数与分辨率自动决定；1=单进程）",
+    )
     output_dir: str | None = None
     add_to_library: bool = True
 

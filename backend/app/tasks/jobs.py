@@ -682,26 +682,39 @@ def _interpolate_one(ctx, params, material, settings, materials, output_dir, ind
         )
         _external_ai_run(ctx, settings, materials, "interpolate", cmd, output_path=out_path)
     else:
-        args = media_service.build_interpolate_args(
-            source,
-            out_path,
-            target_fps=target_fps,
-            mi_mode=str(params.get("mi_mode") or "mci"),
-            mc_mode=str(params.get("mc_mode") or "obmc"),
-            me_mode=str(params.get("me_mode") or "bilat"),
-            vsbmc=bool(params.get("vsbmc", False)),
-            search_param=int(params.get("search_param") or 16),
-            crf=int(params.get("crf", 18)),
-            preset=str(params.get("preset") or "medium"),
+        # minterpolate 不支持多线程，单进程只能吃 1 个核。
+        # 按核数/分辨率把时间轴切段、多进程并行，是唯一有效的提速手段。
+        from app.services.interpolate_runner import resolve_parallelism, run_segmented_interpolate
+
+        filter_opts = {
+            "mi_mode": str(params.get("mi_mode") or "mci"),
+            "mc_mode": str(params.get("mc_mode") or "obmc"),
+            "me_mode": str(params.get("me_mode") or "bilat"),
+            "vsbmc": bool(params.get("vsbmc", False)),
+            "search_param": int(params.get("search_param") or 16),
+        }
+        requested = params.get("parallel")
+        jobs = resolve_parallelism(
+            info.get("width"), info.get("height"), duration,
+            int(requested) if requested else None,
         )
         base = (index - 1) / total * 100
         span = 100 / total
-        media_service.run_ffmpeg(
-            args,
-            duration=duration,
+        if duration is None:
+            raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, "无法读取素材时长，不能执行补帧")
+        run_segmented_interpolate(
+            source,
+            out_path,
+            target_fps=target_fps,
+            duration=float(duration),
+            filter_opts=filter_opts,
+            jobs=jobs,
+            ffmpeg_override=settings.ffmpeg_path(),
+            crf=int(params.get("crf", 18)),
+            preset=str(params.get("preset") or "veryfast"),
+            has_audio=bool(info.get("has_audio", True)),
             on_progress=lambda p: ctx.progress(min(base + p * span / 100, 99)),
             check_control=ctx.check_control,
-            override=settings.ffmpeg_path(),
         )
 
     size = out_path.stat().st_size if out_path.exists() else 0
