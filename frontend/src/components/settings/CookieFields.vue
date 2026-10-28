@@ -32,31 +32,85 @@ let lastEmitted = ''
 
 const knownKeys = () => new Set(props.fields.map((f) => f.key))
 
+/** 合法 cookie 名（字母数字与 _ - .），用于剔除粘贴时带进来的引号/大括号等脏字符 */
+const KEY_RE = /^[A-Za-z0-9_\-.]+$/
+
+function cleanKey(raw: string): string {
+  const k = raw.trim().replace(/^["'{}[\]]+|["'{}[\]]+$/g, '').trim()
+  return KEY_RE.test(k) ? k : ''
+}
+
+function cleanValue(raw: string): string {
+  return raw.trim().replace(/^["']+|["']+$/g, '').trim()
+}
+
+/** 只去掉 `Cookie:` 前缀与整段成对引号（不动 []/{}，那是 JSON 语法） */
+function stripQuotes(text: string): string {
+  let t = text.trim().replace(/^(?:set-cookie|cookie)\s*:\s*/i, '').trim()
+  for (const q of ['"', "'"]) {
+    if (t.length >= 2 && t.startsWith(q) && t.endsWith(q)) t = t.slice(1, -1).trim()
+  }
+  return t
+}
+
+/** 去掉外层包装：`Cookie:` 前缀、成对引号，以及误粘进来的花括号/方括号（仅用于非 JSON） */
+function unwrap(text: string): string {
+  let t = stripQuotes(text)
+  let changed = true
+  while (changed && t.length >= 2) {
+    changed = false
+    for (const [open, close] of [
+      ['{', '}'],
+      ['[', ']'],
+    ]) {
+      if (t.startsWith(open) && t.endsWith(close)) {
+        t = t.slice(1, -1).trim()
+        changed = true
+      }
+    }
+  }
+  return t
+}
+
 /** 把任意受支持的 cookie 文本解析成 { 已知字段, 额外字段 } */
 function parseRaw(raw: string | null): { known: Record<string, string>; extra: Record<string, string> } {
-  const text = (raw ?? '').trim()
   const known: Record<string, string> = {}
   const extra: Record<string, string> = {}
-  if (!text) return { known, extra }
+  const source = (raw ?? '').trim()
+  if (!source) return { known, extra }
 
   let pairs: Record<string, string> = {}
 
-  // JSON 数组
-  if (text.startsWith('[')) {
+  // JSON 数组 / JSON 对象：必须在解包装之前尝试，否则 []/{} 会被当成脏字符剥掉
+  for (const candidate of [source, stripQuotes(source)]) {
+    if (!candidate.startsWith('[') && !candidate.startsWith('{')) continue
     try {
-      const arr = JSON.parse(text)
-      if (Array.isArray(arr)) {
-        for (const it of arr) {
+      const parsed = JSON.parse(candidate)
+      if (Array.isArray(parsed)) {
+        for (const it of parsed) {
           if (!it || typeof it !== 'object') continue
           const name = it.name ?? it.Name
           const value = it.value ?? it.Value
-          if (name != null && value != null) pairs[String(name)] = String(value)
+          if (name != null && value != null) {
+            const k = cleanKey(String(name))
+            if (k) pairs[k] = cleanValue(String(value))
+          }
+        }
+      } else if (parsed && typeof parsed === 'object') {
+        for (const [k, v] of Object.entries(parsed as Record<string, unknown>)) {
+          if (v == null || typeof v === 'object') continue
+          const ck = cleanKey(k)
+          if (ck) pairs[ck] = cleanValue(String(v))
         }
       }
     } catch {
       /* 非法 JSON 忽略，继续按其它格式尝试 */
     }
+    if (Object.keys(pairs).length) break
   }
+
+  const text = unwrap(source)
+  if (!text) return { known, extra }
 
   // Netscape 文本
   if (!Object.keys(pairs).length && (text.includes('# Netscape') || text.includes('\t'))) {
@@ -64,23 +118,27 @@ function parseRaw(raw: string | null): { known: Record<string, string>; extra: R
       const t = line.trim()
       if (!t || t.startsWith('#')) continue
       const parts = t.split('\t')
-      if (parts.length >= 7 && parts[5]) pairs[parts[5]] = parts[6]
+      if (parts.length >= 7) {
+        const k = cleanKey(parts[5] ?? '')
+        if (k) pairs[k] = cleanValue(parts[6] ?? '')
+      }
     }
   }
 
-  // Header 字符串（同时兼容中文分号）
+  // Header 字符串（兼容中文分号与换行分隔）
   if (!Object.keys(pairs).length) {
-    for (const seg of text.replace(/；/g, ';').split(';')) {
+    for (const seg of text.replace(/；/g, ';').split(/[;\r\n]+/)) {
       const s = seg.trim()
       const i = s.indexOf('=')
       if (i <= 0) continue
-      const key = s.slice(0, i).trim()
-      if (key) pairs[key] = s.slice(i + 1).trim()
+      const k = cleanKey(s.slice(0, i))
+      if (k) pairs[k] = cleanValue(s.slice(i + 1))
     }
   }
 
   const ks = knownKeys()
   for (const [k, v] of Object.entries(pairs)) {
+    if (!v) continue
     if (ks.has(k)) known[k] = v
     else extra[k] = v
   }

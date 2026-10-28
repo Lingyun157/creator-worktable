@@ -78,6 +78,19 @@ QUALITY_TO_QN: dict[str, int] = {
     QualityCode.AUDIO_ONLY: 64,
 }
 
+#: 统一 QualityCode -> DASH 轨道高度上限（0 表示不设限，取平台实际最高）
+#: 注意：不能用 qn 数值直接当上限——1080P60(id=116)/1080P+(id=112) 的 id 都大于
+#: 1080P(id=80)，按 id 比较会把「请求 1080P」误判成无权限，也可能越过用户所选档位。
+QUALITY_MAX_HEIGHT: dict[str, int] = {
+    QualityCode.ORIGINAL: 0,
+    QualityCode.Q4K: 2160,
+    QualityCode.Q1080P: 1080,
+    QualityCode.Q720P: 720,
+    QualityCode.Q480P: 480,
+    QualityCode.Q360P: 360,
+    QualityCode.AUDIO_ONLY: 720,
+}
+
 QUALITY_LABELS: dict[int, str] = {
     127: "8K 超高清",
     126: "杜比视界",
@@ -156,7 +169,15 @@ class BilibiliApiClient:
     def view_by_aid(self, aid: int) -> dict[str, Any]:
         return self._get_json(VIEW_API, {"aid": aid})
 
-    def playurl(self, *, bvid: str, cid: int, qn: int = 127, fnval: int = 0) -> dict[str, Any]:
+    def playurl(
+        self,
+        *,
+        bvid: str,
+        cid: int,
+        qn: int = 127,
+        fnval: int = 0,
+        fourk: int = 1,
+    ) -> dict[str, Any]:
         """取播放地址。
 
         - ``fnval=0``（默认）：渐进式 MP4（单文件，无需 ffmpeg 合流）；该格式编码帧率
@@ -166,7 +187,7 @@ class BilibiliApiClient:
         """
         return self._get_json(
             PLAYURL_API,
-            {"bvid": bvid, "cid": cid, "qn": qn, "fnval": fnval, "fourk": 1},
+            {"bvid": bvid, "cid": cid, "qn": qn, "fnval": fnval, "fourk": fourk},
         )
 
     def season_archives(self, *, mid: int, season_id: int, page: int = 1, page_size: int = 30) -> dict[str, Any]:
@@ -439,11 +460,12 @@ def resolve_dash(
 
     返回 ``(视频直链, 音频直链|None, 实际 qn, 帧率, 宽, 高)``。
 
-    选流策略：按请求 qn 作为权限上限，在不超过该上限的视频轨里，优先选
-    **清晰度更高（id 大）→ 帧率更高 → 码率更高** 的轨道，从而让登录大会员
-    能拿到 1080P60（id=116）/720P60（id=74），普通登录用户拿到 1080P/720P 30fps。
+    选流策略：先按请求档位算出**高度上限**（原画质不设限），在不超过上限的视频轨里
+    按 **分辨率更高 → 帧率更高 → 码率更高** 排序取最优，从而让大会员拿到
+    1080P60（id=116）/720P60（id=74）/4K，普通用户拿到 1080P/720P 30fps。
     """
     qn = QUALITY_TO_QN.get(quality, 127)
+    max_height = QUALITY_MAX_HEIGHT.get(quality, 0)
     with BilibiliApiClient(cookies=cookies, timeout=timeout) as client:
         play = client.playurl(bvid=bvid, cid=cid, qn=qn, fnval=16, fourk=1)
 
@@ -457,15 +479,17 @@ def resolve_dash(
 
     def _score(v: dict[str, Any]) -> tuple[int, float, int]:
         return (
-            int(v.get("id") or 0),
+            int(v.get("height") or 0),
             _parse_fps(v.get("frame_rate")),
             int(v.get("bandwidth") or 0),
         )
 
-    # 优先选权限内（id <= qn）的轨道；无权限内轨道时退而求其次取全部里最高的
-    in_quota = [v for v in videos if int(v.get("id") or 0) <= qn]
-    candidates = in_quota or videos
-    video = sorted(candidates, key=_score, reverse=True)[0]
+    # 按高度上限过滤；若该档位下没有任何轨道（极少见），退回全部里最高的
+    candidates = videos
+    if max_height:
+        capped = [v for v in videos if 0 < int(v.get("height") or 0) <= max_height]
+        candidates = capped or videos
+    video = max(candidates, key=_score)
 
     audio = None
     if audos := audios:
@@ -487,6 +511,17 @@ def resolve_dash(
     width = int(video.get("width") or 0)
     height = int(video.get("height") or 0)
     actual_qn = int(video.get("id") or qn)
+
+    # 配了 cookie 却只拿到 ≤480P：几乎都是 cookie 失效（过期 / 粘进了引号等脏字符 /
+    # 只剩非登录态字段）。这里显式告警，避免用户对着「已降级」猜原因。
+    if cookies and 0 < height <= 480:
+        logger.warning(
+            "B站 DASH 最高仅 %dp（qn=%s）：cookie 未被识别为登录态（可能已失效或格式有误），"
+            "请到「设置 → 下载」重新保存 Cookie",
+            height,
+            actual_qn,
+        )
+
     return v_url, a_url, actual_qn, fps, width, height
 
 

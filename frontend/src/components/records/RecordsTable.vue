@@ -152,9 +152,30 @@ function qualityLabel(q: QualityCode | null): string {
   return QUALITY_LABELS[q] ?? q
 }
 
-/** 实际落地值与请求值不同 => 发生画质降级（API.md 4.4） */
+/** 清晰度权重，用于比较「实际落地」与「请求」的档位高低 */
+const QUALITY_RANK: Record<string, number> = {
+  original: 100,
+  '4k': 90,
+  '1080p': 80,
+  '720p': 70,
+  '480p': 60,
+  '360p': 50,
+  audio_only: 10,
+}
+
+/**
+ * 实际落地档位**低于**请求档位才算画质降级（API.md 4.4）。
+ *
+ * - 「原画质」语义是「平台最高可用」，本身不构成降级基准，故不参与判定；
+ * - 用权重比较而非字符串不等，避免同档位内的差异（如 1080P60 拿到 1080P）被误报。
+ */
 function isDowngraded(record: DownloadRecord): boolean {
-  return !!record.requested_quality && record.requested_quality !== record.quality
+  const requested = record.requested_quality
+  if (!requested || !record.quality || requested === 'original') return false
+  const reqRank = QUALITY_RANK[requested]
+  const actRank = QUALITY_RANK[record.quality]
+  if (reqRank == null || actRank == null) return requested !== record.quality
+  return actRank < reqRank
 }
 
 function rowClassName({ row }: { row: DownloadRecord }): string {
