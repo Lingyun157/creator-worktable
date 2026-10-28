@@ -105,9 +105,63 @@ export interface AgentRunResult {
   aspect: string
   script: AgentScript | null
   storyboard: AgentStoryboard | null
+  /** 自动剪辑的产物：剪辑决策表（与 script/storyboard 互斥出现） */
+  plan: AgentEditPlan | null
   images: AgentRunImage[]
   video_path: string | null
   video_url: string | null
+}
+
+// ---------------------------------------------------------------------------
+// 素材自动剪辑（导入自己的视频 + 文案 + 剪辑要求）
+// ---------------------------------------------------------------------------
+
+export interface AgentEditPayload {
+  material_ids: number[]
+  /** 文案：每行一段，行数即段落数 */
+  copy_text?: string
+  /** 剪辑手法要求 */
+  request?: string
+  target_duration?: number | null
+  aspect?: AgentAspect | null
+  keep_audio?: boolean
+  add_to_library?: boolean
+  title?: string | null
+}
+
+export interface AgentEditSubmitResult {
+  task_ids: string[]
+  total: number
+  queue_position: number
+  aspect: string
+  material_count: number
+  source_seconds: number
+  estimated_seconds: number
+}
+
+/** 时间线上的一段 */
+export interface AgentEditClip {
+  index: number
+  material_id: number
+  in: number
+  out: number
+  speed: number
+  volume: number
+  caption: string
+  transition: string
+  transition_duration: number
+  /** 变速后在成片里占据的时长 */
+  duration: number
+}
+
+/** 剪辑决策表 */
+export interface AgentEditPlan {
+  title: string
+  logline: string
+  pace: string
+  grade: string
+  duration: number
+  clips: AgentEditClip[]
 }
 
 // ---------------------------------------------------------------------------

@@ -20,7 +20,7 @@ from app.api.v1.materials import _file_iterator
 from app.core.errors import not_found, validation_error
 from app.core.response import ok
 from app.db.session import get_db
-from app.schemas.agent import AgentChatIn, AgentGenerateIn
+from app.schemas.agent import AgentChatIn, AgentEditIn, AgentGenerateIn
 from app.services.agent.chat import AgentChat
 from app.services.agent.knowledge import default_knowledge
 from app.services.agent.service import AgentService
@@ -38,6 +38,16 @@ def capabilities(request: Request, db: Session = Depends(get_db)) -> dict:
 @router.post("/agent/generate", status_code=202, summary="提交自然语言创作任务（15.2）")
 def generate(payload: AgentGenerateIn, request: Request, db: Session = Depends(get_db)) -> dict:
     return ok(AgentService(db).submit(payload.model_dump()), request=request)
+
+
+@router.post("/agent/edit", status_code=202, summary="素材自动剪辑：导入视频 + 文案 + 剪辑要求（15.7）")
+def edit(payload: AgentEditIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """用自己的素材剪片：模型只做剪辑决策，画面全部来自素材库。
+
+    与 `/agent/generate` 分开是刻意的——前者要图片模型和 Node 渲染环境，
+    这条只要一个能读懂剪辑要求的文本模型，失败面小得多。
+    """
+    return ok(AgentService(db).submit_edit(payload.model_dump()), request=request)
 
 
 @router.get("/agent/tools", summary="助手可用工具与知识库清单（15.5）")
@@ -120,6 +130,8 @@ def get_run(task_id: str, request: Request, db: Session = Depends(get_db)) -> di
             "aspect": props.get("aspect") or "16:9",
             "script": _read("script.json"),
             "storyboard": _read("storyboard.json"),
+            # 自动剪辑没有剧本/分镜，只有剪辑决策表；两者互斥出现
+            "plan": _read("edit_plan.json"),
             "images": images,
             "video_path": str(video) if video.is_file() else None,
             "video_url": f"/api/v1/agent/runs/{task_id}/video" if video.is_file() else None,

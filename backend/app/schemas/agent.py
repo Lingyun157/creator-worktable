@@ -33,6 +33,46 @@ class AgentGenerateIn(SchemaBase):
     title: str | None = Field(default=None, max_length=100, description="自定义标题，留空则由模型生成")
 
 
+class AgentEditIn(SchemaBase):
+    """素材自动剪辑请求（15.7）。
+
+    和 `/generate` 的分工：那个是「无中生有」——模型写剧本、生成配图；
+    这个是「你来拍，我来剪」——素材是用户自己的，模型只做剪辑决策。
+
+    素材必须在素材库里（先导入），这里只传 id，不传文件：
+    剪辑要读真实时长/分辨率，路径自己拼容易出错，也让鉴权少一条口子。
+    """
+
+    material_ids: list[int] = Field(
+        min_length=1,
+        max_length=30,
+        description="参与剪辑的素材 ID，顺序即建议的上片顺序",
+    )
+    copy_text: str = Field(
+        default="",
+        max_length=8000,
+        description="文案；每行一段，行数即段落数。留空则只做画面剪辑、不配字幕",
+    )
+    request: str = Field(
+        default="",
+        max_length=500,
+        description="剪辑手法要求，如「快节奏卡点、每段 3 秒、叠化转场、保留现场声」",
+    )
+    target_duration: float | None = Field(
+        default=None,
+        ge=3,
+        le=900,
+        description="成片目标时长（秒）；留空则按素材与文案自然决定",
+    )
+    aspect: Literal["16:9", "9:16", "1:1", "4:3"] | None = Field(
+        default=None,
+        description="成片画幅；留空则跟随第一个素材",
+    )
+    keep_audio: bool = Field(default=False, description="是否保留素材现场原声（默认静音，靠字幕叙事）")
+    add_to_library: bool = Field(default=True, description="成片是否入库到素材库")
+    title: str | None = Field(default=None, max_length=100, description="自定义标题，留空则由模型生成")
+
+
 class AgentCapabilitiesOut(SchemaBase):
     """能力探测出参：模型配置 + 渲染环境。"""
 
@@ -74,6 +114,7 @@ class AgentRunOut(SchemaBase):
     aspect: str = "16:9"
     script: dict[str, Any] | None = None
     storyboard: dict[str, Any] | None = None
+    plan: dict[str, Any] | None = None
     images: list[dict[str, Any]] = Field(default_factory=list)
     video_path: str | None = None
     video_url: str | None = None

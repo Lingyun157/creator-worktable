@@ -926,3 +926,55 @@ def _create_ai_video(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
         "add_to_library": True,
     }
     return AgentService(ctx.db).submit(payload)
+
+
+@tool(
+    "create_ai_edit",
+    title="用素材自动剪辑",
+    description=(
+        "把素材库里的若干视频剪成一条成片：模型决定每段用哪个素材、切几秒、配什么字幕与转场，"
+        "再由 ffmpeg 合成（比「生成 AI 成片」快一个量级，因为不需要画图和逐帧渲染）。\n"
+        "调用前必须已有明确的素材 ID。用户只说「帮我剪一下」但没说用哪些素材时，"
+        "先用 search_materials 找到候选，把 id 和标题列给用户确认，不要自己猜。"
+    ),
+    parameters={
+        "type": "object",
+        "properties": {
+            "material_ids": {
+                "type": "array",
+                "items": {"type": "integer"},
+                "description": "参与剪辑的素材 ID，顺序即建议的上片顺序",
+            },
+            "copy_text": {
+                "type": "string",
+                "description": "文案，每行一段；留空则只剪画面、不配字幕",
+            },
+            "request": {
+                "type": "string",
+                "description": "剪辑手法要求，如「快节奏卡点、每段 3 秒、叠化转场、开头抓人」",
+            },
+            "target_duration": {
+                "type": "integer",
+                "minimum": 3,
+                "maximum": 900,
+                "description": "成片秒数，留空按素材与文案自动决定",
+            },
+            "keep_audio": {"type": "boolean", "description": "是否保留素材现场原声，默认 false"},
+        },
+        "required": ["material_ids"],
+    },
+    write=True,
+    domain="agent",
+)
+def _create_ai_edit(ctx: ToolContext, args: dict[str, Any]) -> dict[str, Any]:
+    from app.services.agent.service import AgentService
+
+    payload = {
+        "material_ids": _ids(args),
+        "copy_text": _s(args, "copy_text", "", max_len=8000) or "",
+        "request": _s(args, "request", "", max_len=500) or "",
+        "target_duration": _i(args, "target_duration", None, minimum=3, maximum=900),
+        "keep_audio": _b(args, "keep_audio", False),
+        "add_to_library": True,
+    }
+    return AgentService(ctx.db).submit_edit(payload)

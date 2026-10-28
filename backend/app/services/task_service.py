@@ -53,6 +53,7 @@ ACTIVITY_ACTION: dict[str, str] = {
     TaskType.UPSCALE: "upscale",
     TaskType.INTERPOLATE: "interpolate",
     TaskType.AGENT_VIDEO: "agent_video",
+    TaskType.AGENT_EDIT: "agent_edit",
     TaskType.BACKUP: "backup",
     TaskType.DEDUP_SCAN: "dedup",
 }

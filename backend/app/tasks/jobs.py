@@ -1430,6 +1430,136 @@ def handle_agent_video(ctx: TaskContext, params: dict[str, Any]) -> dict[str, An
     }
 
 
+def handle_agent_edit(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """用户素材 + 文案 + 剪辑要求 → 剪辑决策表 → ffmpeg 合成。
+
+    与 `handle_agent_video` 的关键差异：不生成任何画面，也不依赖 Remotion/Node。
+    素材已经是用户拍好的画面，模型只决定怎么切。所以这条链路在只装了 ffmpeg
+    的机器上就能跑，也快得多（转码 vs 逐帧渲染）。
+    """
+    from app.services.agent.compose import ComposeSpec, compose
+    from app.services.agent.editing import (
+        EditSource,
+        build_edit_prompt,
+        normalize_plan,
+        plan_to_json,
+    )
+    from app.services.agent.llm import LLMClient
+    from app.services.agent.pipeline import ASPECT_SIZES
+    from app.services.agent.settings import AgentSettings
+
+    settings = SettingsService(ctx.db)
+    agent_settings = AgentSettings(settings)
+    material_service = MaterialService(ctx.db)
+
+    task_id = ctx.task.id
+    ids = [int(x) for x in (params.get("material_ids") or [])]
+    rows = ctx.db.scalars(select(Material).where(Material.id.in_(ids))).all()
+    by_id = {m.id: m for m in rows}
+    ordered = [by_id[i] for i in ids if i in by_id]
+    if not ordered:
+        raise AppError(ErrorCode.VALIDATION_ERROR, "所选素材已被删除，无法剪辑")
+
+    work_dir = agent_settings.work_root() / task_id
+    work_dir.mkdir(parents=True, exist_ok=True)
+
+    # 真实时长是剪辑的基准：库里没探到就现场 ffprobe，并把结果补回库避免重复探测
+    sources = []
+    for m in ordered:
+        duration = float(m.duration or 0)
+        width, height = m.width, m.height
+        if duration <= 0 or not width or not height:
+            info = media_service.probe(m.file_path)
+            duration = duration or float(info.get("duration") or 0)
+            width = width or info.get("width")
+            height = height or info.get("height")
+            if duration <= 0:
+                raise AppError(
+                    ErrorCode.MEDIA_PROCESS_FAILED,
+                    f"「{m.title}」无法读取时长，文件可能已损坏",
+                )
+            m.duration, m.width, m.height = duration, width, height
+        sources.append(
+            EditSource(
+                material_id=m.id,
+                title=m.title,
+                duration=duration,
+                path=m.file_path,
+                width=width,
+                height=height,
+                # 素材备注往往就是用户写的画面说明，正好喂给模型做匹配
+                note=(m.notes or "")[:120],
+            )
+        )
+
+    ctx.progress(5)
+    llm = LLMClient(agent_settings.llm())
+    system, user = build_edit_prompt(
+        sources=sources,
+        copy_text=str(params.get("copy_text") or ""),
+        style_request=str(params.get("request") or ""),
+        target_duration=params.get("target_duration"),
+        keep_audio=bool(params.get("keep_audio", False)),
+    )
+    data = llm.complete_json(system, user)
+    ctx.progress(28)
+    ctx.check_control()
+
+    plan = normalize_plan(data, sources=sources, target_duration=params.get("target_duration"))
+    (work_dir / "edit_plan.json").write_text(plan_to_json(plan), encoding="utf-8")
+    logger.info(
+        "[%s] 剪辑方案：%d 段 / 预计 %.1fs（%d 个素材）",
+        task_id,
+        len(plan.clips),
+        plan.duration,
+        len(sources),
+    )
+
+    aspect = str(params.get("aspect") or "16:9")
+    width, height = ASPECT_SIZES.get(aspect, (1920, 1080))
+    out_path = work_dir / "output.mp4"
+    compose(
+        plan,
+        out_file=out_path,
+        work_dir=work_dir / "compose",
+        spec=ComposeSpec(width=width, height=height, fps=30),
+        on_progress=lambda p: ctx.progress(min(30 + p * 0.68, 98)),
+        check_control=ctx.check_control,
+    )
+
+    # ---- 入库 ----
+    material_ids: list[int] = []
+    if params.get("add_to_library", True) and out_path.exists():
+        from app.db.models import Category
+
+        category = ctx.db.scalars(select(Category).where(Category.slug == "output")).first()
+        title = str(params.get("title") or plan.title or f"{len(sources)} 段素材剪辑")[:200]
+        material = material_service.create_material(
+            file_path=out_path,
+            title=title,
+            platform=Platform.LOCAL,
+            media_type=MediaType.VIDEO,
+            author="AI 创作",
+            category_id=category.id if category else None,
+            tags=["AI剪辑"],
+            notes=f"由 AI 自动剪辑生成｜{plan.logline or '素材拼接'}",
+            quality=QualityCode.ORIGINAL,
+            probe=True,
+            commit=False,
+        )
+        material_ids.append(material.id)
+
+    ctx.progress(100)
+    return {
+        "material_ids": material_ids,
+        "output_paths": [str(out_path)],
+        "file_size": out_path.stat().st_size if out_path.exists() else 0,
+        "plan": plan.to_dict(),
+        "clip_count": len(plan.clips),
+        "duration": plan.duration,
+    }
+
+
 # ==========================================================================
 # 注册表
 # ==========================================================================
@@ -1446,6 +1576,7 @@ HANDLERS: dict[str, Any] = {
     "upscale": handle_upscale,
     "interpolate": handle_interpolate,
     "agent_video": handle_agent_video,
+    "agent_edit": handle_agent_edit,
     "backup": handle_backup,
     "dedup_scan": handle_dedup_scan,
 }

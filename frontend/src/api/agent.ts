@@ -11,6 +11,8 @@ import type {
   AgentCatalog,
   AgentChatPayload,
   AgentChatResult,
+  AgentEditPayload,
+  AgentEditSubmitResult,
   AgentGeneratePayload,
   AgentRunResult,
   AgentSubmitResult,
@@ -27,6 +29,10 @@ export const agentApi = {
   /** POST /agent/generate 提交创作任务 */
   generate: (payload: AgentGeneratePayload) =>
     api.post<AgentSubmitResult>('/agent/generate', payload),
+
+  /** POST /agent/edit 素材自动剪辑：自己的视频 + 文案 + 剪辑要求 */
+  edit: (payload: AgentEditPayload) =>
+    api.post<AgentEditSubmitResult>('/agent/edit', payload),
 
   /** GET /agent/runs/{id} 读取剧本、分镜、配图与成片 */
   run: (taskId: string, silent = false) =>

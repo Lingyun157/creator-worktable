@@ -11,11 +11,12 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { agentApi, taskApi } from '@/api'
 import AgentChat from '@/components/agent/AgentChat.vue'
+import AgentEditPanel from '@/components/agent/AgentEditPanel.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import type { AgentAspect, AgentCapabilities, AgentRunResult, Task } from '@/types'
 
-/** 两个栏目：成片是固定流水线，助手是对话式操作入口 */
-const tab = ref<'video' | 'chat'>('video')
+/** 三个栏目：一句话出片 / 用自己的素材剪 / 对话式操作 */
+const tab = ref<'video' | 'edit' | 'chat'>('video')
 
 const caps = ref<AgentCapabilities | null>(null)
 const capsLoading = ref(true)
@@ -191,7 +192,7 @@ onBeforeUnmount(() => {
     <PageHeader
       eyebrow="05 — CREATE"
       title="AI 智能成片"
-      description="写下你想要的内容，模型负责写剧本、拆分镜、画配图，最后由 Remotion 逐帧渲染成片。想让它直接干活，切到「助手」。"
+      description="两种出片方式：写一句话让模型自己编剧本、画分镜再渲染成片；或者导入你拍好的视频，配上文案和剪辑要求让它自动剪。想让 AI 直接操作工作台，切到「助手」。"
     />
 
     <div class="agent-tabs">
@@ -203,6 +204,15 @@ onBeforeUnmount(() => {
       >
         <span class="agent-tab__label">成片流水线</span>
         <span class="agent-tab__hint">一句话出片</span>
+      </button>
+      <button
+        type="button"
+        class="agent-tab"
+        :class="{ 'is-active': tab === 'edit' }"
+        @click="tab = 'edit'"
+      >
+        <span class="agent-tab__label">素材剪辑</span>
+        <span class="agent-tab__hint">导入视频自动剪</span>
       </button>
       <button
         type="button"
@@ -409,6 +419,10 @@ onBeforeUnmount(() => {
       </section>
     </div>
 
+    <div v-show="tab === 'edit'" class="agent-edit">
+      <AgentEditPanel />
+    </div>
+
     <AgentChat v-show="tab === 'chat'" :ready="available" />
   </div>
 </template>
@@ -501,6 +515,11 @@ onBeforeUnmount(() => {
   grid-template-columns: minmax(340px, 420px) minmax(0, 1fr);
   gap: var(--sp-5);
   align-items: start;
+}
+
+/* 素材剪辑：单列纵向流程，分步阅读比并排更好懂 */
+.agent-edit {
+  max-width: 1080px;
 }
 
 @media (max-width: 1080px) {

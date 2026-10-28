@@ -106,6 +106,7 @@ class TaskType(StrEnum):
     UPSCALE = "upscale"
     INTERPOLATE = "interpolate"
     AGENT_VIDEO = "agent_video"
+    AGENT_EDIT = "agent_edit"
     BACKUP = "backup"
     DEDUP_SCAN = "dedup_scan"
 
@@ -122,6 +123,7 @@ TASK_TYPE_NAMES: dict[str, str] = {
     TaskType.UPSCALE: "视频超分",
     TaskType.INTERPOLATE: "视频补帧",
     TaskType.AGENT_VIDEO: "AI 智能成片",
+    TaskType.AGENT_EDIT: "AI 自动剪辑",
     TaskType.BACKUP: "素材备份",
     TaskType.DEDUP_SCAN: "重复检测",
 }
