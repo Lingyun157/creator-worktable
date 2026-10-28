@@ -33,7 +33,8 @@ class MediaType(StrEnum):
 
 
 MEDIA_TYPE_NAMES: dict[str, str] = {
-    MediaType.VIDEO: "无水印视频",
+    # 不写「无水印」：是否能拿到无水印版本取决于平台与水印来源，不是媒体类型属性
+    MediaType.VIDEO: "视频",
     MediaType.AUDIO: "纯音频",
     MediaType.IMAGE: "高清封面图",
 }

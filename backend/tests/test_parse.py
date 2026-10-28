@@ -103,3 +103,58 @@ def test_parse_batch_over_limit(client):
 def test_platform_detection(client, url, platform):
     data = unwrap(client.post("/api/v1/parse", json={"url": url}))
     assert data["platform"] == platform
+
+
+# --------------------------------------------------------------------------
+# 水印来源与「优先无水印直链」开关
+# --------------------------------------------------------------------------
+
+
+def test_watermark_setting_actually_switches_douyin_url():
+    """设置项 download.remove_watermark 必须真的影响抖音直链选择，不能是装饰开关。
+
+    抖音的 play_addr.url_list 最后一个是客户端无叠加水印的那份，首个是官方默认分发。
+    """
+    from app.services.parsers.douyin_api import _extract_video_url
+
+    detail = {"video": {"play_addr": {"url_list": ["https://a/default.mp4", "https://b/clean.mp4"]}}}
+    assert _extract_video_url(detail, prefer_clean=True) == "https://b/clean.mp4"
+    assert _extract_video_url(detail, prefer_clean=False) == "https://a/default.mp4"
+    # 只有一个地址时两种取值都必须可用，不能越界
+    single = {"video": {"play_addr": {"url_list": ["https://only.mp4"]}}}
+    assert _extract_video_url(single, prefer_clean=True) == "https://only.mp4"
+    assert _extract_video_url(single, prefer_clean=False) == "https://only.mp4"
+    # 没有地址时返回 None 而不是抛异常
+    assert _extract_video_url({"video": {}}, prefer_clean=True) is None
+
+
+def test_watermark_setting_only_passed_to_douyin():
+    """开关只能传给抖音解析器。
+
+    B站 的 UP 主水印由投稿时烧录进所有清晰度版本，没有第二份文件可选；
+    若把参数也传给 B站 解析器，会变成「关掉就有无水印」的虚假承诺。
+    """
+
+    class _Settings:
+        def get(self, key, default=None):
+            return True
+
+        def request_timeout(self):
+            return 20
+
+    from app.services.parsers.registry import _parser_kwargs
+
+    douyin_native = _parser_kwargs("douyin", _Settings(), "ck", 20, native=True)
+    douyin_ytdlp = _parser_kwargs("douyin", _Settings(), "ck", 20)
+    bilibili_native = _parser_kwargs("bilibili", _Settings(), "ck", 20, native=True)
+    assert douyin_native["remove_watermark"] is True
+    # yt-dlp 通道不读 play_addr，传了会 TypeError
+    assert "remove_watermark" not in douyin_ytdlp
+    assert "remove_watermark" not in bilibili_native
+
+
+def test_media_type_video_name_does_not_promise_watermark_free():
+    """媒体类型名不能写死「无水印」，否则 B站 素材会与实际不符。"""
+    from app.core.constants import MEDIA_TYPE_NAMES, MediaType
+
+    assert "无水印" not in MEDIA_TYPE_NAMES[MediaType.VIDEO]

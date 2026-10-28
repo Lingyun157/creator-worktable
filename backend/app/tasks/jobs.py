@@ -142,7 +142,8 @@ def _try_native_video_download(
                 if record is not None:
                     record.progress = ctx.task.progress
 
-            # ① 优先 DASH：可拿到 60fps / 高清晰度无水印原画，需 ffmpeg 合流
+            # ① 优先 DASH：可拿到 60fps / 高清晰度原画，需 ffmpeg 合流
+            #    （清晰度与水印无关：UP 主投稿水印会烧录进所有档位）
             if config.resolve_ffmpeg():
                 try:
                     ctx.progress(1, title="正在解析 B站 DASH 播放地址")

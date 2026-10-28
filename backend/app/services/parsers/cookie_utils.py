@@ -17,8 +17,11 @@
 
 B站 原生通道把整段 cookie 直接塞进 ``Cookie:`` 请求头，抖音 Playwright 需要 ``name=value``
 字典。若用户粘了 Netscape/JSON 文本却当 Header 用，B站 会当作无效、等同未登录，于是
-`playurl` 降级到限免清晰度（360P/480P 带水印补丁）——这正是「填了 cookie 却仍有水印」
-的最常见原因。统一归一化后，无论粘哪种格式都能正确生效。
+``playurl`` 降级到限免清晰度（360P/480P）——这是「填了 cookie 却只有低清」的常见原因。
+
+注意：cookie 只影响**能拿到多高的清晰度**，与画面上的水印无关。B站 的
+「UP 主昵称 + bilibili」角标由 UP 主投稿时开启、服务端转码时烧进像素，
+所有清晰度版本都带，填不填 cookie 都一样。
 """
 
 from __future__ import annotations

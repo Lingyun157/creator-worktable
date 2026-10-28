@@ -208,16 +208,27 @@ def _build_qualities(detail: dict[str, Any]) -> list[ParseQuality]:
     return qualities
 
 
-def _extract_video_url(detail: dict[str, Any]) -> str | None:
-    """提取无水印视频直链。"""
+def _extract_video_url(detail: dict[str, Any], *, prefer_clean: bool = True) -> str | None:
+    """提取视频直链。
+
+    抖音的 ``play_addr.url_list`` 里，最后一个地址通常是不带 App 水印的那份；
+    设置项 ``download.remove_watermark`` 关闭时取首个地址（官方默认分发）。
+
+    注意这只是**抖音**的情况：抖音水印是客户端播放时叠加的 UI，文件本身干净；
+    B站 的水印是投稿时由 UP 主开启、服务端烧进像素的，没有第二份可选。
+    """
     video = detail.get("video") or {}
     play_addr = video.get("play_addr") or {}
     urls = play_addr.get("url_list") or []
     if not urls:
         return None
 
-    # play_addr 的 url_list 通常最后一个是无水印的
-    url = urls[-1] if len(urls) > 1 else urls[0]
+    if not prefer_clean:
+        url = urls[0]
+    elif len(urls) > 1:
+        url = urls[-1]
+    else:
+        url = urls[0]
 
     # 替换为 HTTPS
     if url.startswith("//"):
@@ -240,9 +251,17 @@ class DouyinApiParser(BaseParser):
         r"v\.douyin\.com/([0-9A-Za-z_-]+)",
     )
 
-    def __init__(self, *, cookies: str | None = None, timeout: int = 30) -> None:
+    def __init__(
+        self,
+        *,
+        cookies: str | None = None,
+        timeout: int = 30,
+        remove_watermark: bool = True,
+    ) -> None:
         self.cookies = cookies
         self.timeout = timeout
+        # 对应设置项 download.remove_watermark，关闭时取官方默认分发地址
+        self.remove_watermark = remove_watermark
 
     def parse(self, url: str, *, expand_collection: bool = True) -> ParseResult:
         self._ensure_supported(url)
@@ -276,7 +295,7 @@ class DouyinApiParser(BaseParser):
             duration = int(raw_dur) / 1000 if int(raw_dur) > 1000 else float(raw_dur)
 
         # 直链
-        direct_url = _extract_video_url(detail)
+        direct_url = _extract_video_url(detail, prefer_clean=self.remove_watermark)
 
         qualities = _build_qualities(detail)
 

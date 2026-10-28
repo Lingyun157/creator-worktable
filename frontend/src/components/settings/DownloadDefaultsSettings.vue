@@ -160,7 +160,10 @@ onMounted(async () => {
       <el-switch v-model="model['download.auto_add_to_library']" :disabled="disabled" />
     </SettingField>
 
-    <SettingField label="无水印解析" hint="支持时优先使用无水印地址，解析失败会自动回退到原地址。">
+    <SettingField
+      label="优先无水印直链"
+      hint="仅对提供独立无水印地址的平台有效（目前是抖音）。B站 的 UP 主水印由投稿时烧录进画面像素，服务端只有一份文件，任何解析方式都拿不到干净版本，此开关对它不起作用。"
+    >
       <el-switch v-model="model['download.remove_watermark']" :disabled="disabled" />
     </SettingField>
 
@@ -173,7 +176,7 @@ onMounted(async () => {
       />
     </SettingField>
 
-    <SettingField label="B站 Cookie" hint="逐项填写即可，无需手动拼整段；用于拉取高清晰度且无水印的资源。">
+    <SettingField label="B站 Cookie" hint="逐项填写即可，无需手动拼整段；用于拉取 1080P60 / 4K 等高清晰度资源。注意：画面上的 UP 主水印与 Cookie 无关，填了也不会消失。">
       <CookieFields
         v-model="cookieBilibili"
         :fields="biliCookieFields"

@@ -603,7 +603,7 @@
     { "code": "douyin", "name": "抖音", "icon": "douyin", "enabled": true, "supported_content_types": ["video", "user_post"], "url_examples": ["https://v.douyin.com/xxxxx/"] }
   ],
   "media_types": [
-    { "code": "video", "name": "无水印视频" },
+    { "code": "video", "name": "视频" },
     { "code": "audio", "name": "纯音频" },
     { "code": "image", "name": "高清封面图" }
   ]
@@ -1822,7 +1822,7 @@ ws://127.0.0.1:8000/api/v1/ws/tasks
 | `download.timeout` | int | `30` | 秒，单次请求超时 |
 | `download.naming_template` | string | `{title}-{author}-{quality}` | 占位符：`{title}` `{author}` `{quality}` `{platform}` `{date}` `{time}` `{index}` `{id}`（PRD 3.1.2-1） |
 | `download.auto_add_to_library` | bool | `true` | 下载后自动入库 |
-| `download.remove_watermark` | bool | `true` | 无水印解析（PRD 3.1.1-5） |
+| `download.remove_watermark` | bool | `true` | 优先无水印直链。仅抖音有效（其 `play_addr` 同时给出干净地址与官方分发地址）；B站 的 UP 主水印由投稿时烧录进像素，无第二份文件可选，该开关对其无效 |
 | `download.user_agent` | string | `null` | 自定义 UA，`null` 用内置默认 |
 | `download.cookie_bilibili` | string | `null` | B站 Cookie（拉取高清晰度所需） |
 | `download.cookie_douyin` | string | `null` | 抖音 Cookie |

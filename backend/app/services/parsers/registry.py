@@ -71,6 +71,27 @@ def detect_platform(url: str) -> str:
     raise AppError(ErrorCode.UNSUPPORTED_PLATFORM)
 
 
+def _parser_kwargs(
+    platform: str,
+    settings: Any | None,
+    cookies: str | None,
+    timeout: int,
+    *,
+    native: bool = False,
+) -> dict[str, Any]:
+    """解析器构造参数。
+
+    ``download.remove_watermark`` 只对**抖音原生通道**有意义：``play_addr.url_list``
+    里同时存在干净地址与官方分发地址，可以按开关切换。yt-dlp 通道、B站 通道都没有
+    对应能力（B站 的 UP 主水印由投稿时烧录进像素，只有一份文件），因此不传该参数，
+    避免造成「关掉就能去水印」的虚假承诺。
+    """
+    kwargs: dict[str, Any] = {"cookies": cookies, "timeout": timeout}
+    if native and platform == Platform.DOUYIN and settings is not None:
+        kwargs["remove_watermark"] = bool(settings.get("download.remove_watermark", True))
+    return kwargs
+
+
 def build_parser(platform: str, settings: Any | None = None) -> BaseParser:
     """实例化真实解析器（不负责降级）。"""
     cls = PARSER_CLASSES.get(platform)
@@ -85,7 +106,7 @@ def build_parser(platform: str, settings: Any | None = None) -> BaseParser:
         elif platform == Platform.DOUYIN:
             cookies = settings.get("download.cookie_douyin")
         timeout = settings.request_timeout()
-    return cls(cookies=cookies, timeout=timeout)
+    return cls(**_parser_kwargs(platform, settings, cookies, timeout))
 
 
 def build_mock_parser(platform: str, reason: str = "", settings: Any | None = None) -> MockParser:
@@ -122,7 +143,7 @@ def parse_with_fallback(
     native_cls = NATIVE_PARSER_CLASSES.get(platform)
     if native_cls is not None:
         try:
-            native = native_cls(cookies=cookies, timeout=timeout)
+            native = native_cls(**_parser_kwargs(platform, settings, cookies, timeout, native=True))
             return native.parse(url, expand_collection=expand_collection), None
         except AppError:
             raise  # 内容不存在 / 无访问权限属确定结论，不必再试其他通道
