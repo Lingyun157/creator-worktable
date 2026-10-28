@@ -8,6 +8,7 @@ from __future__ import annotations
 from fastapi import APIRouter
 
 from app.api.v1 import (
+    agent,
     backups,
     categories,
     downloads,
@@ -39,6 +40,8 @@ api_router.include_router(categories.router)
 api_router.include_router(tags.router)
 # 创作工具
 api_router.include_router(tools.router)
+# AI 智能成片
+api_router.include_router(agent.router)
 # 备份
 api_router.include_router(backups.router)
 # 设置 / 统计

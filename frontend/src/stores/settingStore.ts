@@ -54,6 +54,22 @@ export const DEFAULT_SETTINGS: AppSettings = {
   'system.keep_task_days': 30,
   'compliance.disclaimer_accepted': false,
   'compliance.disclaimer_version': null,
+  // AI 智能成片
+  'agent.llm_provider': 'anthropic',
+  'agent.llm_base_url': null,
+  'agent.llm_api_key': null,
+  'agent.llm_model': 'claude-opus-4-1',
+  'agent.llm_max_tokens': 4096,
+  'agent.llm_temperature': 0.7,
+  'agent.image_provider': 'openai',
+  'agent.image_base_url': null,
+  'agent.image_api_key': null,
+  'agent.image_model': 'gpt-image-1',
+  'agent.image_size': '1536x1024',
+  'agent.image_reuse_llm_key': true,
+  'agent.node_path': null,
+  'agent.npm_path': null,
+  'agent.remotion_dir': null,
 }
 
 export const useSettingStore = defineStore('setting', () => {

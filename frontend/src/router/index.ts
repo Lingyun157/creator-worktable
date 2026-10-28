@@ -44,16 +44,22 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '创作工具', icon: 'MagicStick', order: 4, nav: true },
   },
   {
+    path: '/agent',
+    name: 'agent',
+    component: () => import('@/views/AgentView.vue'),
+    meta: { title: 'AI 成片', icon: 'Film', order: 5, nav: true },
+  },
+  {
     path: '/records',
     name: 'records',
     component: () => import('@/views/RecordsView.vue'),
-    meta: { title: '下载记录', icon: 'List', order: 5, nav: true },
+    meta: { title: '下载记录', icon: 'List', order: 6, nav: true },
   },
   {
     path: '/settings',
     name: 'settings',
     component: () => import('@/views/SettingsView.vue'),
-    meta: { title: '设置', icon: 'Setting', order: 6, nav: true },
+    meta: { title: '设置', icon: 'Setting', order: 7, nav: true },
   },
   {
     path: '/:pathMatch(.*)*',

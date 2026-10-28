@@ -70,6 +70,28 @@ SETTING_DEFAULTS: dict[str, Any] = {
     #: HuggingFace 端点（模型下载源）。默认国内镜像，留空使用官方源。
     #: 注意：改动后需重启服务才生效（huggingface_hub 在导入时读取该环境变量）。
     "tools.hf_endpoint": "https://hf-mirror.com",
+
+    # ---------------- AI 智能成片（Agent） ----------------
+    # 全能模型：负责剧本创作、分镜拆分（默认走 Anthropic 原生协议）
+    "agent.llm_provider": "anthropic",
+    "agent.llm_base_url": None,
+    "agent.llm_api_key": None,
+    "agent.llm_model": "claude-opus-4-1",
+    "agent.llm_max_tokens": 4096,
+    "agent.llm_temperature": 0.7,
+    # 图片模型：负责把分镜描述画成图（OpenAI Images 兼容协议）
+    "agent.image_provider": "openai",
+    "agent.image_base_url": None,
+    "agent.image_api_key": None,
+    "agent.image_model": "gpt-image-1",
+    "agent.image_size": "1536x1024",
+    #: 图片密钥留空时是否复用全能模型的密钥（很多中转站是同一把）
+    "agent.image_reuse_llm_key": True,
+    # 渲染环境：留空则自动从 PATH 查找
+    "agent.node_path": None,
+    "agent.npm_path": None,
+    "agent.remotion_dir": None,
+
     "backup.default_target": _backup_dir_default(),
     "backup.format": "zip",
     "system.theme": "light",
@@ -91,6 +113,8 @@ EXISTING_PATH_KEYS = {
     "tools.upscale_bin",
     "tools.interpolate_bin",
     "tools.subtitle_model_dir",
+    "agent.node_path",
+    "agent.npm_path",
 }
 
 # 数值范围约束：(最小值, 最大值)
@@ -100,6 +124,8 @@ RANGE_KEYS: dict[str, tuple[float, float]] = {
     "download.retry_delay": (0, 120),
     "download.timeout": (5, 600),
     "system.keep_task_days": (1, 3650),
+    "agent.llm_max_tokens": (512, 32000),
+    "agent.llm_temperature": (0, 2),
 }
 
 ENUM_KEYS: dict[str, set[str]] = {
@@ -107,6 +133,8 @@ ENUM_KEYS: dict[str, set[str]] = {
     "download.default_media_type": {"video", "audio", "image"},
     "backup.format": {"zip", "copy"},
     "system.theme": {"light", "dark", "auto"},
+    "agent.llm_provider": {"anthropic", "openai", "deepseek", "moonshot", "dashscope", "zhipu", "custom"},
+    "agent.image_provider": {"openai", "dashscope", "siliconflow", "custom"},
 }
 
 

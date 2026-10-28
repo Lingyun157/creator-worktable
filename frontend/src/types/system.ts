@@ -3,6 +3,21 @@
  */
 import type { BackupFormat, BackupScope, ThemeMode } from './common'
 
+/* ---------------- AI 智能成片（Agent） ---------------- */
+
+/** 全能模型服务商（决定协议与默认 Base URL） */
+export type AgentLLMProvider =
+  | 'anthropic'
+  | 'openai'
+  | 'deepseek'
+  | 'moonshot'
+  | 'dashscope'
+  | 'zhipu'
+  | 'custom'
+
+/** 图片模型服务商 */
+export type AgentImageProvider = 'openai' | 'dashscope' | 'siliconflow' | 'custom'
+
 /* ---------------- 系统健康（5.1） ---------------- */
 
 export interface DependencyInfo {
@@ -141,6 +156,24 @@ export interface AppSettings {
   'system.keep_task_days': number
   'compliance.disclaimer_accepted': boolean
   'compliance.disclaimer_version': string | null
+  /** AI 智能成片：全能模型 */
+  'agent.llm_provider': AgentLLMProvider
+  'agent.llm_base_url': string | null
+  'agent.llm_api_key': string | null
+  'agent.llm_model': string
+  'agent.llm_max_tokens': number
+  'agent.llm_temperature': number
+  /** AI 智能成片：图片模型 */
+  'agent.image_provider': AgentImageProvider
+  'agent.image_base_url': string | null
+  'agent.image_api_key': string | null
+  'agent.image_model': string
+  'agent.image_size': string
+  'agent.image_reuse_llm_key': boolean
+  /** AI 智能成片：渲染环境 */
+  'agent.node_path': string | null
+  'agent.npm_path': string | null
+  'agent.remotion_dir': string | null
   /** 后端附带的元信息 */
   _meta?: { updated_at: string; customized: string[] }
   [key: string]: unknown

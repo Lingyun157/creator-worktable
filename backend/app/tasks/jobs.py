@@ -1323,6 +1323,113 @@ def handle_dedup_scan(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any
 
 
 # ==========================================================================
+# AI 智能成片（Agent）
+# ==========================================================================
+
+
+def handle_agent_video(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """自然语言 → 剧本 → 分镜 → 配图 → Remotion 渲染成片。
+
+    模型调用与渲染都在本线程内同步执行；每一步的中间产物落盘到
+    `data/agent/runs/<task_id>/`，可通过 `GET /agent/runs/{id}` 回看。
+    """
+    from app.services.agent.image_gen import ImageClient
+    from app.services.agent.llm import LLMClient
+    from app.services.agent.pipeline import AgentPipeline, AgentRun
+    from app.services.agent.remotion import RemotionRenderer
+    from app.services.agent.settings import AgentSettings
+
+    settings = SettingsService(ctx.db)
+    agent_settings = AgentSettings(settings)
+    materials = MaterialService(ctx.db)
+
+    task_id = ctx.task.id
+    prompt = str(params.get("prompt") or "")
+    work_dir = agent_settings.work_root() / task_id
+
+    llm = LLMClient(agent_settings.llm())
+
+    # 图片模型不可用时降级为纯文字排版，而不是整单失败
+    image_client = None
+    with_images = bool(params.get("with_images", True))
+    if with_images:
+        try:
+            image_client = ImageClient(agent_settings.image())
+        except AppError as exc:
+            logger.warning("[%s] 图片模型不可用，降级为纯文字排版：%s", task_id, exc.message)
+            with_images = False
+
+    run = AgentRun(
+        task_id=task_id,
+        prompt=prompt,
+        duration=float(params.get("duration") or 30),
+        aspect=str(params.get("aspect") or "16:9"),
+        style=params.get("style"),
+        work_dir=work_dir,
+    )
+
+    def _on_progress(pct: float, message: str) -> None:
+        logger.info("[%s] %.0f%% %s", task_id, pct, message)
+        ctx.progress(min(pct, 70))
+
+    pipeline = AgentPipeline(
+        llm=llm,
+        image=image_client,
+        run=run,
+        on_progress=_on_progress,
+        check_control=ctx.check_control,
+        with_images=with_images,
+    )
+    pipeline.run()
+    ctx.check_control()
+
+    # ---- 渲染 ----
+    ctx.progress(72)
+    out_path = work_dir / "output.mp4"
+    renderer = RemotionRenderer(agent_settings)
+    renderer.render(
+        task_id=task_id,
+        props=run.props,
+        images=run.images,
+        out_file=out_path,
+        on_progress=lambda p: ctx.progress(min(72 + p * 0.26, 98)),
+        check_control=ctx.check_control,
+    )
+
+    # ---- 入库 ----
+    material_ids: list[int] = []
+    if params.get("add_to_library", True) and out_path.exists():
+        from app.db.models import Category
+
+        category = ctx.db.scalars(select(Category).where(Category.slug == "output")).first()
+        title = str(params.get("title") or run.script.get("title") or prompt[:20])[:200]
+        material = materials.create_material(
+            file_path=out_path,
+            title=title,
+            platform=Platform.LOCAL,
+            media_type=MediaType.VIDEO,
+            author="AI 创作",
+            category_id=category.id if category else None,
+            tags=["AI成片"],
+            notes=f"由 AI 智能成片生成｜{run.script.get('logline') or prompt[:60]}",
+            quality=QualityCode.ORIGINAL,
+            probe=True,
+            commit=False,
+        )
+        material_ids.append(material.id)
+
+    ctx.progress(100)
+    return {
+        "material_ids": material_ids,
+        "output_paths": [str(out_path)],
+        "file_size": out_path.stat().st_size if out_path.exists() else 0,
+        "script": run.script,
+        "storyboard": run.storyboard,
+        "with_images": with_images,
+    }
+
+
+# ==========================================================================
 # 注册表
 # ==========================================================================
 
@@ -1337,6 +1444,7 @@ HANDLERS: dict[str, Any] = {
     "crop_cover": handle_crop_cover,
     "upscale": handle_upscale,
     "interpolate": handle_interpolate,
+    "agent_video": handle_agent_video,
     "backup": handle_backup,
     "dedup_scan": handle_dedup_scan,
 }

@@ -13,6 +13,7 @@ import PageHeader from '@/components/PageHeader.vue'
 import StorageSettings from '@/components/settings/StorageSettings.vue'
 import DownloadDefaultsSettings from '@/components/settings/DownloadDefaultsSettings.vue'
 import ToolsSettings from '@/components/settings/ToolsSettings.vue'
+import AgentSettings from '@/components/settings/AgentSettings.vue'
 import BackupSettings from '@/components/settings/BackupSettings.vue'
 import InterfaceSettings from '@/components/settings/InterfaceSettings.vue'
 import CleanupSettings from '@/components/settings/CleanupSettings.vue'
@@ -26,6 +27,7 @@ const SECTIONS = [
   { id: 'storage', label: '存储路径' },
   { id: 'download', label: '下载默认值' },
   { id: 'tools', label: '工具与依赖' },
+  { id: 'agent', label: 'AI 创作' },
   { id: 'backup', label: '备份' },
   { id: 'interface', label: '界面与更新' },
   { id: 'cleanup', label: '数据清理' },
@@ -227,6 +229,7 @@ onUnmounted(() => {
         <StorageSettings id="storage" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
         <DownloadDefaultsSettings id="download" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
         <ToolsSettings id="tools" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
+        <AgentSettings id="agent" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
         <BackupSettings id="backup" class="wt-reveal" v-reveal :model="draft" :disabled="settingStore.saving" />
         <InterfaceSettings
           id="interface"
