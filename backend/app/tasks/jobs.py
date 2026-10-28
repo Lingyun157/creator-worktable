@@ -142,6 +142,29 @@ def _try_native_video_download(
                 if record is not None:
                     record.progress = ctx.task.progress
 
+            # ① 优先 DASH：可拿到 60fps / 高清晰度无水印原画，需 ffmpeg 合流
+            if config.resolve_ffmpeg():
+                try:
+                    ctx.progress(1, title="正在解析 B站 DASH 播放地址")
+                    path, actual_quality, size, fps = bilibili_api.download_dash(
+                        bvid=str(bvid),
+                        cid=int(cid),
+                        target=target,
+                        quality=quality,
+                        cookies=cookies,
+                        timeout=timeout,
+                        on_progress=on_progress,
+                        check_control=ctx.check_control,
+                    )
+                    logger.info("B站 DASH 下载完成：%s（%d 字节，清晰度 %s，%.0ffps）", path.name, size, actual_quality, fps)
+                    return _finalize_download(ctx, record, params, path, actual_quality), None
+                except (AppError, TaskCanceledError):
+                    raise
+                except Exception as exc:  # noqa: BLE001 - DASH 失败时降级渐进流兜底
+                    reason = str(exc)
+                    logger.warning("B站 DASH 下载失败，尝试渐进流兜底：%s", reason)
+
+            # ② 渐进流兜底：fnval=0 单文件直链，封顶 30fps，无需 ffmpeg
             try:
                 ctx.progress(1, title="正在解析 B站 播放地址")
                 path, actual_quality, size = bilibili_api.download_progressive(

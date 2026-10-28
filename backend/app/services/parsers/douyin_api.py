@@ -29,6 +29,7 @@ from app.services.parsers.base import (
     ParseQuality,
     ParseResult,
 )
+from app.services.parsers.cookie_utils import normalize_cookie_to_dict, normalize_cookie_to_header
 
 logger = logging.getLogger(__name__)
 
@@ -45,16 +46,8 @@ class DouyinApiError(RuntimeError):
 
 
 def _parse_cookie_str(cookies: str | None) -> dict[str, str]:
-    """把 cookie 字符串解析成 dict，自动处理中文分号。"""
-    result: dict[str, str] = {}
-    if not cookies:
-        return result
-    for pair in cookies.replace("；", ";").split(";"):
-        pair = pair.strip()
-        if "=" in pair:
-            k, v = pair.split("=", 1)
-            result[k.strip()] = v.strip()
-    return result
+    """把 cookie 字符串解析成 dict，自动处理多种格式（Header/Netscape/JSON）。"""
+    return normalize_cookie_to_dict(cookies)
 
 
 def _fetch_detail_via_playwright(
@@ -370,8 +363,9 @@ def download_direct(
         "User-Agent": UA,
         "Referer": "https://www.douyin.com/",
     }
-    if cookies:
-        base_headers["Cookie"] = cookies
+    norm_cookies = normalize_cookie_to_header(cookies)
+    if norm_cookies:
+        base_headers["Cookie"] = norm_cookies
 
     received = 0
     total = 0

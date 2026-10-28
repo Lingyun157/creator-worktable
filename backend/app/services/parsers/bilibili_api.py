@@ -21,12 +21,14 @@ from __future__ import annotations
 
 import logging
 import re
+import subprocess
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
 import httpx
 
+from app.core.config import config
 from app.core.constants import ContentType, ErrorCode, MediaType, Platform, QualityCode
 from app.core.errors import AppError
 from app.services.parsers.base import (
@@ -36,6 +38,7 @@ from app.services.parsers.base import (
     ParseResult,
     format_qualities_from_formats,
 )
+from app.services.parsers.cookie_utils import normalize_cookie_to_header
 
 logger = logging.getLogger(__name__)
 
@@ -102,8 +105,12 @@ class BilibiliApiError(RuntimeError):
 class BilibiliApiClient:
     def __init__(self, *, cookies: str | None = None, timeout: int = 15) -> None:
         headers = dict(BASE_HEADERS)
-        if cookies:
-            headers["Cookie"] = cookies
+        # 归一化：用户可能粘 Netscape / JSON / Header 三种格式，统一成 Header 字符串，
+        # 避免「粘错格式 → cookie 失效 → 拿到限免带水印档」
+        norm = normalize_cookie_to_header(cookies)
+        if norm:
+            headers["Cookie"] = norm
+        self._cookies = norm
         self._client = httpx.Client(timeout=timeout, follow_redirects=True, headers=headers)
 
     def close(self) -> None:
@@ -149,11 +156,17 @@ class BilibiliApiClient:
     def view_by_aid(self, aid: int) -> dict[str, Any]:
         return self._get_json(VIEW_API, {"aid": aid})
 
-    def playurl(self, *, bvid: str, cid: int, qn: int = 127) -> dict[str, Any]:
-        """取播放地址。fnval=0 返回渐进式 MP4（单文件，无需 ffmpeg 合流）。"""
+    def playurl(self, *, bvid: str, cid: int, qn: int = 127, fnval: int = 0) -> dict[str, Any]:
+        """取播放地址。
+
+        - ``fnval=0``（默认）：渐进式 MP4（单文件，无需 ffmpeg 合流）；该格式编码帧率
+          封顶 30fps，且无 60fps / 4K 等高帧率高清晰度档。
+        - ``fnval=16``：DASH 流，返回分离的视频轨 + 音频轨，包含 60fps（1080P60/720P60）、
+          4K 等高帧率高清晰度档；需分别下载后用 ffmpeg 合流。
+        """
         return self._get_json(
             PLAYURL_API,
-            {"bvid": bvid, "cid": cid, "qn": qn, "fnval": 0, "fourk": 1},
+            {"bvid": bvid, "cid": cid, "qn": qn, "fnval": fnval, "fourk": 1},
         )
 
     def season_archives(self, *, mid: int, season_id: int, page: int = 1, page_size: int = 30) -> dict[str, Any]:
@@ -397,6 +410,236 @@ def resolve_play_url(    *,
     return str(url), int(play.get("quality") or qn), int(segment.get("size") or 0)
 
 
+# --------------------------------------------------------------------------
+# DASH 解析 / 下载（fnval=16，支持 60fps / 高清晰度，需 ffmpeg 合流）
+# --------------------------------------------------------------------------
+
+_FPS_RE = re.compile(r"(\d+(?:\.\d+)?)")
+
+
+def _parse_fps(frame_rate: str | int | None) -> float:
+    """B站 DASH 的 frame_rate 形如 ``"60.000"`` / ``"30.000"``，解析成数字。"""
+    if frame_rate is None:
+        return 0.0
+    if isinstance(frame_rate, (int, float)):
+        return float(frame_rate)
+    m = _FPS_RE.search(frame_rate)
+    return float(m.group(1)) if m else 0.0
+
+
+def resolve_dash(
+    *,
+    bvid: str,
+    cid: int,
+    quality: str = QualityCode.ORIGINAL,
+    cookies: str | None = None,
+    timeout: int = 15,
+) -> tuple[str, str | None, int, float, int, int]:
+    """解析 DASH 流，选最优视频轨 + 最高音频轨。
+
+    返回 ``(视频直链, 音频直链|None, 实际 qn, 帧率, 宽, 高)``。
+
+    选流策略：按请求 qn 作为权限上限，在不超过该上限的视频轨里，优先选
+    **清晰度更高（id 大）→ 帧率更高 → 码率更高** 的轨道，从而让登录大会员
+    能拿到 1080P60（id=116）/720P60（id=74），普通登录用户拿到 1080P/720P 30fps。
+    """
+    qn = QUALITY_TO_QN.get(quality, 127)
+    with BilibiliApiClient(cookies=cookies, timeout=timeout) as client:
+        play = client.playurl(bvid=bvid, cid=cid, qn=qn, fnval=16, fourk=1)
+
+    dash = play.get("dash")
+    if not dash:
+        raise BilibiliApiError("该素材未返回 DASH 流（可能 cookie 权限不足或已降级），请改用渐进流通道")
+    videos = dash.get("video") or []
+    audios = dash.get("audio") or []
+    if not videos:
+        raise BilibiliApiError("DASH 未包含可用视频轨")
+
+    def _score(v: dict[str, Any]) -> tuple[int, float, int]:
+        return (
+            int(v.get("id") or 0),
+            _parse_fps(v.get("frame_rate")),
+            int(v.get("bandwidth") or 0),
+        )
+
+    # 优先选权限内（id <= qn）的轨道；无权限内轨道时退而求其次取全部里最高的
+    in_quota = [v for v in videos if int(v.get("id") or 0) <= qn]
+    candidates = in_quota or videos
+    video = sorted(candidates, key=_score, reverse=True)[0]
+
+    audio = None
+    if audos := audios:
+        audio = sorted(audos, key=lambda a: int(a.get("bandwidth") or 0), reverse=True)[0]
+
+    def _first_url(track: dict[str, Any]) -> str | None:
+        url = track.get("baseUrl")
+        if url:
+            return str(url)
+        backups = track.get("backupUrl") or []
+        return str(backups[0]) if backups else None
+
+    v_url = _first_url(video)
+    a_url = _first_url(audio) if audio else None
+    if not v_url:
+        raise BilibiliApiError("DASH 视频轨未返回可下载地址")
+
+    fps = _parse_fps(video.get("frame_rate"))
+    width = int(video.get("width") or 0)
+    height = int(video.get("height") or 0)
+    actual_qn = int(video.get("id") or qn)
+    return v_url, a_url, actual_qn, fps, width, height
+
+
+def _stream_to_file(
+    *,
+    url: str,
+    target: Path,
+    headers: dict[str, str],
+    timeout: int,
+    on_progress: Callable[[float, int, int, int | None, float | None], None] | None,
+    check_control: Callable[[], None] | None,
+    report_ctx: dict[str, Any],
+    max_attempts: int = 6,
+) -> int:
+    """把单个直链断点续传到 target，返回收到的字节数。供 DASH 视频/音频轨复用。"""
+    import time
+
+    received = 0
+    total = 0
+    started = time.time()
+
+    def report(final: bool = False) -> None:
+        if not on_progress:
+            return
+        elapsed = max(time.time() - started, 1e-6)
+        speed = int(received / elapsed) if received else 0
+        if final:
+            on_progress(100.0, received, received or total, None, None)
+            return
+        percent = (received / total * 100) if total else 0.0
+        eta = ((total - received) / speed) if (total and speed) else None
+        on_progress(percent, received, total, speed, eta)
+
+    with httpx.Client(timeout=httpx.Timeout(float(timeout), read=float(timeout) * 2.0), follow_redirects=True) as client:
+        with target.open("wb") as fh:
+            for attempt in range(1, max_attempts + 1):
+                h = dict(headers)
+                resume_from = received
+                if resume_from:
+                    h["Range"] = f"bytes={resume_from}-"
+                try:
+                    with client.stream("GET", url, headers=h) as resp:
+                        if resp.status_code == 416:
+                            break
+                        if resp.status_code not in (200, 206):
+                            raise BilibiliApiError(f"下载地址返回 HTTP {resp.status_code}")
+                        if resp.status_code == 200 and resume_from:
+                            fh.seek(0)
+                            fh.truncate()
+                            received = 0
+                        declared = int(resp.headers.get("content-length") or 0)
+                        if declared:
+                            total = received + declared if resp.status_code == 206 else declared
+                        for chunk in resp.iter_bytes(1024 * 256):
+                            if check_control is not None:
+                                check_control()
+                            if not chunk:
+                                continue
+                            fh.write(chunk)
+                            received += len(chunk)
+                            report()
+                    if total and received < total:
+                        raise BilibiliApiError(f"连接提前关闭（收到 {received} / 期望 {total} 字节）")
+                    break
+                except (httpx.HTTPError, BilibiliApiError) as exc:
+                    if check_control is not None:
+                        check_control()
+                    if attempt >= max_attempts:
+                        raise
+                    backoff = min(2 ** (attempt - 1), 8)
+                    logger.warning("DASH 分轨下载中断（第 %d/%d 次）：%s；%.0fs 后续传", attempt, max_attempts, exc, backoff)
+                    time.sleep(backoff)
+    return received
+
+
+def download_dash(
+    *,
+    bvid: str,
+    cid: int,
+    target: Path,
+    quality: str = QualityCode.ORIGINAL,
+    cookies: str | None = None,
+    timeout: int = 15,
+    on_progress: Callable[[float, int, int, int | None, float | None], None] | None = None,
+    check_control: Callable[[], None] | None = None,
+    max_attempts: int = 6,
+) -> tuple[Path, str, int, float]:
+    """下载 DASH 流并用 ffmpeg 合流为单文件 mp4。
+
+    返回 ``(落盘路径, 实际清晰度 code, 字节数, 帧率)``。
+
+    要求 ffmpeg 可用（``config.resolve_ffmpeg()``）；缺失时抛明确异常，
+    由调用方降级到渐进流或 yt-dlp。视频轨已为 mp4/h264 容器时以 ``-c copy``
+    免重编码合流，速度快且不损画质。
+    """
+    ffmpeg = config.resolve_ffmpeg()
+    if not ffmpeg:
+        raise BilibiliApiError(
+            "DASH 合流需要 ffmpeg：请在「设置 → 外部工具」配置 ffmpeg 路径后重试；"
+            "或取消本任务，将自动降级到 yt-dlp（同样走 DASH）"
+        )
+
+    v_url, a_url, qn, fps, _width, _height = resolve_dash(
+        bvid=bvid, cid=cid, quality=quality, cookies=cookies, timeout=timeout
+    )
+    actual_quality = QN_TO_QUALITY.get(qn, QualityCode.ORIGINAL)
+
+    target.parent.mkdir(parents=True, exist_ok=True)
+    norm_cookies = normalize_cookie_to_header(cookies)
+    base_headers = dict(BASE_HEADERS)
+    if norm_cookies:
+        base_headers["Cookie"] = norm_cookies
+
+    v_path = target.with_suffix(".video.tmp")
+    a_path = target.with_suffix(".audio.tmp")
+
+    try:
+        v_size = _stream_to_file(
+            url=v_url, target=v_path, headers=base_headers, timeout=timeout,
+            on_progress=on_progress, check_control=check_control, report_ctx={}, max_attempts=max_attempts,
+        )
+        if a_url:
+            _stream_to_file(
+                url=a_url, target=a_path, headers=base_headers, timeout=timeout,
+                on_progress=None, check_control=check_control, report_ctx={}, max_attempts=max_attempts,
+            )
+        # 合流
+        cmd = [ffmpeg, "-y", "-i", str(v_path)]
+        if a_url and a_path.exists() and a_path.stat().st_size > 0:
+            cmd += ["-i", str(a_path)]
+        cmd += ["-c", "copy", "-movflags", "+faststart", str(target)]
+        try:
+            proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=timeout * 6, check=False)
+        except subprocess.TimeoutExpired as exc:
+            raise BilibiliApiError("ffmpeg 合流超时") from exc
+        if proc.returncode != 0:
+            stderr = (proc.stderr or "")[-800:]
+            raise BilibiliApiError(f"ffmpeg 合流失败：{stderr}")
+        if not target.exists() or target.stat().st_size == 0:
+            raise BilibiliApiError("ffmpeg 合流后未生成有效文件")
+    finally:
+        for tmp in (v_path, a_path):
+            try:
+                if tmp.exists():
+                    tmp.unlink()
+            except OSError:
+                pass
+
+    if on_progress:
+        on_progress(100.0, 0, 0, None, None)
+    return target, actual_quality, target.stat().st_size, fps
+
+
 def download_progressive(
     *,
     bvid: str,
@@ -426,8 +669,9 @@ def download_progressive(
     target.parent.mkdir(parents=True, exist_ok=True)
 
     base_headers = dict(BASE_HEADERS)
-    if cookies:
-        base_headers["Cookie"] = cookies
+    norm_cookies = normalize_cookie_to_header(cookies)
+    if norm_cookies:
+        base_headers["Cookie"] = norm_cookies
 
     received = 0
     total = declared_size or 0
@@ -540,7 +784,9 @@ __all__ = [
     "BilibiliApiParser",
     "QN_TO_QUALITY",
     "QUALITY_TO_QN",
+    "download_dash",
     "download_progressive",
     "is_available",
+    "resolve_dash",
     "resolve_play_url",
 ]
