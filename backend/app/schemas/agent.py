@@ -43,6 +43,28 @@ class AgentCapabilitiesOut(SchemaBase):
     ready: bool
 
 
+class AgentChatMessageIn(SchemaBase):
+    """对话历史里的一条消息。只允许 user / assistant，工具轨迹由后端自己维护。"""
+
+    role: Literal["user", "assistant"]
+    content: str = Field(min_length=1, max_length=4000)
+
+
+class AgentChatIn(SchemaBase):
+    """对话式助手请求（15.4）。
+
+    有状态的部分（工具轨迹、检索片段）不回传，前端只需要带最近的对话文本；
+    真正的操作结果都以工具返回为准，不依赖历史。
+    """
+
+    message: str = Field(min_length=1, max_length=4000, description="用户这句话")
+    history: list[AgentChatMessageIn] = Field(default_factory=list, max_length=20)
+    allow_write: bool | None = Field(
+        default=None,
+        description="是否允许执行写操作；留空则跟随设置 agent.allow_write_tools",
+    )
+
+
 class AgentRunOut(SchemaBase):
     """一次创作的中间产物（用于前端展示剧本 / 分镜 / 配图）。"""
 

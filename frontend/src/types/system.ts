@@ -174,6 +174,8 @@ export interface AppSettings {
   'agent.node_path': string | null
   'agent.npm_path': string | null
   'agent.remotion_dir': string | null
+  'agent.allow_write_tools': boolean
+  'agent.knowledge_dirs': string | null
   /** 后端附带的元信息 */
   _meta?: { updated_at: string; customized: string[] }
   [key: string]: unknown

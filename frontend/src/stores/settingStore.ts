@@ -52,6 +52,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   'system.auto_check_update': true,
   'system.update_url': '',
   'system.keep_task_days': 30,
+  'agent.allow_write_tools': true,
+  'agent.knowledge_dirs': null,
   'compliance.disclaimer_accepted': false,
   'compliance.disclaimer_version': null,
   // AI 智能成片

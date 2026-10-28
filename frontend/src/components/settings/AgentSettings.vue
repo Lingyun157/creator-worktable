@@ -6,7 +6,7 @@
  * 图片模型走 OpenAI Images 兼容协议。切换服务商会自动带出默认地址与模型名。
  */
 import { computed, onMounted, ref } from 'vue'
-import type { AppSettings, AgentImageProvider, AgentLLMProvider } from '@/types'
+import type { AppSettings, AgentCatalog, AgentImageProvider, AgentLLMProvider } from '@/types'
 import SettingsSection from './SettingsSection.vue'
 import SettingField from './SettingField.vue'
 
@@ -77,6 +77,7 @@ const llmBaseUrl = nullable('agent.llm_base_url')
 const llmApiKey = nullable('agent.llm_api_key')
 const imageBaseUrl = nullable('agent.image_base_url')
 const imageApiKey = nullable('agent.image_api_key')
+const knowledgeDirs = nullable('agent.knowledge_dirs')
 const nodePath = nullable('agent.node_path')
 const npmPath = nullable('agent.npm_path')
 const remotionDir = nullable('agent.remotion_dir')
@@ -120,13 +121,21 @@ const renderStatus = ref<{
   ready: boolean
 } | null>(null)
 
+/** 助手可用工具清单（用于展示它能做什么，也让用户确认写权限范围） */
+const catalog = ref<AgentCatalog | null>(null)
+
 async function loadRenderStatus() {
+  const { agentApi } = await import('@/api')
   try {
-    const { agentApi } = await import('@/api')
     const caps = await agentApi.capabilities(true)
     renderStatus.value = caps.render
   } catch {
     renderStatus.value = null
+  }
+  try {
+    catalog.value = await agentApi.catalog()
+  } catch {
+    catalog.value = null
   }
 }
 
@@ -271,6 +280,55 @@ onMounted(() => {
         <el-input v-model="remotionDir" :disabled="disabled" placeholder="自动使用数据目录" />
       </SettingField>
     </div>
+    <div class="agent-block">
+      <header class="agent-block__head">
+        <h4>助手与外部接入</h4>
+        <span class="agent-badge" :class="{ 'is-ok': model['agent.allow_write_tools'] }">
+          {{ model['agent.allow_write_tools'] ? '可执行操作' : '只读模式' }}
+        </span>
+      </header>
+      <p class="agent-block__desc">
+        助手通过工具直接操作工作台：查素材、建下载、跑转码补帧、看成片任务。
+        关掉写权限后只剩查询类工具——适合只想让它「答」、不想让它「动手」的时候。
+      </p>
+
+      <SettingField
+        label="允许执行写操作"
+        hint="下载、导入、跑工具、提交成片都算写操作。删除类操作永远不会被执行。"
+      >
+        <el-switch v-model="model['agent.allow_write_tools']" :disabled="disabled" />
+      </SettingField>
+
+      <SettingField
+        label="额外知识库目录"
+        hint="可选。多个目录用分号分隔，放进 .md 文件后会和内置说明书一起被检索，比如你自己的命名规范、选题库。"
+      >
+        <el-input v-model="knowledgeDirs" :disabled="disabled" placeholder="D:/我的文档/工作台笔记" />
+      </SettingField>
+
+      <div v-if="catalog" class="tool-chips">
+        <span
+          v-for="t in catalog.tools"
+          :key="t.name"
+          class="tool-chip"
+          :class="{ 'is-write': t.write }"
+          :title="t.description"
+        >
+          {{ t.title }}<em>{{ t.write ? '写' : '读' }}</em>
+        </span>
+      </div>
+      <p v-if="catalog" class="agent-block__desc">
+        共 {{ catalog.tools.length }} 个工具、{{ catalog.knowledge.length }} 篇内置说明。
+      </p>
+
+      <div class="mcp-box">
+        <div class="mcp-box__head">外部 MCP 客户端（Claude Desktop / Cursor / Windsurf）</div>
+        <p class="mcp-box__desc">
+          工作台同时是一个 MCP 服务器：把下面的配置粘到客户端里，别的 Agent 也能连上来操作同一份数据。
+        </p>
+        <code class="mcp-box__code">python backend/mcp_server.py --print-config</code>
+      </div>
+    </div>
   </SettingsSection>
 </template>
 
@@ -345,5 +403,69 @@ onMounted(() => {
 .mono {
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 12px;
+}
+.tool-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: var(--sp-3) 0 6px;
+}
+
+.tool-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-full);
+  background: var(--bg-subtle, #f6f7f9);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  cursor: help;
+}
+
+.tool-chip em {
+  font-style: normal;
+  padding: 0 4px;
+  border-radius: 4px;
+  background: rgba(99, 102, 241, 0.1);
+  color: var(--brand, #6366f1);
+  font-size: 10px;
+}
+
+.tool-chip.is-write em {
+  background: rgba(245, 158, 11, 0.16);
+  color: #b45309;
+}
+
+.mcp-box {
+  margin-top: var(--sp-3);
+  padding: 12px 14px;
+  border: 1px dashed var(--border-light);
+  border-radius: var(--r-md, 10px);
+}
+
+.mcp-box__head {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.mcp-box__desc {
+  margin: 4px 0 8px;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-muted);
+}
+
+.mcp-box__code {
+  display: block;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle, #f3f4f6);
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: 11.5px;
+  color: var(--text-secondary);
+  user-select: all;
+  word-break: break-all;
 }
 </style>

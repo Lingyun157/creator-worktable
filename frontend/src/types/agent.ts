@@ -109,3 +109,60 @@ export interface AgentRunResult {
   video_path: string | null
   video_url: string | null
 }
+
+// ---------------------------------------------------------------------------
+// 对话式助手（Agent 直接操作工作台）
+// ---------------------------------------------------------------------------
+
+export interface AgentChatMessage {
+  role: 'user' | 'assistant'
+  content: string
+  /** 这条回复触发的工具调用，仅 assistant 消息有 */
+  tools?: AgentToolTrace[]
+  /** 命中的说明书片段，仅 assistant 消息有 */
+  knowledge?: AgentKnowledgeHit[]
+  failed?: boolean
+}
+
+export interface AgentToolTrace {
+  step: number
+  name: string
+  arguments: Record<string, unknown>
+  ok: boolean
+  elapsed_ms: number
+  summary: string
+}
+
+export interface AgentKnowledgeHit {
+  doc: string
+  path: string
+  score: number
+}
+
+export interface AgentChatPayload {
+  message: string
+  history: { role: 'user' | 'assistant'; content: string }[]
+  allow_write?: boolean | null
+}
+
+export interface AgentChatResult {
+  reply: string
+  tool_calls: AgentToolTrace[]
+  allow_write: boolean
+  knowledge: AgentKnowledgeHit[]
+  steps: number
+}
+
+export interface AgentToolInfo {
+  name: string
+  title: string
+  description: string
+  write: boolean
+  domain: string
+}
+
+export interface AgentCatalog {
+  tools: AgentToolInfo[]
+  knowledge: { doc: string; title: string; chunks: number; chars: number }[]
+  allow_write: boolean
+}

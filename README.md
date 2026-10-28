@@ -12,6 +12,7 @@
 - [技术架构](#技术架构)
 - [快速开始](#快速开始)
 - [目录结构](#目录结构)
+- [AI 能力：成片 / 助手 / MCP](#ai-能力成片--助手--mcp)
 - [接口文档](#接口文档)
 - [配置项](#配置项)
 - [外部依赖与降级策略](#外部依赖与降级策略)
@@ -33,6 +34,7 @@
 | **素材备份与复用** | 一键打包备份（zip / 目录复制，可含元数据）、打开文件夹、复制路径、导入剪映 / Premiere | `POST /backups` |
 | **创作工具集** | 格式转换、片段截取（快速/精确）、音视频分离、画质压缩（CRF / 目标体积）、批量时长统计、字幕提取、封面裁剪（B站 16:9 / 抖音 9:16） | `POST /tools/*` |
 | **全局基础功能** | 自定义存储路径、任务中心实时进度（WebSocket）、数据清理（临时/缓存/孤儿/丢失/重复/历史任务）、版本检查、免责声明 | `GET /settings` `WS /ws/tasks` |
+| **AI 成片与助手** | 一句话生成剧本/分镜/配图并渲染成片；对话式助手通过 15 个工具直接操作素材、下载、工具与任务；内置知识库检索；对外提供 MCP 服务器 | `POST /agent/generate` `POST /agent/chat` |
 
 ---
 
@@ -174,6 +176,26 @@ celery -A app.tasks.celery_app:celery_app worker --loglevel=info --pool=threads 
 ├── start.bat                      一键启动
 └── README.md
 ```
+
+---
+
+## AI 能力：成片 / 助手 / MCP
+
+三层能力共用同一份工具注册表与知识库，详见 [docs/AGENT.md](docs/AGENT.md)。
+
+| 能力 | 入口 | 说明 |
+|---|---|---|
+| 成片流水线 | 页面「AI 智能成片 → 成片流水线」 | 一句话 → 剧本 → 分镜 → 配图 → Remotion 渲染 MP4，异步任务可关页面 |
+| 对话助手 | 页面「AI 智能成片 → 助手」 | 模型自行选工具，真实执行查素材、建下载、跑补帧、看任务；写操作可在设置里关掉 |
+| MCP 服务器 | `python backend/mcp_server.py` | 把 15 个工具和 6 篇说明书暴露给 Claude Desktop / Cursor 等外部客户端 |
+
+```bash
+# 生成可直接粘贴到 MCP 客户端的配置
+python backend/mcp_server.py --print-config
+```
+
+知识库在 `backend/app/services/agent/knowledge/`，用「中文二元组 + BM25」检索，
+零依赖、离线可用；可在「设置 → AI 创作」追加自己的 `.md` 目录一起检索。
 
 ---
 

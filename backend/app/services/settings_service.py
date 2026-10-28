@@ -91,6 +91,10 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "agent.node_path": None,
     "agent.npm_path": None,
     "agent.remotion_dir": None,
+    #: 是否允许助手执行写操作（下载、跑工具、提交成片）。关闭后只保留查询类工具。
+    "agent.allow_write_tools": True,
+    #: 额外的知识库目录（多个用英文分号分隔），会和工作台内置说明书一起被检索
+    "agent.knowledge_dirs": None,
 
     "backup.default_target": _backup_dir_default(),
     "backup.format": "zip",

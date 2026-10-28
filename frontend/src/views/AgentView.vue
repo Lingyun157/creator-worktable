@@ -10,8 +10,12 @@
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import { agentApi, taskApi } from '@/api'
+import AgentChat from '@/components/agent/AgentChat.vue'
 import PageHeader from '@/components/PageHeader.vue'
 import type { AgentAspect, AgentCapabilities, AgentRunResult, Task } from '@/types'
+
+/** 两个栏目：成片是固定流水线，助手是对话式操作入口 */
+const tab = ref<'video' | 'chat'>('video')
 
 const caps = ref<AgentCapabilities | null>(null)
 const capsLoading = ref(true)
@@ -183,15 +187,36 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div class="agent-page">
+  <div class="agent-page" :class="{ 'is-chat': tab === 'chat' }">
     <PageHeader
       eyebrow="05 — CREATE"
       title="AI 智能成片"
-      description="写下你想要的内容，模型负责写剧本、拆分镜、画配图，最后由 Remotion 逐帧渲染成片。"
+      description="写下你想要的内容，模型负责写剧本、拆分镜、画配图，最后由 Remotion 逐帧渲染成片。想让它直接干活，切到「助手」。"
     />
 
+    <div class="agent-tabs">
+      <button
+        type="button"
+        class="agent-tab"
+        :class="{ 'is-active': tab === 'video' }"
+        @click="tab = 'video'"
+      >
+        <span class="agent-tab__label">成片流水线</span>
+        <span class="agent-tab__hint">一句话出片</span>
+      </button>
+      <button
+        type="button"
+        class="agent-tab"
+        :class="{ 'is-active': tab === 'chat' }"
+        @click="tab = 'chat'"
+      >
+        <span class="agent-tab__label">助手</span>
+        <span class="agent-tab__hint">对话操作工作台</span>
+      </button>
+    </div>
+
     <el-alert
-      v-if="!capsLoading && !available"
+      v-if="!capsLoading && !available && tab === 'video'"
       class="agent-alert"
       type="warning"
       show-icon
@@ -207,7 +232,7 @@ onBeforeUnmount(() => {
       </template>
     </el-alert>
 
-    <div class="agent-grid">
+    <div v-show="tab === 'video'" class="agent-grid">
       <!-- 左：创作参数 -->
       <section class="wt-card composer">
         <header class="composer__head">
@@ -383,6 +408,8 @@ onBeforeUnmount(() => {
         </template>
       </section>
     </div>
+
+    <AgentChat v-show="tab === 'chat'" :ready="available" />
   </div>
 </template>
 
@@ -391,8 +418,76 @@ onBeforeUnmount(() => {
   padding-bottom: var(--sp-8);
 }
 
+/* 助手栏目撑满可视区：高度 = 视口 - 顶栏 - 舞台上下留白，内部再 flex 分配，
+   这样无论标题换行还是窗口变矮，输入框都不会被挤出屏幕 */
+.agent-page.is-chat {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 64px - var(--sp-7) - var(--sp-8));
+  min-height: 420px;
+  padding-bottom: 0;
+}
+
+.agent-page.is-chat .agent-tabs {
+  align-self: flex-start;
+  margin-bottom: var(--sp-4);
+}
+
+.agent-page.is-chat :deep(.chat) {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+}
+
 .agent-alert {
   margin-bottom: var(--sp-5);
+}
+
+/* ---------- 栏目标签 ---------- */
+.agent-tabs {
+  display: inline-flex;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: var(--sp-5);
+  border: 1px solid var(--border-light);
+  border-radius: var(--r-full);
+  background: var(--bg-subtle, #f6f7f9);
+}
+
+.agent-tab {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  padding: 6px 16px;
+  border: none;
+  border-radius: var(--r-full);
+  background: transparent;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.agent-tab__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.agent-tab__hint {
+  font-size: 10.5px;
+  color: var(--text-muted);
+}
+
+.agent-tab.is-active {
+  background: var(--bg-surface, #fff);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.agent-tab.is-active .agent-tab__label {
+  color: var(--text-primary);
+}
+
+.agent-tab.is-active .agent-tab__hint {
+  color: var(--brand, #6366f1);
 }
 
 .agent-alert__link {

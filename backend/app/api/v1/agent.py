@@ -20,7 +20,9 @@ from app.api.v1.materials import _file_iterator
 from app.core.errors import not_found, validation_error
 from app.core.response import ok
 from app.db.session import get_db
-from app.schemas.agent import AgentGenerateIn
+from app.schemas.agent import AgentChatIn, AgentGenerateIn
+from app.services.agent.chat import AgentChat
+from app.services.agent.knowledge import default_knowledge
 from app.services.agent.service import AgentService
 
 logger = logging.getLogger(__name__)
@@ -36,6 +38,44 @@ def capabilities(request: Request, db: Session = Depends(get_db)) -> dict:
 @router.post("/agent/generate", status_code=202, summary="提交自然语言创作任务（15.2）")
 def generate(payload: AgentGenerateIn, request: Request, db: Session = Depends(get_db)) -> dict:
     return ok(AgentService(db).submit(payload.model_dump()), request=request)
+
+
+@router.get("/agent/tools", summary="助手可用工具与知识库清单（15.5）")
+def agent_tools(request: Request, db: Session = Depends(get_db)) -> dict:
+    """返回工具清单（含是否写操作）与知识库文档列表，供前端展示与排障。"""
+    return ok(AgentChat(db).catalog(), request=request)
+
+
+@router.post("/agent/chat", summary="对话式助手：用工具直接操作工作台（15.4）")
+def chat(payload: AgentChatIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """同步执行一次对话（可能包含多轮工具调用）。
+
+    不做流式的理由：工具调用需要等真实结果才能继续，流式只能吐出中间文本，
+    对用户没有价值；前端用一个加载态即可。
+    """
+    history = [m.model_dump() for m in payload.history]
+    result = AgentChat(db, allow_write=payload.allow_write).run(payload.message, history=history)
+    return ok(result, request=request)
+
+
+@router.get("/agent/knowledge/search", summary="检索工作台使用说明（15.6）")
+def search_knowledge(
+    request: Request,
+    q: str = "",
+    top_k: int = 4,
+    db: Session = Depends(get_db),
+) -> dict:
+    """直接查知识库，用于前端「帮助」或调试检索质量。"""
+    query = (q or "").strip()
+    if not query:
+        raise validation_error("请提供查询词 q")
+
+    from app.services.agent.chat import extra_knowledge_dirs
+    from app.services.settings_service import SettingsService
+
+    kb = default_knowledge(extra_knowledge_dirs(SettingsService(db)))
+    hits = kb.search(query, top_k=max(1, min(int(top_k), 8)))
+    return ok({"query": query, "hits": hits}, request=request)
 
 
 @router.get("/agent/runs/{task_id}", summary="查看创作中间产物（15.3）")

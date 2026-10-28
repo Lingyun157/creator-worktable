@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import logging
 import re
+from dataclasses import dataclass
 from typing import Any
 
 import httpx
@@ -61,6 +62,36 @@ def extract_json(text: str) -> Any:
     )
 
 
+@dataclass(slots=True)
+class ToolCall:
+    id: str
+    name: str
+    arguments: dict[str, Any]
+
+
+@dataclass(slots=True)
+class ChatTurn:
+    """一次模型回合：要么是文本，要么是若干工具调用，也可能两者都有。"""
+
+    text: str
+    tool_calls: list[ToolCall]
+    stop_reason: str | None = None
+
+
+def _parse_arguments(raw: Any) -> dict[str, Any]:
+    """工具参数解析：模型偶尔会把 JSON 包成字符串或带尾逗号。"""
+    if isinstance(raw, dict):
+        return raw
+    if not raw:
+        return {}
+    try:
+        data = json.loads(raw)
+        return data if isinstance(data, dict) else {"value": data}
+    except (json.JSONDecodeError, TypeError):
+        logger.warning("工具参数不是合法 JSON：%s", str(raw)[:200])
+        return {}
+
+
 class _LLMHttpError(AppError):
     """带 HTTP 状态码的模型调用异常，供上层决定是否降级重试。"""
 
@@ -104,6 +135,131 @@ class LLMClient:
             system, user, json_mode=True, max_tokens=max_tokens, temperature=temperature
         )
         return extract_json(text)
+
+    # ---------- 工具调用（对话式 Agent） ----------
+
+    def chat(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        system: str,
+        tools: list[dict[str, Any]] | None = None,
+        max_tokens: int | None = None,
+        temperature: float | None = None,
+    ) -> ChatTurn:
+        """带工具的一轮回合。
+
+        `messages` 用中立结构（role=user/assistant/tool），由本方法翻译成
+        各家协议，这样上层循环不必关心协议差异。
+        """
+        if self.cfg.protocol == "anthropic":
+            return self._chat_anthropic(
+                messages, system=system, tools=tools, max_tokens=max_tokens, temperature=temperature
+            )
+        return self._chat_openai(
+            messages, system=system, tools=tools, max_tokens=max_tokens, temperature=temperature
+        )
+
+    def _chat_anthropic(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        system: str,
+        tools: list[dict[str, Any]] | None,
+        max_tokens: int | None,
+        temperature: float | None,
+    ) -> ChatTurn:
+        body: dict[str, Any] = {
+            "model": self.cfg.model,
+            "max_tokens": max_tokens or self.cfg.max_tokens,
+            "temperature": self.cfg.temperature if temperature is None else temperature,
+            "system": system,
+            "messages": _to_anthropic_messages(messages),
+        }
+        if tools:
+            body["tools"] = tools
+        headers = {
+            "x-api-key": self.cfg.api_key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        data = self._post(f"{self.cfg.base_url}/messages", body, headers)
+
+        texts: list[str] = []
+        calls: list[ToolCall] = []
+        for block in data.get("content") or []:
+            if not isinstance(block, dict):
+                continue
+            kind = block.get("type")
+            if kind == "text":
+                texts.append(str(block.get("text") or ""))
+            elif kind == "tool_use":
+                calls.append(
+                    ToolCall(
+                        id=str(block.get("id") or f"call_{len(calls)}"),
+                        name=str(block.get("name") or ""),
+                        arguments=_parse_arguments(block.get("input")),
+                    )
+                )
+        return ChatTurn(
+            text="\n".join(t for t in texts if t).strip(),
+            tool_calls=calls,
+            stop_reason=data.get("stop_reason"),
+        )
+
+    def _chat_openai(
+        self,
+        messages: list[dict[str, Any]],
+        *,
+        system: str,
+        tools: list[dict[str, Any]] | None,
+        max_tokens: int | None,
+        temperature: float | None,
+    ) -> ChatTurn:
+        body: dict[str, Any] = {
+            "model": self.cfg.model,
+            "messages": [{"role": "system", "content": system}, *_to_openai_messages(messages)],
+            "temperature": self.cfg.temperature if temperature is None else temperature,
+            "max_tokens": max_tokens or self.cfg.max_tokens,
+        }
+        if tools:
+            body["tools"] = tools
+            body["tool_choice"] = "auto"
+        headers = {
+            "Authorization": f"Bearer {self.cfg.api_key}",
+            "content-type": "application/json",
+        }
+
+        try:
+            data = self._post(f"{self.cfg.base_url}/chat/completions", body, headers)
+        except _LLMHttpError as exc:
+            # 少数兼容端点不支持 tool_choice，去掉再试一次
+            if tools and exc.status in {400, 422}:
+                body.pop("tool_choice", None)
+                data = self._post(f"{self.cfg.base_url}/chat/completions", body, headers)
+            else:
+                raise
+
+        choices = data.get("choices") or []
+        if not choices:
+            raise AppError(ErrorCode.INTERNAL_ERROR, "模型未返回任何候选结果")
+        choice = choices[0]
+        message = choice.get("message") or {}
+        calls: list[ToolCall] = []
+        for idx, raw in enumerate(message.get("tool_calls") or []):
+            fn = raw.get("function") or {}
+            calls.append(
+                ToolCall(
+                    id=str(raw.get("id") or f"call_{idx}"),
+                    name=str(fn.get("name") or ""),
+                    arguments=_parse_arguments(fn.get("arguments")),
+                )
+            )
+        return ChatTurn(
+            text=str(message.get("content") or "").strip(),
+            tool_calls=calls,
+            stop_reason=choice.get("finish_reason"),
+        )
 
     # ---------- 协议实现 ----------
 
@@ -220,3 +376,92 @@ class LLMClient:
         if status >= 500:
             return f"模型服务异常（{status}）：{snippet}"
         return f"模型调用失败（{status}）：{snippet}"
+
+
+# --------------------------------------------------------------------------
+# 中立消息 → 各家协议
+# --------------------------------------------------------------------------
+
+
+def _to_anthropic_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Anthropic 要求 tool_result 放在 user 消息的 content 块里，且相邻结果需合并。"""
+    out: list[dict[str, Any]] = []
+    for msg in messages:
+        role = msg.get("role")
+        if role == "tool":
+            block = {
+                "type": "tool_result",
+                "tool_use_id": str(msg.get("tool_call_id") or ""),
+                "content": str(msg.get("content") or ""),
+            }
+            prev = out[-1] if out else None
+            if (
+                prev
+                and prev.get("role") == "user"
+                and isinstance(prev.get("content"), list)
+                and prev["content"]
+                and prev["content"][0].get("type") == "tool_result"
+            ):
+                prev["content"].append(block)
+            else:
+                out.append({"role": "user", "content": [block]})
+            continue
+
+        if role == "assistant":
+            blocks: list[dict[str, Any]] = []
+            text = str(msg.get("content") or "").strip()
+            if text:
+                blocks.append({"type": "text", "text": text})
+            for call in msg.get("tool_calls") or []:
+                blocks.append(
+                    {
+                        "type": "tool_use",
+                        "id": str(call.get("id") or ""),
+                        "name": str(call.get("name") or ""),
+                        "input": call.get("arguments") or {},
+                    }
+                )
+            if not blocks:
+                blocks.append({"type": "text", "text": "（继续）"})
+            out.append({"role": "assistant", "content": blocks})
+            continue
+
+        text = str(msg.get("content") or "").strip()
+        if not text:
+            continue
+        out.append({"role": "user", "content": [{"type": "text", "text": text}]})
+    return out
+
+
+def _to_openai_messages(messages: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    out: list[dict[str, Any]] = []
+    for msg in messages:
+        role = msg.get("role")
+        if role == "tool":
+            out.append(
+                {
+                    "role": "tool",
+                    "tool_call_id": str(msg.get("tool_call_id") or ""),
+                    "content": str(msg.get("content") or ""),
+                }
+            )
+            continue
+        if role == "assistant":
+            item: dict[str, Any] = {"role": "assistant", "content": str(msg.get("content") or "") or None}
+            calls = msg.get("tool_calls") or []
+            if calls:
+                item["tool_calls"] = [
+                    {
+                        "id": str(call.get("id") or ""),
+                        "type": "function",
+                        "function": {
+                            "name": str(call.get("name") or ""),
+                            "arguments": json.dumps(call.get("arguments") or {}, ensure_ascii=False),
+                        },
+                    }
+                    for call in calls
+                ]
+            out.append(item)
+            continue
+        out.append({"role": "user", "content": str(msg.get("content") or "")})
+    return out
