@@ -6,7 +6,6 @@
 
 from __future__ import annotations
 
-import shutil
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -14,6 +13,7 @@ from typing import Any
 from app.core.config import config
 from app.core.errors import AppError, tool_unavailable
 from app.core.constants import ErrorCode
+from app.core.paths import resolve_external
 from app.services.settings_service import SettingsService
 
 
@@ -139,18 +139,27 @@ class AgentSettings:
     # ---------- 渲染引擎 ----------
 
     def node_path(self) -> str | None:
-        """返回可用的 node 可执行文件路径。"""
+        """返回可用的 node 可执行文件路径。
+
+        优先使用随程序分发的便携版（``bin/node.exe``），其次才查系统 PATH，
+        这样即使目标机器没装 Node 也能渲染成片。
+        """
         override = str(self.settings.get("agent.node_path") or "").strip()
         if override and Path(override).exists():
             return override
-        return shutil.which("node")
+        return resolve_external("node")
 
     def npm_path(self) -> str | None:
         override = str(self.settings.get("agent.npm_path") or "").strip()
         if override and Path(override).exists():
             return override
-        # Windows 上 npm 是 npm.cmd
-        return shutil.which("npm") or shutil.which("npm.cmd")
+        # Windows 上 npm 是 npm.cmd，resolve_external 已按平台补充扩展名
+        return resolve_external("npm") or resolve_external("npx")
+
+    def npm_registry(self) -> str | None:
+        """安装渲染依赖时使用的 npm 源；留空表示跟随全局 npm 配置。"""
+        value = str(self.settings.get("agent.npm_registry") or "").strip()
+        return value or None
 
     def remotion_dir(self) -> Path:
         """Remotion 工程目录，默认放在数据目录下，可被用户覆盖。"""

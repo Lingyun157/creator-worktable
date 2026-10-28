@@ -13,6 +13,11 @@ param([string]$Base = "http://127.0.0.1:8000")
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
 
+# Chrome 的 --dump-dom 输出 UTF-8，而 PowerShell 5.1 默认按系统 ANSI 解码管道。
+# 不修正会把 DOM 里的中文解成乱码，导致下面所有关键词匹配全部误判为「缺少内容」。
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+$OutputEncoding = [System.Text.Encoding]::UTF8
+
 # ---- 找浏览器 ----
 $browser = @(
     "C:\Program Files\Google\Chrome\Application\chrome.exe",
@@ -33,7 +38,7 @@ $pages = @(
     @{ name = "视频下载";   hash = "#/download";  expect = @("<textarea", "开始解析", "支持平台", "每行一条链接") },
     @{ name = "素材库";     hash = "#/materials"; expect = @("素材", "搜索", "分类") },
     @{ name = "创作工具";   hash = "#/tools";     expect = @("格式转换", "片段截取", "音视频分离", "封面裁剪") },
-    @{ name = "下载记录";   hash = "#/records";   expect = @("下载记录", "重试") },
+    @{ name = "下载记录";   hash = "#/records";   expect = @("下载记录", "刷新", "清理历史任务") },
     @{ name = "设置";       hash = "#/settings";  expect = @("存储", "下载", "依赖", "主题") }
 )
 
@@ -49,8 +54,12 @@ Write-Host ("=" * 68)
 foreach ($page in $pages) {
     $url = "$Base/$($page.hash)"
     $file = Join-Path $tmp "$($page.name).html"
+    # Chrome 会往 stderr 打一些无害噪音（os_integration 等）。PS 5.1 会把外部
+    # 命令的 stderr 当成 ErrorRecord，配合 Stop 策略会直接中断整个脚本。
+    $ErrorActionPreference = "Continue"
     & $browser --headless=new --disable-gpu --no-sandbox --virtual-time-budget=8000 `
         --dump-dom $url 2>$null | Out-File -FilePath $file -Encoding utf8
+    $ErrorActionPreference = "Stop"
     $dom = Get-Content $file -Raw -ErrorAction SilentlyContinue
 
     $problems = @()

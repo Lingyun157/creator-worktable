@@ -38,3 +38,8 @@ desktop.ini
 *.log
 tmp/
 temp/
+
+# ---- 桌面版打包产物 ----
+release/
+build_exe/
+release_bin/

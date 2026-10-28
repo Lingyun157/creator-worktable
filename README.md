@@ -11,6 +11,7 @@
 - [功能概览](#功能概览)
 - [技术架构](#技术架构)
 - [快速开始](#快速开始)
+- [打包为 Windows 桌面版](#打包为-windows-桌面版)
 - [目录结构](#目录结构)
 - [AI 能力：成片 / 助手 / MCP](#ai-能力成片--助手--mcp)
 - [接口文档](#接口文档)
@@ -127,6 +128,61 @@ celery -A app.tasks.celery_app:celery_app worker --loglevel=info --pool=threads 
 ```
 
 > Redis 不可用时无需任何改动，服务会自动降级为进程内线程池执行，进度仍可实时推送。
+
+---
+
+## 打包为 Windows 桌面版
+
+给不装 Python / Node 的人使用时，打包成免安装目录版，双击即用。
+
+```powershell
+# 1) 首次需要：生成独立 yt-dlp（外网可达时可跳过，直接用官方 exe 放到 bin/）
+powershell -ExecutionPolicy Bypass -File tools\build-ytdlp.ps1
+
+# 2) 打包（自动构建前端 → PyInstaller → 装配外部工具 → 压缩 zip）
+powershell -ExecutionPolicy Bypass -File scripts\build-exe.ps1
+```
+
+产物：
+
+```
+release/
+├── CreatorWorktable/                  ← 整个文件夹即可分发
+│   ├── CreatorWorktable.exe           ← 双击启动（自动开浏览器）
+│   ├── 使用说明.txt                    ← 给使用者看的说明
+│   ├── _internal/                     ← Python 运行时 + 前端 + 内置知识库
+│   └── bin/                           ← ffmpeg / ffprobe / yt-dlp / node
+└── CreatorWorktable-win64-<日期>.zip  ← 约 200MB，直接发这个
+```
+
+构建参数：
+
+| 参数 | 说明 |
+|---|---|
+| `-PythonExe <path>` | 指定构建用解释器。**不同环境装的包不同，会直接改变产物体积** |
+| `-FfmpegDir <path>` | ffmpeg 所在目录，默认从 PATH 查找 |
+| `-NodeDir <path>` | Node 运行时目录，默认从 PATH 查找；缺失时 AI 成片需系统 Node |
+| `-SkipFrontend` | 复用已有 `frontend/dist`，不重新构建前端 |
+| `-SkipZip` | 只产出目录，不压缩 |
+
+### 打包相关的关键设计
+
+1. **onedir 而非 onefile**：本项目携带 ffmpeg/ffprobe（约 190MB），单文件模式每次启动都要解压到临时目录，首次启动常需 20~40 秒，且极易被杀软误报。
+
+2. **只读资源与可写数据严格分离**（`backend/app/core/paths.py`）：
+
+   | 目录 | 冻结态位置 | 用途 |
+   |---|---|---|
+   | `BUNDLE_DIR` | `_internal/` | 前端产物、内置知识库、Remotion 模板，**只读** |
+   | `RUNTIME_DIR` | exe 所在目录 | 数据库、素材、日志、缓存，**可写且用户可见** |
+
+   若把数据目录指向 `_MEIPASS`，程序退出即丢数据 —— 这是打包后最常见的坑。
+
+3. **外部工具优先级**：`bin/`（随包）→ 系统 PATH → 历史安装位置。用户想升级 yt-dlp，直接替换 `bin/yt-dlp.exe` 即可，无需重装。
+
+4. **杜绝伪依赖**：冻结态下 `sys.executable` 是本程序 exe，`python -m yt_dlp` 会再次拉起自己。该分支已显式拦截并抛出明确异常（`app/services/parsers/ytdlp.py`）。
+
+5. **excludes 要写狠**：构建机环境未必干净。本机 conda 环境装有 torch / playwright，一处漏写曾把产物从 500MB 撑到 4.1GB。`build-exe.ps1` 会在产物超过 700MB 时告警。
 
 ---
 

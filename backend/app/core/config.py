@@ -7,15 +7,14 @@
 from __future__ import annotations
 
 import os
-import shutil
-import sys
 from functools import lru_cache
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
-BACKEND_DIR = Path(__file__).resolve().parent.parent.parent
-PROJECT_DIR = BACKEND_DIR.parent
+from app.core.paths import BACKEND_DIR, PROJECT_DIR, frontend_dist, resolve_external
+
+__all__ = ["AppConfig", "BACKEND_DIR", "PROJECT_DIR", "config", "get_config"]
 
 
 def _default_documents_dir() -> Path:
@@ -121,43 +120,35 @@ class AppConfig(BaseSettings):
 
     @property
     def frontend_dist(self) -> Path:
-        return PROJECT_DIR / "frontend" / "dist"
+        return frontend_dist()
 
     # ---------- 外部依赖探测 ----------
 
     def resolve_ffmpeg(self) -> str | None:
         if self.ffmpeg_path and Path(self.ffmpeg_path).exists():
             return self.ffmpeg_path
-        found = shutil.which("ffmpeg")
-        if found:
-            return found
-        # Windows 常见安装位置兜底
-        if sys.platform == "win32":
-            for cand in (
-                r"C:\ffmpeg\bin\ffmpeg.exe",
-                r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
-            ):
-                if Path(cand).exists():
-                    return cand
-        return None
+        return resolve_external(
+            "ffmpeg",
+            # Windows 常见安装位置兜底
+            r"C:\ffmpeg\bin\ffmpeg.exe",
+            r"C:\Program Files\ffmpeg\bin\ffmpeg.exe",
+        )
 
     def resolve_ffprobe(self) -> str | None:
-        ffmpeg = self.resolve_ffmpeg()
-        if ffmpeg:
-            probe = Path(ffmpeg).with_name("ffprobe" + (".exe" if os.name == "nt" else ""))
+        if self.ffmpeg_path and Path(self.ffmpeg_path).exists():
+            probe = Path(self.ffmpeg_path).with_name(
+                "ffprobe" + (".exe" if os.name == "nt" else "")
+            )
             if probe.exists():
                 return str(probe)
-        return shutil.which("ffprobe")
+        return resolve_external("ffprobe")
 
     def resolve_ytdlp(self) -> str | None:
         if self.mock_mode:
             return None
         if self.ytdlp_path and Path(self.ytdlp_path).exists():
             return self.ytdlp_path
-        found = shutil.which("yt-dlp")
-        if found:
-            return found
-        return None
+        return resolve_external("yt-dlp")
 
     # ---------- HuggingFace 环境 ----------
 

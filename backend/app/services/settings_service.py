@@ -95,6 +95,10 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "agent.allow_write_tools": True,
     #: 额外的知识库目录（多个用英文分号分隔），会和工作台内置说明书一起被检索
     "agent.knowledge_dirs": None,
+    #: 安装 Remotion 渲染依赖时使用的 npm 源。默认走国内镜像，
+    #: 首次成片需要拉取 200+ 个包，官方源在国内往往极慢甚至超时。
+    #: 留空表示跟随用户全局 npm 配置。
+    "agent.npm_registry": "https://registry.npmmirror.com",
 
     "backup.default_target": _backup_dir_default(),
     "backup.format": "zip",

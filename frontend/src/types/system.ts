@@ -173,6 +173,8 @@ export interface AppSettings {
   /** AI 智能成片：渲染环境 */
   'agent.node_path': string | null
   'agent.npm_path': string | null
+  /** 安装 Remotion 依赖的 npm 源，留空跟随系统配置 */
+  'agent.npm_registry': string | null
   'agent.remotion_dir': string | null
   'agent.allow_write_tools': boolean
   'agent.knowledge_dirs': string | null

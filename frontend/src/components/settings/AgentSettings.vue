@@ -80,6 +80,7 @@ const imageApiKey = nullable('agent.image_api_key')
 const knowledgeDirs = nullable('agent.knowledge_dirs')
 const nodePath = nullable('agent.node_path')
 const npmPath = nullable('agent.npm_path')
+const npmRegistry = nullable('agent.npm_registry')
 const remotionDir = nullable('agent.remotion_dir')
 
 const llmProvider = computed<AgentLLMProvider>({
@@ -250,7 +251,7 @@ onMounted(() => {
         </span>
       </header>
       <p class="agent-block__desc">
-        成片由 Remotion 逐帧渲染，需要本机安装 Node.js 18+。首次使用会自动安装渲染依赖（约 2~5 分钟）。
+        成片由 Remotion 逐帧渲染。安装包已内置 Node 运行时；首次使用会自动下载渲染依赖（约 2~5 分钟，需联网）。
       </p>
 
       <div class="env-grid">
@@ -274,6 +275,10 @@ onMounted(() => {
 
       <SettingField label="npm 路径" hint="留空自动探测；Windows 通常是 npm.cmd。">
         <el-input v-model="npmPath" :disabled="disabled" placeholder="自动探测" />
+      </SettingField>
+
+      <SettingField label="npm 源" hint="安装渲染依赖时使用，默认国内镜像以加快下载；留空则跟随系统 npm 配置。">
+        <el-input v-model="npmRegistry" :disabled="disabled" placeholder="https://registry.npmmirror.com" />
       </SettingField>
 
       <SettingField label="渲染工程目录" hint="留空使用 数据目录/agent/remotion，依赖安装在这个目录里。">

@@ -117,13 +117,35 @@ class RemotionRenderer:
         (project / "public").mkdir(exist_ok=True)
         (project / "out").mkdir(exist_ok=True)
 
+    def _subprocess_env(self) -> dict[str, str]:
+        """为 npm / remotion 子进程准备环境变量。
+
+        npm 安装依赖时会派生子进程执行 postinstall 脚本，这些子进程靠 PATH
+        查找 node —— 只把 npm 的绝对路径传进命令行并不够。把随包 node 所在
+        目录前置到 PATH，可让「目标机器原本没装 Node」的分发场景正常工作。
+        """
+        env = dict(os.environ)
+        node = self.settings.node_path()
+        if node:
+            node_dir = str(Path(node).parent)
+            parts = [p for p in env.get("PATH", "").split(os.pathsep) if p]
+            if node_dir not in parts:
+                env["PATH"] = os.pathsep.join([node_dir, *parts])
+        return env
+
     def _npm_install(self, project: Path, npm: str) -> None:
-        cmd = _wrap_cmd([npm, "install", "--no-audit", "--no-fund", "--loglevel=error"])
+        cmd = [npm, "install", "--no-audit", "--no-fund", "--loglevel=error"]
+        # 首次成片要拉 200+ 个包，官方源在国内经常慢到超时
+        registry = self.settings.npm_registry()
+        if registry:
+            cmd.append(f"--registry={registry}")
+        cmd = _wrap_cmd(cmd)
         logger.info("安装 Remotion 依赖：%s", " ".join(cmd))
         try:
             proc = subprocess.run(
                 cmd,
                 cwd=str(project),
+                env=self._subprocess_env(),
                 capture_output=True,
                 text=True,
                 encoding="utf-8",
@@ -226,6 +248,7 @@ class RemotionRenderer:
             proc = subprocess.Popen(
                 cmd,
                 cwd=str(project),
+                env=self._subprocess_env(),
                 stdout=subprocess.PIPE,
                 stderr=subprocess.STDOUT,
                 text=True,

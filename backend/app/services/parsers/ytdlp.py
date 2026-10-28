@@ -114,7 +114,11 @@ def _resolve_command() -> list[str]:
     exe = config.resolve_ytdlp()
     if exe:
         return [exe]
-    # 退化为 python -m yt_dlp
+    # 冻结态下 sys.executable 指向本程序 exe，`-m yt_dlp` 只会再次拉起自己。
+    # 分发版必须自带 bin/yt-dlp.exe，缺失时明确报错而不是执行一条错误命令。
+    if getattr(sys, "frozen", False):
+        raise YtDlpUnavailable("未找到 yt-dlp（应随程序放置于 bin/yt-dlp.exe）")
+    # 开发态退化为 python -m yt_dlp
     try:
         import yt_dlp  # noqa: F401
     except ImportError as exc:
