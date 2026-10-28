@@ -9,6 +9,8 @@ import { MEDIA_TYPE_LABELS, QUALITY_LABELS } from '@/types'
 import NamingTemplateInput from '@/components/NamingTemplateInput.vue'
 import SettingsSection from './SettingsSection.vue'
 import SettingField from './SettingField.vue'
+import CookieFields from './CookieFields.vue'
+import type { CookieField } from './cookie-types'
 
 const props = defineProps<{
   model: AppSettings
@@ -38,6 +40,27 @@ function nullable(key: 'download.user_agent' | 'download.cookie_bilibili' | 'dow
 const userAgent = nullable('download.user_agent')
 const cookieBilibili = nullable('download.cookie_bilibili')
 const cookieDouyin = nullable('download.cookie_douyin')
+
+/* ---------------- 结构化 Cookie 字段 ---------------- */
+
+const biliCookieFields: CookieField[] = [
+  { key: 'SESSDATA', label: 'SESSDATA', required: true, hint: '登录态核心，必填' },
+  { key: 'bili_jct', label: 'bili_jct', hint: 'CSRF 令牌，建议填写' },
+  { key: 'DedeUserID', label: 'DedeUserID', hint: '用户 ID，建议填写' },
+  { key: 'buvid3', label: 'buvid3', hint: '设备标识，可降低风控概率' },
+]
+
+const douyinCookieFields: CookieField[] = [
+  { key: 'sessionid', label: 'sessionid', required: true, hint: '登录态核心，必填' },
+  { key: 'ttwid', label: 'ttwid', hint: '设备标识，建议填写' },
+  { key: 'msToken', label: 'msToken', hint: '风控令牌，建议填写' },
+  { key: 'tt_webid', label: 'tt_webid', hint: '网页端标识，可选' },
+]
+
+const biliCookieGuide =
+  '获取方式：浏览器登录 bilibili.com → F12 打开开发者工具 → Application → Cookies → 找到对应字段复制其 Value 填到上方即可；也可点「直接粘贴整段 Cookie」自动拆分。'
+const douyinCookieGuide =
+  '获取方式：浏览器登录 douyin.com → F12 打开开发者工具 → Application → Cookies → 找到对应字段复制其 Value 填到上方即可；也可点「直接粘贴整段 Cookie」自动拆分。'
 
 /* ---------------- 默认分类 ---------------- */
 
@@ -150,26 +173,24 @@ onMounted(async () => {
       />
     </SettingField>
 
-    <SettingField label="B站 Cookie" hint="仅本地保存，不会上传；用于拉取高清晰度资源。">
-      <el-input
+    <SettingField label="B站 Cookie" hint="逐项填写即可，无需手动拼整段；用于拉取高清晰度且无水印的资源。">
+      <CookieFields
         v-model="cookieBilibili"
-        type="textarea"
-        :rows="3"
+        :fields="biliCookieFields"
         :disabled="disabled"
-        placeholder="SESSDATA=…; bili_jct=…"
+        :guide="biliCookieGuide"
       />
       <p class="privacy-tip">
         <span>Cookie 仅本地保存，不会上传到任何服务器；请勿分享给他人。</span>
       </p>
     </SettingField>
 
-    <SettingField label="抖音 Cookie" hint="仅本地保存，不会上传；用于解析需要登录的内容。">
-      <el-input
+    <SettingField label="抖音 Cookie" hint="逐项填写即可，无需手动拼整段；用于解析需要登录的内容。">
+      <CookieFields
         v-model="cookieDouyin"
-        type="textarea"
-        :rows="3"
+        :fields="douyinCookieFields"
         :disabled="disabled"
-        placeholder="sessionid=…; ttwid=…"
+        :guide="douyinCookieGuide"
       />
       <p class="privacy-tip">
         <span>Cookie 仅本地保存，不会上传到任何服务器；请勿分享给他人。</span>
