@@ -24,6 +24,7 @@ import {
   ArrowRight,
 } from '@element-plus/icons-vue'
 import GlobalTaskIndicator from '@/components/GlobalTaskIndicator.vue'
+import MusicPlayer from '@/components/MusicPlayer.vue'
 import SideDetailPanel from '@/components/SideDetailPanel.vue'
 import { useSettingStore } from '@/stores'
 import { useDockScroll, usePointerParallax } from '@/composables/useMotion'
@@ -195,6 +196,7 @@ usePointerParallax()
 
         <div class="topbar__actions">
           <GlobalTaskIndicator />
+          <MusicPlayer />
         </div>
       </header>
 

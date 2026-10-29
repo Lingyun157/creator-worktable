@@ -1,0 +1,657 @@
+/* ==========================================================================
+   背景音乐播放器（组件：components/MusicPlayer.vue）
+
+   不加 scoped：scoped 会生成 [data-v-xxx] 选择器，把特异性抬高一档，
+   皮肤里同名的 `.bgm-*` 规则就再也覆盖不动了（皮肤调试时踩过一次）。
+   这里用 `.bgm-` 前缀保证不撞车。
+   ========================================================================== */
+
+.bgm {
+  /* 局部令牌：与 skin-aemeath.css 的金/粉/紫/青同一套色相，深色在下面单独调 */
+  --bgm-gold: #e7c98f;
+  --bgm-ink: #f4eef8;
+  --bgm-dim: rgba(228, 216, 236, 0.5);
+  --bgm-line: rgba(255, 255, 255, 0.09);
+  --bgm-line-soft: rgba(255, 255, 255, 0.055);
+  --bgm-surface: rgba(13, 16, 27, 0.975);
+  --bgm-surface-2: rgba(9, 11, 19, 0.995);
+  --bgm-hover: rgba(255, 255, 255, 0.05);
+  --bgm-active: rgba(255, 143, 196, 0.12);
+  --bgm-glow: rgba(255, 143, 196, 0.34);
+
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  /* 顶栏里只占 34px，是「不占视觉空间」的前提 */
+  width: 34px;
+  height: 34px;
+  flex: 0 0 auto;
+  line-height: 1;
+}
+
+/* ---------- 收起态：一枚唱片按钮 ---------- */
+
+.bgm__trigger {
+  position: relative;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* 进度环：只有播放中才亮，静止时不占任何视觉重量 */
+.bgm__ring {
+  position: absolute;
+  inset: -1px;
+  border-radius: 50%;
+  background: conic-gradient(
+    from 0deg,
+    var(--brand-primary, #ff8fc4) calc(var(--p, 0) * 1%),
+    rgba(255, 255, 255, 0.07) 0
+  );
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  mask: radial-gradient(closest-side, transparent calc(100% - 2px), #000 calc(100% - 2px));
+  opacity: 0;
+  transition: opacity 0.35s var(--ease-out, ease);
+  pointer-events: none;
+}
+
+.bgm.is-playing .bgm__ring {
+  opacity: 1;
+  filter: drop-shadow(0 0 5px var(--bgm-glow));
+}
+
+/* 唱片本体：沟槽 + 中心标签 */
+.bgm__disc {
+  position: relative;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(
+      circle at 50% 50%,
+      rgba(6, 8, 14, 0.42) 0 1px,
+      rgba(6, 8, 14, 0) 1px 2.6px
+    ),
+    conic-gradient(from 210deg, #ff8fc4, #b98cff 46%, #6fe7ff 78%, #ff8fc4);
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.12),
+    0 2px 8px rgba(0, 0, 0, 0.32);
+  transition: box-shadow 0.3s var(--ease-out, ease);
+}
+
+/* 中心标签：深底圆片，托住图标 */
+.bgm__disc::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border-radius: 50%;
+  background: #120e19;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+}
+
+.bgm.is-playing .bgm__disc {
+  animation: bgm-spin 5.5s linear infinite;
+  box-shadow:
+    0 0 0 1px rgba(255, 143, 196, 0.42),
+    0 4px 14px rgba(255, 143, 196, 0.26);
+}
+
+.bgm__glyph {
+  position: absolute;
+  color: #ffd7ea;
+  z-index: 1;
+  pointer-events: none;
+  transition: color 0.3s;
+}
+
+.bgm__trigger:hover .bgm__glyph {
+  color: #fff;
+}
+
+.bgm__trigger:hover .bgm__disc {
+  box-shadow:
+    0 0 0 1px rgba(255, 143, 196, 0.4),
+    0 4px 14px rgba(255, 143, 196, 0.3);
+}
+
+@keyframes bgm-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* ---------- 展开态：272px 迷你歌单卡 ---------- */
+
+.bgm__panel {
+  position: absolute;
+  top: calc(100% + 12px);
+  right: 0;
+  z-index: 60;
+  width: 272px;
+  padding: 12px 12px 10px;
+  border-radius: 14px;
+  border: 1px solid var(--bgm-line);
+  background: linear-gradient(158deg, var(--bgm-surface) 0%, var(--bgm-surface-2) 100%);
+  backdrop-filter: blur(16px) saturate(1.2);
+  -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  box-shadow:
+    0 22px 50px rgba(0, 0, 0, 0.55),
+    0 0 0 1px rgba(255, 143, 196, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transform-origin: top right;
+}
+
+/* HUD 四角金线：八段 1px 渐变拼出来，比 clip-path 更省事且不切掉边框 */
+.bgm__panel::after {
+  content: '';
+  position: absolute;
+  inset: 5px;
+  border-radius: 10px;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) left top / 9px 1px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) left top / 1px 9px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) right top / 9px 1px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) right top / 1px 9px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) left bottom / 9px 1px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) left bottom / 1px 9px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) right bottom / 9px 1px no-repeat,
+    linear-gradient(var(--bgm-gold), var(--bgm-gold)) right bottom / 1px 9px no-repeat;
+  opacity: 0.5;
+}
+
+/* 顶栏投影之外再补一层品牌色薄雾，让它看起来属于这套界面而不是一个外来控件 */
+.bgm__panel::before {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: 15px;
+  pointer-events: none;
+  background: radial-gradient(
+    120% 70% at 88% 0%,
+    rgba(255, 143, 196, 0.13) 0%,
+    transparent 62%
+  );
+}
+
+.bgm__head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 9px;
+}
+
+.bgm__eyebrow {
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.28em;
+  color: var(--bgm-gold);
+  text-transform: uppercase;
+}
+
+/* 刻度线：一段 1px 竖线阵列，纯 CSS，不用图 */
+.bgm__scale {
+  flex: 1;
+  height: 7px;
+  background-image: linear-gradient(
+    90deg,
+    var(--bgm-line-soft) 0 1px,
+    transparent 1px 100%
+  );
+  background-size: 5px 100%;
+  mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+  -webkit-mask-image: linear-gradient(90deg, #000 0%, transparent 100%);
+  opacity: 0.7;
+}
+
+.bgm__iconbtn {
+  width: 22px;
+  height: 22px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--bgm-dim);
+  cursor: pointer;
+  transition:
+    color 0.18s,
+    background-color 0.18s;
+}
+
+.bgm__iconbtn:hover {
+  color: var(--bgm-ink);
+  background: var(--bgm-hover);
+}
+
+.bgm__iconbtn--nav {
+  width: 26px;
+  height: 26px;
+  border-radius: 8px;
+}
+
+.bgm__iconbtn.is-one {
+  color: var(--bgm-gold);
+  background: rgba(231, 201, 143, 0.1);
+}
+
+/* 用文字代替图标：音量/循环模式在 22px 按钮里画图标必然含混，
+   而 HUD 界面本来就用字母编号，ALL / 1 比一个旋转箭头更好认 */
+.bgm__label {
+  font-size: 8px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  line-height: 1;
+  color: inherit;
+  user-select: none;
+}
+
+.bgm__label--vol {
+  flex: 0 0 auto;
+  font-size: 7.5px;
+  letter-spacing: 0.16em;
+  color: var(--bgm-dim);
+  opacity: 0.7;
+}
+
+/* ---------- 当前曲目 ---------- */
+
+.bgm__now {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 2px 8px;
+  min-height: 34px;
+}
+
+.bgm__title {
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--bgm-ink);
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-shadow: 0 0 16px rgba(255, 143, 196, 0.28);
+}
+
+.bgm__artist {
+  font-size: 10.5px;
+  color: var(--bgm-dim);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 进度 ---------- */
+
+.bgm__bar {
+  position: relative;
+  height: 14px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+}
+
+.bgm__bar::before {
+  content: '';
+  position: absolute;
+  inset: 6px 0;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.09);
+}
+
+.bgm__bar-fill {
+  position: relative;
+  height: 2px;
+  border-radius: 1px;
+  background: linear-gradient(90deg, #ff8fc4, #c99cff);
+  box-shadow: 0 0 8px rgba(255, 143, 196, 0.5);
+  transition: width 0.14s linear;
+}
+
+.bgm__time {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -2px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.06em;
+  color: var(--bgm-dim);
+  opacity: 0.8;
+}
+
+/* ---------- 控制 ---------- */
+
+.bgm__ctrl {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  /* 左右对称留白：ALL 按钮是绝对定位的，不参与这一行的排布，
+     否则整行会被它顶偏，播放键看着不在面板中线上 */
+  padding: 0 46px;
+  margin: 6px 0 2px;
+}
+
+.bgm__mode {
+  position: absolute;
+  right: 2px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: auto;
+  min-width: 24px;
+  height: 18px;
+  padding: 0 4px;
+  border-radius: 5px;
+}
+
+.bgm__main {
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: linear-gradient(122deg, #ff8fc4 0%, #c98bff 100%);
+  color: #1a0b22;
+  cursor: pointer;
+  box-shadow: 0 4px 14px rgba(255, 143, 196, 0.3);
+  transition:
+    transform 0.16s var(--ease-out, ease),
+    box-shadow 0.2s;
+}
+
+.bgm__main:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 7px 20px rgba(255, 143, 196, 0.42);
+}
+
+.bgm__main:active {
+  transform: translateY(0) scale(0.96);
+}
+
+/* ---------- 音量 ---------- */
+
+.bgm__vol {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  padding: 0 2px 6px;
+}
+
+.bgm__range {
+  -webkit-appearance: none;
+  appearance: none;
+  flex: 1;
+  height: 12px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.bgm__range::-webkit-slider-runnable-track {
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bgm__range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 9px;
+  height: 9px;
+  margin-top: -3.5px;
+  border-radius: 50%;
+  background: #ffd7ea;
+  box-shadow: 0 0 6px rgba(255, 143, 196, 0.6);
+}
+
+.bgm__range::-moz-range-track {
+  height: 2px;
+  border-radius: 1px;
+  background: rgba(255, 255, 255, 0.12);
+}
+
+.bgm__range::-moz-range-thumb {
+  width: 9px;
+  height: 9px;
+  border: 0;
+  border-radius: 50%;
+  background: #ffd7ea;
+}
+
+/* ---------- 歌单 ---------- */
+
+.bgm__list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 0 0;
+  max-height: 158px;
+  overflow-y: auto;
+  border-top: 1px solid var(--bgm-line-soft);
+}
+
+.bgm__item {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 26px;
+  padding: 0 6px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: background-color 0.16s;
+}
+
+.bgm__item:hover {
+  background: var(--bgm-hover);
+}
+
+.bgm__item.is-active {
+  background: var(--bgm-active);
+}
+
+.bgm__no {
+  flex: 0 0 auto;
+  width: 14px;
+  font-size: 9.5px;
+  font-variant-numeric: tabular-nums;
+  color: var(--bgm-dim);
+  opacity: 0.7;
+}
+
+.bgm__item.is-active .bgm__no {
+  color: var(--brand-primary, #ff8fc4);
+  opacity: 1;
+}
+
+.bgm__item-title {
+  flex: 1;
+  font-size: 11.5px;
+  color: var(--bgm-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bgm__item.is-active .bgm__item-title {
+  font-weight: 650;
+  color: var(--brand-primary, #ff8fc4);
+}
+
+.bgm__item-artist {
+  flex: 0 0 auto;
+  max-width: 74px;
+  font-size: 9.5px;
+  color: var(--bgm-dim);
+  opacity: 0.75;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.bgm__empty {
+  margin: 6px 0 2px;
+  padding: 10px 8px;
+  border-top: 1px solid var(--bgm-line-soft);
+  font-size: 10.5px;
+  line-height: 1.7;
+  color: var(--bgm-dim);
+  text-align: center;
+}
+
+.bgm__empty code {
+  display: inline-block;
+  max-width: 100%;
+  margin: 3px 0;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(255, 143, 196, 0.1);
+  color: #ffb7d8;
+  font-size: 10px;
+  word-break: break-all;
+}
+
+/* ---------- 进出场 ---------- */
+
+.bgm-pop-enter-active,
+.bgm-pop-leave-active {
+  transition:
+    opacity 0.2s var(--ease-out, ease),
+    transform 0.24s var(--ease-out, ease);
+}
+
+.bgm-pop-enter-from,
+.bgm-pop-leave-to {
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+}
+
+/* ==========================================================================
+   浅色（白瓷）：不用深色玻璃，改用瓷面 + 更重一档的金线和墨色文字
+   ========================================================================== */
+
+html:not(.dark) .bgm {
+  --bgm-gold: #b8873f;
+  --bgm-ink: #2a2030;
+  --bgm-dim: rgba(74, 58, 80, 0.62);
+  --bgm-line: rgba(96, 62, 96, 0.18);
+  --bgm-line-soft: rgba(96, 62, 96, 0.1);
+  --bgm-surface: rgba(255, 255, 255, 0.97);
+  --bgm-surface-2: rgba(250, 246, 251, 0.99);
+  --bgm-hover: rgba(122, 64, 118, 0.055);
+  --bgm-active: rgba(214, 68, 138, 0.09);
+  --bgm-glow: rgba(214, 68, 138, 0.22);
+}
+
+html:not(.dark) .bgm__panel {
+  box-shadow:
+    0 18px 42px rgba(72, 44, 74, 0.16),
+    0 0 0 1px rgba(214, 68, 138, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+html:not(.dark) .bgm__panel::after {
+  opacity: 0.62;
+}
+
+html:not(.dark) .bgm__panel::before {
+  background: radial-gradient(120% 70% at 88% 0%, rgba(255, 143, 196, 0.16) 0%, transparent 62%);
+}
+
+html:not(.dark) .bgm__disc {
+  box-shadow:
+    0 0 0 1px rgba(120, 70, 110, 0.2),
+    0 2px 7px rgba(72, 44, 74, 0.16);
+}
+
+html:not(.dark) .bgm__disc::after {
+  background: #fff;
+  box-shadow: 0 0 0 1px rgba(120, 70, 110, 0.16);
+}
+
+html:not(.dark) .bgm__glyph {
+  color: #b03a76;
+}
+
+html:not(.dark) .bgm__trigger:hover .bgm__glyph {
+  color: #8d2c5c;
+}
+
+html:not(.dark) .bgm.is-playing .bgm__disc {
+  box-shadow:
+    0 0 0 1px rgba(214, 68, 138, 0.34),
+    0 4px 12px rgba(214, 68, 138, 0.18);
+}
+
+html:not(.dark) .bgm__ring {
+  background: conic-gradient(
+    from 0deg,
+    var(--brand-primary, #d6448a) calc(var(--p, 0) * 1%),
+    rgba(120, 70, 110, 0.14) 0
+  );
+}
+
+html:not(.dark) .bgm__title {
+  text-shadow: none;
+}
+
+html:not(.dark) .bgm__bar::before {
+  background: rgba(120, 70, 110, 0.13);
+}
+
+html:not(.dark) .bgm__bar-fill {
+  background: linear-gradient(90deg, #d6448a, #9b6bd6);
+  box-shadow: 0 0 6px rgba(214, 68, 138, 0.26);
+}
+
+html:not(.dark) .bgm__range::-webkit-slider-runnable-track {
+  background: rgba(120, 70, 110, 0.16);
+}
+
+html:not(.dark) .bgm__range::-webkit-slider-thumb {
+  background: #d6448a;
+  box-shadow: 0 0 5px rgba(214, 68, 138, 0.3);
+}
+
+html:not(.dark) .bgm__range::-moz-range-track {
+  background: rgba(120, 70, 110, 0.16);
+}
+
+html:not(.dark) .bgm__range::-moz-range-thumb {
+  background: #d6448a;
+}
+
+html:not(.dark) .bgm__empty code {
+  background: rgba(214, 68, 138, 0.07);
+  color: #a3306a;
+}
+
+/* ---------- 窄屏：面板不再贴右，避免顶出视口 ---------- */
+
+@media (max-width: 640px) {
+  .bgm__panel {
+    width: min(272px, calc(100vw - 32px));
+    right: -6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bgm.is-playing .bgm__disc {
+    animation: none;
+  }
+
+  .bgm-pop-enter-active,
+  .bgm-pop-leave-active {
+    transition: opacity 0.15s linear;
+  }
+}

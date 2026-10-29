@@ -13,6 +13,7 @@ from app.api.v1 import (
     categories,
     downloads,
     materials,
+    music,
     parse,
     settings,
     stats,
@@ -47,6 +48,8 @@ api_router.include_router(backups.router)
 # 设置 / 统计
 api_router.include_router(settings.router)
 api_router.include_router(stats.router)
+# 背景音乐歌单
+api_router.include_router(music.router)
 # WebSocket
 api_router.include_router(ws.router)
 

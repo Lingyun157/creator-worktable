@@ -19,6 +19,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
+from app.api.v1.music import music_path
 from app.core.config import config
 from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
@@ -157,6 +158,16 @@ app.include_router(api_router, prefix="/api/v1")
 @app.get("/api/v1/system/uptime", include_in_schema=False)
 async def uptime() -> dict:
     return {"uptime": round(time.time() - STARTED_AT, 1)}
+
+
+# --------------------------------------------------------------------------
+# 背景音乐（用户自行往 音乐/ 里丢文件，无需导入）
+# --------------------------------------------------------------------------
+
+# 必须挂在下面的 SPA catch-all **之前**：Starlette 按注册顺序匹配，
+# 后注册的 Mount 永远轮不到，请求会被 `/{full_path:path}` 直接吞掉。
+_music_dir = music_path()
+app.mount("/music", StaticFiles(directory=str(_music_dir)), name="music")
 
 
 # --------------------------------------------------------------------------
