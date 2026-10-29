@@ -365,17 +365,21 @@ html.dark {
   overflow-x: clip;
 }
 
-/* 四角光带：铺在首屏，底部渐隐，不干扰下方内容 */
+/* 四角光带：铺在首屏，底部渐隐，不干扰下方内容。
+ * 高度必须收在面板范围内（面板 = hero 上 -22 / 下 +20，共 452px）。
+ * 原来写 640px，图会一直铺到统计带上方，看起来像是从面板里漏出来的。 */
 .dashboard::before {
   content: '';
   position: absolute;
   z-index: -1;
-  top: 0;
+  top: -22px;
   left: 50%;
   width: min(1240px, calc(100% + 2 * var(--sp-6)));
-  height: 640px;
+  height: 452px;
   transform: translateX(-50%);
-  background: url('/art/hero-rays.webp') center top / 100% auto no-repeat;
+  /* 用 100% 100% 而不是 100% auto：图片自带底边渐隐，纵向压进面板高度后
+   * 渐隐正好落在面板下缘，不会截出一条硬边 */
+  background: url('/art/hero-rays.webp') center top / 100% 100% no-repeat;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-slow) var(--ease-out);
@@ -385,15 +389,17 @@ html.dark .dashboard::before {
   opacity: 0.9;
 }
 
-/* 立绘：只在深色出现。浅色主题下深底渲的立绘会变成一块脏色块 */
-.dashboard::after {
+/* 立绘：挂在 .hero 自己身上、贴右下角对齐，因此天然不会超出面板。
+ * 之前挂在 .dashboard 上并给了 right:-48px，裙摆和青色拖尾会穿过边框垂到
+ * 面板外面 —— 那就是「图片溢出边界」的来源。 */
+.dashboard .hero.hero::after {
   content: '';
   position: absolute;
   z-index: -1;
   top: 0;
-  right: -48px;
+  right: 0;
+  bottom: 0;
   width: min(54%, 720px);
-  height: 396px;
   background: url('/art/hero-character.webp') right bottom / contain no-repeat;
   opacity: 0;
   pointer-events: none;
@@ -401,7 +407,7 @@ html.dark .dashboard::before {
   transition: opacity var(--dur-slow) var(--ease-out);
 }
 
-html.dark .dashboard::after {
+html.dark .dashboard .hero.hero::after {
   opacity: 0.97;
 }
 
@@ -485,7 +491,7 @@ html.dark .dashboard .hero.hero::before {
 /* 窄屏放弃立绘与光带：挤在一起反而两头都不清楚 */
 @media (max-width: 960px) {
   .dashboard::before,
-  .dashboard::after {
+  .dashboard .hero.hero::after {
     display: none;
   }
   .dashboard .hero.hero {
@@ -749,7 +755,7 @@ html:not(.dark) .dashboard .hero.hero::before {
 }
 
 /* ---- 2. 立绘：白装甲靠阴影与背景分离，否则袖口会融进瓷底 ---- */
-html:not(.dark) .dashboard::after {
+html:not(.dark) .dashboard .hero.hero::after {
   opacity: 0.95;
   filter: drop-shadow(0 14px 26px rgba(122, 64, 118, 0.16))
     drop-shadow(0 2px 6px rgba(122, 64, 118, 0.1));

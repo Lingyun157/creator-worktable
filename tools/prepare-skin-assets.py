@@ -42,6 +42,42 @@ def trim_alpha(im: Image.Image, pad: int = 2) -> Image.Image:
     )
 
 
+def crop_to_frame(im: Image.Image, pad: int = 3, thresh: int = 140) -> Image.Image:
+    """裁到 HUD 框线的外接框，把框外那圈外发光去掉。
+
+    为什么必须裁：面板图在框线之外还画了一圈粉色/青色的外发光（左 29px、上
+    26px、右 23px、下 24px）。CSS 里这张图是 `background-size: 100% 100%`
+    铺满伪元素的，于是那圈光正好落在框线**外侧**，看起来就像图片溢出了面板
+    边界 —— 底部那条尤其明显，直接压到统计带的边上。
+
+    只按 alpha 裁（trim_alpha）不够：外发光不是透明的，会被当成有效内容留下。
+    这里改用「亮度 + 不透明度」找真正可见的线，线以外的一律不要。
+    """
+    if im.mode != "RGBA":
+        im = im.convert("RGBA")
+    px = im.load()
+    w, h = im.size
+    xs: list[int] = []
+    ys: list[int] = []
+    # 隔行隔列取样：1600x682 逐像素跑一遍没有必要，线宽远超取样步长
+    for y in range(0, h, 2):
+        for x in range(0, w, 2):
+            r, g, b, a = px[x, y]
+            if a > 60 and (r * 299 + g * 587 + b * 114) // 1000 >= thresh:
+                xs.append(x)
+                ys.append(y)
+    if not xs:
+        return im
+    return im.crop(
+        (
+            max(0, min(xs) - pad),
+            max(0, min(ys) - pad),
+            min(w, max(xs) + pad),
+            min(h, max(ys) + pad),
+        )
+    )
+
+
 def fade_bottom(im: Image.Image, start: float = 0.76) -> Image.Image:
     """把底边做成透明渐隐，让图能「长」进深色背景里。
 
@@ -138,8 +174,10 @@ def main() -> None:
     report.append(f"{p.name:22s} {rays.width}x{rays.height} -> {p.stat().st_size / 1024:6.0f} KB")
 
     # ---------- 3. HUD 面板框 ----------
-    panel = trim_alpha(Image.open(SRC / "sidebar-bg.png"), pad=0)
-    p = save_webp(panel, "panel-frame.webp", max_width=1600, quality=QUALITY_THUMB)
+    # 先按 alpha 去空白，再裁到框线外接框 —— 后者是为了切掉框外的外发光，
+    # 否则它会越过框线漏到面板外面（详见 crop_to_frame 的注释）。
+    panel = crop_to_frame(trim_alpha(Image.open(SRC / "sidebar-bg.png"), pad=0))
+    p = save_webp(panel, "panel-frame.webp", max_width=1600, quality=QUALITY_ART)
     report.append(f"{p.name:22s} {panel.width}x{panel.height} -> {p.stat().st_size / 1024:6.0f} KB")
 
     # ---------- 4. 品牌头像：抠白底 ----------

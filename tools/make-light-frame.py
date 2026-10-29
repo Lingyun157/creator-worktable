@@ -22,8 +22,11 @@ from pathlib import Path
 from PIL import Image, ImageFilter
 
 ROOT = Path(__file__).resolve().parent.parent
-SRC = ROOT / "素材" / "sidebar-bg.png"
-OUT = ROOT / "frontend" / "public" / "art" / "panel-frame-light.webp"
+ART = ROOT / "frontend" / "public" / "art"
+# 直接拿 prepare-skin-assets.py 已经裁好外发光圈的深色框做输入：
+# 两个主题共用同一个外接框，框线位置才不会一深一浅对不上。
+SRC = ART / "panel-frame.webp"
+OUT = ART / "panel-frame-light.webp"
 CHECK = ROOT / "docs" / "ui-skin-preview" / "_check-frame-light.png"
 
 # 反转后的明度区间。下界太低会出黑斑，上界太高线就没了
@@ -51,12 +54,11 @@ def invert_lightness(im: Image.Image) -> Image.Image:
 def build() -> Path:
     im = Image.open(SRC).convert("RGBA")
 
-    # 半分辨率处理：纯 Python 逐像素遍历，全尺寸慢一倍且没有可见收益，
-    # 这张图在前端最多铺到 1600px 宽，半分辨率放大后依然够用
-    half = im.resize((im.width // 2, im.height // 2), Image.LANCZOS)
-    light = invert_lightness(half)
+    # 已经是裁掉外发光圈的成品（约 1600x632），不用再缩：
+    # 缩一半会让金角刻线糊掉，而这张图在前端正好铺到 1000~1600px 宽
+    light = invert_lightness(im)
     # 轻微柔化，压掉逐像素反相放大出来的色带
-    light = light.filter(ImageFilter.GaussianBlur(0.4))
+    light = light.filter(ImageFilter.GaussianBlur(0.3))
 
     OUT.parent.mkdir(parents=True, exist_ok=True)
     light.save(OUT, "WEBP", quality=88, method=6)
