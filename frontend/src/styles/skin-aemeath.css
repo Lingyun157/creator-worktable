@@ -1,0 +1,715 @@
+/**
+ * 「爱弥斯」主题皮肤 —— 鸣潮 Aemeath 的视觉语言
+ *
+ * 取的是她的「光」与「材质」，不是「形」：粉发光谱（粉→紫→青）、白色装甲的
+ * 洁净感、细金线、胸口的波动爱心、以及电子幽灵式的数字噪点。
+ *
+ * 两条硬约束：
+ * 1. 深色是主场景（素材图都是深底渲的），浅色另做一套「白瓷」映射，
+ *    不复用深色素材 —— 把深色底图塞进白底界面一定会脏。
+ * 2. 所有颜色都走 theme.css 已有的令牌名，因此 Element Plus 会自动跟随
+ *    （element.css 把 --el-* 全映射到了 --brand-*）。
+ *
+ * 想退回原主题：删掉 styles/index.css 里对本文件的 @import 即可。
+ */
+
+/* ==========================================================================
+   一、浅色：白瓷 + 粉紫（深色素材一律不用，只借色相与细金线）
+   ========================================================================== */
+:root {
+  /* 品牌：粉为主，紫为副，青只做点缀 */
+  --brand-primary: #d6448a;
+  --brand-primary-strong: #c02f77;
+  --brand-primary-soft: rgba(214, 68, 138, 0.1);
+  --brand-primary-fade: rgba(214, 68, 138, 0.055);
+  --brand-violet: #8b5cf6;
+  --brand-cyan: #0ea5b7;
+  --brand-gold: #b08d3f;
+  --brand-gradient: linear-gradient(120deg, #d6448a 0%, #8b5cf6 62%, #0ea5b7 100%);
+  --brand-gradient-soft: linear-gradient(
+    120deg,
+    rgba(214, 68, 138, 0.12) 0%,
+    rgba(139, 92, 246, 0.09) 60%,
+    rgba(14, 165, 183, 0.07) 100%
+  );
+  --brand-glow: 0 0 0 1px rgba(214, 68, 138, 0.16), 0 8px 28px rgba(214, 68, 138, 0.14);
+
+  /* 语义色：与主题色相靠拢，但要和"粉"拉开距离，否则用户分不清主色和报错 */
+  --accent-amber: #c98a1e;
+  --accent-amber-soft: rgba(201, 138, 30, 0.12);
+  --accent-rose: #e0455f;
+  --accent-rose-soft: rgba(224, 69, 95, 0.11);
+  --accent-emerald: #159f7a;
+  --accent-emerald-soft: rgba(21, 159, 122, 0.11);
+
+  /* 底色：带一丝粉的暖白，纯白会让粉色发灰 */
+  --bg-body: #fbf8fc;
+  --bg-surface: #ffffff;
+  --bg-surface-2: #f7f2f9;
+  --bg-sunken: #f2ecf5;
+  --bg-hover: rgba(122, 96, 132, 0.07);
+  --bg-fill: rgba(122, 96, 132, 0.1);
+  --bg-fill-strong: rgba(122, 96, 132, 0.17);
+
+  --text-primary: #1b1522;
+  --text-secondary: rgba(43, 33, 53, 0.7);
+  --text-muted: rgba(43, 33, 53, 0.44);
+
+  --border-base: rgba(78, 55, 92, 0.14);
+  --border-strong: rgba(78, 55, 92, 0.24);
+  --border-light: rgba(78, 55, 92, 0.07);
+
+  --sidebar-bg: linear-gradient(175deg, #fdfaff 0%, #f8f2fb 55%, #f5eef9 100%);
+  --sidebar-text: rgba(43, 33, 53, 0.72);
+  --sidebar-text-active: var(--brand-primary);
+  --sidebar-active-bg: rgba(214, 68, 138, 0.09);
+  --topbar-bg: rgba(251, 248, 252, 0.82);
+
+  --glass-bg: rgba(255, 255, 255, 0.7);
+  --glass-bg-strong: rgba(255, 255, 255, 0.9);
+  --glass-bg-sunken: rgba(246, 241, 249, 0.75);
+  --glass-border: rgba(255, 255, 255, 0.7);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8), 0 8px 30px rgba(80, 40, 100, 0.08);
+
+  --shadow-xs: 0 1px 2px rgba(70, 35, 90, 0.05);
+  --shadow-sm: 0 1px 3px rgba(70, 35, 90, 0.06), 0 5px 16px rgba(70, 35, 90, 0.05);
+  --shadow-md: 0 2px 10px rgba(70, 35, 90, 0.08), 0 14px 34px rgba(70, 35, 90, 0.08);
+  --shadow-lg: 0 6px 20px rgba(70, 35, 90, 0.1), 0 28px 64px rgba(70, 35, 90, 0.12);
+  --shadow-focus: 0 0 0 4px rgba(214, 68, 138, 0.16);
+
+  --grid-line: rgba(78, 55, 92, 0.045);
+  --grid-size: 56px;
+  --notch-color: #b08d3f;
+  color-scheme: light;
+}
+
+/* ==========================================================================
+   二、深色：深宇宙 + 粉发的光（主场景）
+   ========================================================================== */
+html.dark {
+  --brand-primary: #ff8fc4;
+  --brand-primary-strong: #ffa9d3;
+  --brand-primary-soft: rgba(255, 143, 196, 0.15);
+  --brand-primary-fade: rgba(255, 143, 196, 0.08);
+  --brand-violet: #b98cff;
+  --brand-cyan: #6fe7ff;
+  --brand-gold: #e7c98f;
+  --brand-gradient: linear-gradient(120deg, #ff8fc4 0%, #b98cff 58%, #6fe7ff 100%);
+  --brand-gradient-soft: linear-gradient(
+    120deg,
+    rgba(255, 143, 196, 0.18) 0%,
+    rgba(185, 140, 255, 0.14) 58%,
+    rgba(111, 231, 255, 0.1) 100%
+  );
+  --brand-glow: 0 0 0 1px rgba(255, 143, 196, 0.22), 0 10px 34px rgba(255, 143, 196, 0.18);
+
+  --accent-amber: #e7c98f;
+  --accent-amber-soft: rgba(231, 201, 143, 0.14);
+  --accent-rose: #ff5c8a;
+  --accent-rose-soft: rgba(255, 92, 138, 0.16);
+  --accent-emerald: #4fe0b4;
+  --accent-emerald-soft: rgba(79, 224, 180, 0.14);
+
+  --bg-body: #07080e;
+  --bg-surface: #10131f;
+  --bg-surface-2: #171b2c;
+  --bg-sunken: #0b0d16;
+  --bg-hover: rgba(180, 170, 220, 0.09);
+  --bg-fill: rgba(180, 170, 220, 0.12);
+  --bg-fill-strong: rgba(180, 170, 220, 0.2);
+
+  --text-primary: #f4f1f8;
+  --text-secondary: rgba(238, 234, 248, 0.64);
+  --text-muted: rgba(238, 234, 248, 0.38);
+  --text-inverse: #0b0710;
+
+  --border-base: rgba(226, 214, 255, 0.13);
+  --border-strong: rgba(226, 214, 255, 0.24);
+  --border-light: rgba(226, 214, 255, 0.07);
+
+  --sidebar-bg: linear-gradient(178deg, #0d0f1a 0%, #0a0c15 48%, #0b0d19 100%);
+  --sidebar-text: rgba(238, 234, 248, 0.6);
+  --sidebar-text-active: #ffb3d6;
+  --sidebar-active-bg: linear-gradient(
+    100deg,
+    rgba(255, 143, 196, 0.17) 0%,
+    rgba(185, 140, 255, 0.09) 62%,
+    transparent 100%
+  );
+  --topbar-bg: rgba(9, 10, 18, 0.76);
+
+  --glass-bg: rgba(16, 19, 31, 0.68);
+  --glass-bg-strong: rgba(22, 26, 41, 0.9);
+  --glass-bg-sunken: rgba(9, 11, 19, 0.8);
+  --glass-border: rgba(226, 214, 255, 0.11);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 10px 40px rgba(0, 0, 0, 0.5);
+
+  --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.4);
+  --shadow-sm: 0 1px 3px rgba(0, 0, 0, 0.45), 0 5px 18px rgba(0, 0, 0, 0.34);
+  --shadow-md: 0 2px 10px rgba(0, 0, 0, 0.5), 0 16px 40px rgba(0, 0, 0, 0.42);
+  --shadow-lg: 0 6px 22px rgba(0, 0, 0, 0.55), 0 32px 72px rgba(0, 0, 0, 0.5);
+  --shadow-focus: 0 0 0 4px rgba(255, 143, 196, 0.22);
+
+  --grid-line: rgba(180, 200, 255, 0.045);
+  --grid-size: 56px;
+  --notch-color: #e7c98f;
+  color-scheme: dark;
+}
+
+/* ==========================================================================
+   三、环境光：粉发的余晖 + 深空
+   ========================================================================== */
+body::before {
+  background:
+    radial-gradient(ellipse 78% 58% at 12% -4%, rgba(214, 68, 138, 0.1), transparent 62%),
+    radial-gradient(ellipse 66% 52% at 88% 6%, rgba(139, 92, 246, 0.09), transparent 62%),
+    radial-gradient(ellipse 60% 46% at 52% 102%, rgba(14, 165, 183, 0.06), transparent 68%);
+}
+
+html.dark body::before {
+  background:
+    radial-gradient(ellipse 76% 56% at 10% -6%, rgba(255, 143, 196, 0.16), transparent 60%),
+    radial-gradient(ellipse 64% 50% at 90% 4%, rgba(185, 140, 255, 0.13), transparent 62%),
+    radial-gradient(ellipse 70% 48% at 48% 104%, rgba(111, 231, 255, 0.07), transparent 66%);
+}
+
+/* 网格换成偏青的冷调，并叠加极淡的扫描线（电子幽灵的呼吸感） */
+body::after {
+  background-image:
+    linear-gradient(var(--grid-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px),
+    repeating-linear-gradient(
+      180deg,
+      rgba(111, 231, 255, 0.028) 0 1px,
+      transparent 1px 3px
+    );
+  background-size:
+    var(--grid-size) var(--grid-size),
+    var(--grid-size) var(--grid-size),
+    100% 3px;
+  -webkit-mask-image: radial-gradient(ellipse 92% 78% at 50% 0%, #000 22%, transparent 80%);
+  mask-image: radial-gradient(ellipse 92% 78% at 50% 0%, #000 22%, transparent 80%);
+}
+
+::selection {
+  background: rgba(255, 143, 196, 0.28);
+  color: var(--text-primary);
+}
+
+/* ==========================================================================
+   四、侧边栏：品牌徽章 + 发丝侧栏
+   ========================================================================== */
+.sidebar {
+  border-right: 1px solid var(--border-light);
+}
+
+/* 右缘一条从粉到青的竖光带：像角色发梢扫过栏边 */
+.sidebar::after {
+  content: '';
+  position: absolute;
+  top: 8%;
+  right: -1px;
+  width: 1px;
+  height: 84%;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(255, 143, 196, 0.55) 22%,
+    rgba(185, 140, 255, 0.4) 52%,
+    rgba(111, 231, 255, 0.3) 74%,
+    transparent 100%
+  );
+  pointer-events: none;
+}
+
+/* 品牌信标：换成像素风徽章头像，原呼吸光点改为一圈光环。
+ * 类名重复写是为了压过 AppLayout.css（scoped）里的 `background: var(--brand-gradient)`，
+ * 那个简写会把 background-image 一并重置，头像就不显示了。 */
+.sidebar .sidebar__beacon.sidebar__beacon {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background-color: transparent;
+  background-image: url('/art/brand-mark.png');
+  background-size: 100%;
+  background-position: center;
+  background-repeat: no-repeat;
+  box-shadow:
+    0 0 0 1px rgba(255, 143, 196, 0.4),
+    0 0 14px rgba(255, 143, 196, 0.28);
+  animation: none;
+}
+
+.sidebar .sidebar__beacon.sidebar__beacon::after {
+  inset: -3px;
+  border: 1px solid transparent;
+  background: linear-gradient(140deg, rgba(255, 143, 196, 0.75), rgba(111, 231, 255, 0.55)) border-box;
+  -webkit-mask:
+    linear-gradient(#000 0 0) padding-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask-composite: exclude;
+  animation: none;
+}
+
+.sidebar .sidebar__brand.sidebar__brand {
+  gap: 12px;
+}
+
+.sidebar .sidebar__name.sidebar__name {
+  font-size: 15.5px;
+  letter-spacing: 0.01em;
+}
+
+/* 导航激活：左指示条改成渐变 + 光晕 */
+.sidebar .nav-item__bar.nav-item__bar {
+  width: 2px;
+  height: 60%;
+  background: linear-gradient(180deg, #ff8fc4, #b98cff 55%, #6fe7ff);
+  box-shadow: 0 0 10px rgba(255, 143, 196, 0.75);
+}
+
+.nav-item.is-active .nav-item__label {
+  text-shadow: 0 0 18px rgba(255, 143, 196, 0.4);
+}
+
+/* ==========================================================================
+   五、顶栏与进度条
+   ========================================================================== */
+.main .topbar.topbar {
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(
+      90deg,
+      rgba(255, 143, 196, 0.34) 0%,
+      rgba(185, 140, 255, 0.2) 42%,
+      rgba(111, 231, 255, 0.16) 72%,
+      transparent 100%
+    )
+    1;
+}
+
+.scroll-progress::before {
+  box-shadow: 0 0 14px rgba(255, 143, 196, 0.6);
+}
+
+/* ==========================================================================
+   六、卡片：HUD 细边 + 角标（游戏面板的"嵌进屏幕"感）
+   ========================================================================== */
+.wt-card {
+  position: relative;
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+}
+
+html.dark .wt-card {
+  background: linear-gradient(168deg, rgba(23, 27, 44, 0.92) 0%, rgba(14, 17, 29, 0.94) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    var(--shadow-sm);
+}
+
+/* 左上 / 右下 两枚金色角标：呼应角色装甲上的缝线 */
+.wt-card::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background:
+    linear-gradient(var(--notch-color), var(--notch-color)) left top / 12px 1px no-repeat,
+    linear-gradient(var(--notch-color), var(--notch-color)) left top / 1px 12px no-repeat,
+    linear-gradient(var(--notch-color), var(--notch-color)) right bottom / 12px 1px no-repeat,
+    linear-gradient(var(--notch-color), var(--notch-color)) right bottom / 1px 12px no-repeat;
+  opacity: 0.45;
+}
+
+.wt-card--hover:hover {
+  border-color: rgba(255, 143, 196, 0.28);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 0 0 1px rgba(255, 143, 196, 0.1),
+    0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+.wt-card__header {
+  border-bottom: 1px solid var(--border-light);
+}
+
+.wt-card__title::before {
+  content: '';
+  width: 3px;
+  height: 13px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff8fc4, #b98cff);
+  box-shadow: 0 0 8px rgba(255, 143, 196, 0.6);
+}
+
+/* 圆角统一收紧一点：Apple 的大圆角配机甲线框会显得软 */
+:root,
+html.dark {
+  --r-lg: 14px;
+  --r-xl: 18px;
+}
+
+/* ==========================================================================
+   七、首页 Hero：立绘 + 四角光带
+   ========================================================================== */
+.dashboard {
+  position: relative;
+  isolation: isolate;
+}
+
+/* 立绘向右越界一点才有"出画"感，但要裁住，否则会带出横向滚动条 */
+.stage {
+  overflow-x: clip;
+}
+
+/* 四角光带：铺在首屏，底部渐隐，不干扰下方内容 */
+.dashboard::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 50%;
+  width: min(1240px, calc(100% + 2 * var(--sp-6)));
+  height: 640px;
+  transform: translateX(-50%);
+  background: url('/art/hero-rays.webp') center top / 100% auto no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+html.dark .dashboard::before {
+  opacity: 0.9;
+}
+
+/* 立绘：只在深色出现。浅色主题下深底渲的立绘会变成一块脏色块 */
+.dashboard::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  right: -48px;
+  width: min(54%, 720px);
+  height: 396px;
+  background: url('/art/hero-character.webp') right bottom / contain no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  filter: drop-shadow(0 12px 30px rgba(255, 143, 196, 0.1));
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+html.dark .dashboard::after {
+  opacity: 0.97;
+}
+
+/* Hero 改竖排：动作按钮落到标题下方，右侧整块让给立绘。
+ * 选择器重复写一次类名是为了压过 PageHeader 的 scoped 样式 ——
+ * 组件样式在构建时才注入，靠 @import 顺序赢不了它，只能提特异性。 */
+.dashboard .hero.hero {
+  position: relative;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-end;
+  min-height: 410px;
+  padding: 0 0 var(--sp-7);
+  margin-bottom: var(--sp-7);
+}
+
+/* 文字与按钮往内让出距离。
+ * 这里必须用 margin 而不是父级 padding：绝对定位的伪元素是相对 padding box
+ * 定位的，给 .hero 加 padding 会连边框一起推走，两者间距永远不变。 */
+.dashboard .hero .hero__text.hero__text {
+  max-width: min(560px, 50%);
+  margin-left: var(--sp-6);
+}
+
+.dashboard .hero .hero__title.hero__title {
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
+  text-shadow: 0 0 42px rgba(255, 143, 196, 0.22);
+}
+
+.dashboard .hero .hero__eyebrow.hero__eyebrow {
+  font-family: 'Rajdhani', 'SF Mono', ui-monospace, monospace;
+  font-size: 12px;
+  letter-spacing: 0.32em;
+  text-transform: uppercase;
+  color: var(--brand-primary);
+  text-shadow: 0 0 16px rgba(255, 143, 196, 0.5);
+}
+
+.dashboard .hero .hero__desc.hero__desc {
+  max-width: 520px;
+}
+
+.dashboard .hero .hero__actions.hero__actions {
+  padding-bottom: 0;
+  margin-top: var(--sp-5);
+  margin-left: var(--sp-6);
+}
+
+@media (max-width: 1180px) {
+  .dashboard .hero .hero__text.hero__text {
+    max-width: min(500px, 62%);
+  }
+}
+
+/* Hero 外框：那张横向 HUD 面板图的比例（2.34:1）跟 hero 区最接近，
+ * 放这里切角不会明显变形。层级压在最底，立绘叠在它上面。
+ * 左右外扩量要小于 stage 的左右留白（24px），否则左边会被侧边栏压住，
+ * 只剩内框线露出来，看起来就像文字紧贴着边框。 */
+.dashboard .hero.hero::before {
+  content: '';
+  position: absolute;
+  top: -22px;
+  right: -18px;
+  bottom: -20px;
+  left: -16px;
+  z-index: -1;
+  background: url('/art/panel-frame.webp') center / 100% 100% no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+html.dark .dashboard .hero.hero::before {
+  opacity: 0.62;
+}
+
+/* 窄屏放弃立绘与光带：挤在一起反而两头都不清楚 */
+@media (max-width: 960px) {
+  .dashboard::before,
+  .dashboard::after {
+    display: none;
+  }
+  .dashboard .hero.hero {
+    min-height: 0;
+    margin-bottom: var(--sp-7);
+  }
+  .dashboard .hero .hero__text.hero__text {
+    max-width: none;
+    margin-left: 0;
+  }
+  .dashboard .hero .hero__actions.hero__actions {
+    margin-left: 0;
+  }
+}
+
+/* ==========================================================================
+   八、统计带：抬高成"仪表盘"，不用 HUD 整图
+   ========================================================================== */
+/* 横向 HUD 边框图（2.34:1）纵向压到统计带（5:1）会把切角压扁，所以这里
+ * 只用渐变与角标，图留给首屏 Hero —— 那个区域的比例才接得住。 */
+.wt-stat-band {
+  position: relative;
+  border: 1px solid var(--border-light);
+  background:
+    linear-gradient(120deg, rgba(255, 143, 196, 0.05) 0%, transparent 42%),
+    var(--bg-surface);
+  overflow: hidden;
+}
+
+html.dark .wt-stat-band {
+  border-color: rgba(255, 143, 196, 0.18);
+  background:
+    radial-gradient(ellipse 90% 130% at 4% 0%, rgba(255, 143, 196, 0.1), transparent 58%),
+    linear-gradient(118deg, rgba(255, 143, 196, 0.06) 0%, transparent 46%),
+    linear-gradient(168deg, rgba(23, 27, 44, 0.92) 0%, rgba(12, 15, 26, 0.95) 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.05),
+    0 0 0 1px rgba(255, 143, 196, 0.05),
+    var(--shadow-sm);
+}
+
+/* 左侧lead区：原主题那层几乎看不见的橙雾，换成粉雾 */
+.wt-stat-band__lead {
+  background:
+    radial-gradient(ellipse 120% 90% at 0% 0%, rgba(255, 143, 196, 0.16), transparent 62%),
+    linear-gradient(165deg, rgba(185, 140, 255, 0.08), transparent 70%);
+  background-size: 100% 100%;
+  animation: none;
+}
+
+/* 主数字：不做 background-clip 渐变 —— CountUp 内部是嵌套节点，
+ * 拿到透明的 text-fill 却没有父级背景可裁，数字会直接消失。
+ * 用粉白实色 + 双层光晕，既有发光感又不会丢。 */
+.wt-stat-band__value {
+  font-variant-numeric: tabular-nums;
+  color: #c0246b;
+  text-shadow: 0 0 22px rgba(214, 68, 138, 0.18);
+}
+
+html.dark .wt-stat-band__value {
+  color: #ffe7f3;
+  text-shadow:
+    0 0 26px rgba(255, 143, 196, 0.45),
+    0 0 62px rgba(185, 140, 255, 0.28);
+}
+
+.wt-stat-band__spark span {
+  background: linear-gradient(180deg, #ffa8d2 0%, rgba(185, 140, 255, 0.6) 100%);
+  opacity: 0.62;
+  box-shadow: 0 0 10px rgba(255, 143, 196, 0.35);
+}
+
+/* ==========================================================================
+   九、CTA 磁贴：主磁贴走粉紫渐变，其余做玻璃
+   ========================================================================== */
+.wt-cta {
+  border: 1px solid var(--border-light);
+  background: var(--bg-surface);
+  overflow: hidden;
+}
+
+html.dark .wt-cta {
+  background: linear-gradient(150deg, rgba(26, 30, 48, 0.9) 0%, rgba(13, 16, 27, 0.92) 100%);
+}
+
+.wt-cta--primary,
+html.dark .wt-cta--primary {
+  border-color: transparent;
+  background:
+    radial-gradient(ellipse 120% 140% at 0% 0%, rgba(255, 255, 255, 0.28), transparent 52%),
+    linear-gradient(126deg, #ff8fc4 0%, #c98bff 56%, #7fe0ff 100%);
+  box-shadow: 0 12px 36px rgba(255, 143, 196, 0.26);
+}
+
+/* 磁贴上扫过的斜向高光 */
+.wt-cta::after {
+  background: linear-gradient(
+    100deg,
+    transparent 20%,
+    rgba(255, 255, 255, 0.16) 46%,
+    transparent 70%
+  );
+}
+
+.wt-cta--primary .wt-cta__title,
+html.dark .wt-cta--primary .wt-cta__title {
+  color: #14091c;
+}
+
+.wt-cta--primary .wt-cta__desc,
+html.dark .wt-cta--primary .wt-cta__desc {
+  color: rgba(20, 9, 28, 0.7);
+}
+
+.wt-cta--primary .wt-cta__arrow,
+html.dark .wt-cta--primary .wt-cta__arrow {
+  color: rgba(20, 9, 28, 0.8);
+}
+
+.wt-cta--primary:hover,
+html.dark .wt-cta--primary:hover {
+  box-shadow: 0 16px 44px rgba(255, 143, 196, 0.38);
+}
+
+/* ==========================================================================
+   十、按钮 / 输入 / 滚动条 / 焦点
+   ========================================================================== */
+/* AI 成片页的分段页签：激活态做成一块"通电的面板"，
+ * 原样式是白底药丸，在深色下会突兀地亮成一片。 */
+.agent-tabs .agent-tab.is-active.is-active {
+  background: linear-gradient(118deg, #ff9ecb 0%, #c99cff 100%);
+  box-shadow: 0 3px 16px rgba(255, 143, 196, 0.32);
+}
+
+.agent-tabs .agent-tab.is-active.is-active .agent-tab__label {
+  color: #1a0b22;
+}
+
+.agent-tabs .agent-tab.is-active.is-active .agent-tab__hint {
+  color: rgba(26, 11, 34, 0.68);
+}
+
+.el-button--primary,
+html.dark .el-button--primary {
+  background: linear-gradient(122deg, #ff8fc4 0%, #c98bff 100%);
+  color: #16091d;
+  font-weight: 650;
+  box-shadow: 0 4px 16px rgba(255, 143, 196, 0.22);
+}
+
+.el-button--primary:hover,
+html.dark .el-button--primary:hover {
+  background: linear-gradient(122deg, #ffa2ce 0%, #d4a0ff 100%);
+  color: #16091d;
+  box-shadow: 0 8px 26px rgba(255, 143, 196, 0.34);
+}
+
+.el-button--default,
+html.dark .el-button--default {
+  background: var(--bg-fill);
+  color: var(--brand-primary);
+}
+
+/* 输入框聚焦：粉边 + 外辉光，对齐爱弥斯胸口的波动光 */
+.el-input__wrapper.is-focus,
+.el-textarea__inner:focus,
+.el-select__wrapper.is-focused {
+  background: var(--bg-surface);
+  box-shadow:
+    0 0 0 1px var(--brand-primary) inset,
+    0 0 18px rgba(255, 143, 196, 0.22) !important;
+}
+
+html.dark .el-input__wrapper,
+html.dark .el-textarea__inner,
+html.dark .el-select__wrapper {
+  background: rgba(180, 170, 220, 0.08);
+}
+
+/* 表格：选中行用粉色低透明，斑马纹压低 */
+.wt-table .el-table__row--striped td.el-table__cell {
+  background: rgba(180, 170, 220, 0.04) !important;
+}
+
+/* 滚动条 */
+html:not(.dark) ::-webkit-scrollbar-thumb {
+  background: rgba(214, 68, 138, 0.22);
+}
+
+html.dark ::-webkit-scrollbar-thumb {
+  background: rgba(255, 143, 196, 0.22);
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover {
+  background: rgba(255, 143, 196, 0.38);
+}
+
+/* Element 开关 / 滑块 / 分页的选中态跟随主色（EP 已映射，此处只补发光） */
+.el-switch.is-checked .el-switch__core,
+html.dark .el-switch.is-checked .el-switch__core {
+  box-shadow: 0 0 12px rgba(255, 143, 196, 0.45);
+}
+
+/* 弹层统一加一层冷调边，避免纯黑浮在深空上显得"贴纸感" */
+html.dark .el-dialog,
+html.dark .el-drawer,
+html.dark .el-popper {
+  border: 1px solid rgba(226, 214, 255, 0.1);
+}
+
+/* ==========================================================================
+   十一、章节头与文字链
+   ========================================================================== */
+.wt-section-head__index {
+  font-family: 'Rajdhani', 'SF Mono', ui-monospace, monospace;
+  color: var(--brand-primary);
+  letter-spacing: 0.28em;
+}
+
+.wt-section-head__title {
+  letter-spacing: -0.015em;
+}
+
+.wt-arrow-link {
+  color: var(--brand-primary);
+}
+
+.wt-gradient-text {
+  background: var(--brand-gradient);
+}

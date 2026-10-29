@@ -139,6 +139,8 @@ const mediaTypeOption = computed<EChartsOption | null>(() => {
       {
         type: 'bar',
         barWidth: '46%',
+        // 只有一种类型时 46% 会撑成半张卡片的大色块，看着像个色板而不是图表
+        barMaxWidth: 72,
         itemStyle: { borderRadius: [6, 6, 0, 0] },
         animationDelay: (idx: number) => idx * 110,
         data: data.map((d) => d.count),

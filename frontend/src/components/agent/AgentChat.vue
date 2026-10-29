@@ -397,8 +397,8 @@ function toolTitle(tool: AgentToolTrace) {
 
 .chat__suggestion:hover:not(:disabled) {
   border-style: solid;
-  border-color: var(--brand, #6366f1);
-  color: var(--brand, #6366f1);
+  border-color: var(--brand-primary, #6366f1);
+  color: var(--brand-primary, #6366f1);
 }
 
 .msg {
@@ -421,7 +421,7 @@ function toolTitle(tool: AgentToolTrace) {
   place-items: center;
   font-size: 11px;
   font-weight: 700;
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   color: var(--text-secondary);
 }
 
@@ -445,7 +445,7 @@ function toolTitle(tool: AgentToolTrace) {
 .msg__bubble {
   padding: 10px 14px;
   border-radius: 12px;
-  background: var(--bg-subtle, #f6f7f9);
+  background: var(--bg-surface-2, #f6f7f9);
   font-size: 13px;
   line-height: 1.72;
   color: var(--text-primary);
@@ -454,7 +454,7 @@ function toolTitle(tool: AgentToolTrace) {
 }
 
 .msg--user .msg__bubble {
-  background: var(--brand, #6366f1);
+  background: var(--brand-primary, #6366f1);
   color: #fff;
 }
 
@@ -567,7 +567,7 @@ function toolTitle(tool: AgentToolTrace) {
   width: 16px;
   height: 16px;
   border-radius: 50%;
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   color: var(--text-muted);
   font-size: 10px;
   display: grid;
@@ -612,7 +612,7 @@ function toolTitle(tool: AgentToolTrace) {
 .hits__item {
   padding: 1px 8px;
   border-radius: var(--r-full);
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   color: var(--text-muted);
   font-size: 11px;
   cursor: help;

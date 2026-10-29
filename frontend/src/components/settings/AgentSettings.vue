@@ -369,7 +369,7 @@ onMounted(() => {
 .agent-badge {
   padding: 1px 8px;
   border-radius: var(--r-full);
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   color: var(--text-muted);
   font-size: 11px;
 }
@@ -423,7 +423,7 @@ onMounted(() => {
   padding: 3px 9px;
   border: 1px solid var(--border-light);
   border-radius: var(--r-full);
-  background: var(--bg-subtle, #f6f7f9);
+  background: var(--bg-surface-2, #f6f7f9);
   color: var(--text-secondary);
   font-size: 11.5px;
   cursor: help;
@@ -434,7 +434,7 @@ onMounted(() => {
   padding: 0 4px;
   border-radius: 4px;
   background: rgba(99, 102, 241, 0.1);
-  color: var(--brand, #6366f1);
+  color: var(--brand-primary, #6366f1);
   font-size: 10px;
 }
 
@@ -466,7 +466,7 @@ onMounted(() => {
   display: block;
   padding: 8px 10px;
   border-radius: 8px;
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: 11.5px;
   color: var(--text-secondary);

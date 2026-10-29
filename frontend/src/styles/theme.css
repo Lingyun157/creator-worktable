@@ -98,6 +98,10 @@
   --display-2: clamp(24px, 2.6vw, 32px);
   --hero-number: clamp(40px, 4.4vw, 54px);
 
+  /* ---------- 字体 ---------- */
+  /* 等宽字体栈：路径、版本号、时间码这类需要对齐的内容用 */
+  --font-mono: 'SF Mono', 'JetBrains Mono', 'Cascadia Mono', Consolas, ui-monospace, monospace;
+
   /* ---------- 氛围网格 ---------- */
   --grid-line: rgba(60, 60, 67, 0.055);
   --grid-size: 54px;

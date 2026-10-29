@@ -1,4 +1,6 @@
-/** 样式统一入口（顺序敏感：令牌 → 基础 → Element 覆盖） */
+/** 样式统一入口（顺序敏感：令牌 → 基础 → Element 覆盖 → 皮肤） */
 @import './theme.css';
 @import './base.css';
 @import './element.css';
+/* 爱弥斯皮肤：整体重映射令牌并叠加外观，必须放在最后才能盖住上面三层 */
+@import './skin-aemeath.css';

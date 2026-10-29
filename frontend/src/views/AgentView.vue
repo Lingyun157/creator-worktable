@@ -465,7 +465,7 @@ onBeforeUnmount(() => {
   margin-bottom: var(--sp-5);
   border: 1px solid var(--border-light);
   border-radius: var(--r-full);
-  background: var(--bg-subtle, #f6f7f9);
+  background: var(--bg-surface-2, #f6f7f9);
 }
 
 .agent-tab {
@@ -501,7 +501,7 @@ onBeforeUnmount(() => {
 }
 
 .agent-tab.is-active .agent-tab__hint {
-  color: var(--brand, #6366f1);
+  color: var(--brand-primary, #6366f1);
 }
 
 .agent-alert__link {
@@ -571,7 +571,7 @@ onBeforeUnmount(() => {
   padding: 5px 10px;
   border: 1px solid var(--border-light);
   border-radius: var(--r-full);
-  background: var(--bg-subtle, transparent);
+  background: var(--bg-surface-2, transparent);
   color: var(--text-secondary);
   font-size: 12px;
   cursor: pointer;
@@ -579,8 +579,8 @@ onBeforeUnmount(() => {
 }
 
 .chip:hover {
-  border-color: var(--brand, #6366f1);
-  color: var(--brand, #6366f1);
+  border-color: var(--brand-primary, #6366f1);
+  color: var(--brand-primary, #6366f1);
 }
 
 .composer__row {
@@ -621,8 +621,8 @@ onBeforeUnmount(() => {
 }
 
 .aspect-chip.is-active {
-  border-color: var(--brand, #6366f1);
-  background: var(--brand-soft, rgba(99, 102, 241, 0.08));
+  border-color: var(--brand-primary, #6366f1);
+  background: var(--brand-primary-soft, rgba(99, 102, 241, 0.08));
 }
 
 .aspect-chip__label {
@@ -695,7 +695,7 @@ onBeforeUnmount(() => {
 .output__status {
   padding: 2px 9px;
   border-radius: var(--r-full);
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   color: var(--text-muted);
   font-size: 11px;
   letter-spacing: 0.04em;
@@ -780,7 +780,7 @@ onBeforeUnmount(() => {
 }
 
 .block__link:hover {
-  color: var(--brand, #6366f1);
+  color: var(--brand-primary, #6366f1);
 }
 
 .script__logline {
@@ -808,7 +808,7 @@ onBeforeUnmount(() => {
   flex: none;
   font-size: 11px;
   font-weight: 700;
-  color: var(--brand, #6366f1);
+  color: var(--brand-primary, #6366f1);
   font-variant-numeric: tabular-nums;
   padding-top: 2px;
 }
@@ -847,7 +847,7 @@ onBeforeUnmount(() => {
 
 .shot__thumb {
   width: 100%;
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -877,13 +877,13 @@ onBeforeUnmount(() => {
 
 .shot__no {
   font-weight: 700;
-  color: var(--brand, #6366f1);
+  color: var(--brand-primary, #6366f1);
 }
 
 .shot__tag {
   padding: 1px 6px;
   border-radius: var(--r-full);
-  background: var(--bg-subtle, #f3f4f6);
+  background: var(--bg-surface-2, #f3f4f6);
 }
 
 .shot__caption {

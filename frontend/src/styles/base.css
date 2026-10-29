@@ -18,8 +18,10 @@ body,
 }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'PingFang SC',
-    'Helvetica Neue', 'Microsoft YaHei', system-ui, sans-serif;
+  /* 鸿蒙字体放在最前：装了就用（本地桌面场景很常见），没装自动落到系统字体。
+   * 不引 @font-face —— 中文 TTF 单字重 8MB，为一个界面主题付这个首屏代价不划算。 */
+  font-family: 'HarmonyOS Sans SC', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display',
+    'PingFang SC', 'Helvetica Neue', 'Microsoft YaHei', system-ui, sans-serif;
   font-size: 14px;
   line-height: 1.6;
   letter-spacing: -0.005em;
