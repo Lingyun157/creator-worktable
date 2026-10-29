@@ -9,7 +9,9 @@
  * 用户往里丢文件、点面板右上角刷新即可看到，不需要导入流程、也没有数据库。
  *
  * 三个约束：
- * 1. 浏览器禁止无手势自动播放，所以首次进入只预载不播放，点一下才响；
+ * 1. 默认开启：进页面就播。浏览器禁止无手势自动播放，play() 会抛 NotAllowedError，
+ *    所以拦下时挂一个一次性监听，用户第一次点/按任意处就接上 —— 观感等价于自动播放，
+ *    并用唱片外圈的呼吸光提示「点一下就会响」；
  * 2. 曲目索引 / 音量 / 循环模式写 localStorage，刷新页面不跳歌；
  * 3. 所有颜色走 theme.css 令牌；样式写在 MusicPlayer.css（不加 scoped —— scoped 会生成
  *    [data-v-x] 把特异性抬高一档，反而压过皮肤里同类的 .bgm-* 规则，之前吃过这个亏）。
@@ -34,6 +36,8 @@ type LoopMode = 'list' | 'one'
 const open = ref(false)
 const loading = ref(false)
 const playing = ref(false)
+/** 自动播放被浏览器策略拦下了，正等用户第一次交互 */
+const awaitingGesture = ref(false)
 const tracks = ref<MusicTrack[]>([])
 const index = ref(0)
 const currentTime = ref(0)
@@ -110,6 +114,26 @@ async function loadPlaylist(keepCurrent = true): Promise<void> {
   }
 }
 
+/**
+ * 默认开启的“起播闸门”：只放行一次。
+ *
+ * 之所以不放进歌单加载里：首次进页面要等 restore() 把音量/曲目恢复完再播，
+ * 否则会先用默认音量、从第一首响一下再跳走。之后再有人调它（刷新歌单、
+ * 往里丢新歌）也因为已放行而直接返回，不会把用户主动按下的暂停顶掉。
+ */
+let autoStarted = false
+
+function autoStartIfReady(): void {
+  if (autoStarted || !tracks.value.length) return
+  autoStarted = true
+  syncSource()
+  void play()
+}
+
+function refresh(): void {
+  void loadPlaylist(true).then(autoStartIfReady)
+}
+
 /* ---------------- 播放控制 ---------------- */
 
 function syncSource(): void {
@@ -136,10 +160,45 @@ async function play(): Promise<void> {
   try {
     await el.play()
     playing.value = true
-  } catch {
-    // 无手势自动播放会被拒绝（NotAllowedError），保持暂停态即可
+    disarmGesture()
+  } catch (err) {
     playing.value = false
+    // 只有「缺少用户手势」这一种才值得挂监听。换源失败、解码失败之类再挂也没用，
+    // 反而会让用户点任何地方都白跑一次 play()。
+    if ((err as { name?: string })?.name === 'NotAllowedError') armGesture()
   }
+}
+
+/**
+ * 被浏览器拦下后，等用户第一次点页面/按键时接上播放。
+ *
+ * 用捕获阶段监听：React 也好 Vue 也好，页面上的 stopPropagation 拦不住，
+ * 免得某个组件的点击处理把这次机会吃掉。
+ */
+let gestureHandler: ((event: Event) => void) | null = null
+
+function armGesture(): void {
+  if (gestureHandler) return
+  awaitingGesture.value = true
+  gestureHandler = (event: Event) => {
+    // 点的是播放器自己的控件：各按钮有自己的 handler，这里让位，别抢
+    if (rootRef.value?.contains(event.target as Node)) {
+      disarmGesture()
+      return
+    }
+    disarmGesture()
+    void play()
+  }
+  document.addEventListener('pointerdown', gestureHandler, true)
+  document.addEventListener('keydown', gestureHandler, true)
+}
+
+function disarmGesture(): void {
+  if (!gestureHandler) return
+  document.removeEventListener('pointerdown', gestureHandler, true)
+  document.removeEventListener('keydown', gestureHandler, true)
+  gestureHandler = null
+  awaitingGesture.value = false
 }
 
 function stop(): void {
@@ -233,7 +292,7 @@ function onMeta(): void {
 function togglePanel(): void {
   open.value = !open.value
   // 每次打开都重扫一次盘，用户刚丢进 音乐/ 的文件立刻可见
-  if (open.value) void loadPlaylist(true)
+  if (open.value) refresh()
 }
 
 function onClickOutside(event: MouseEvent): void {
@@ -251,11 +310,14 @@ onMounted(async () => {
   await loadPlaylist(false)
   restore()
   syncSource()
+  // 默认开启：进页面直接起播。被浏览器拦下时 play() 内部会转成「等首次交互」
+  autoStartIfReady()
   document.addEventListener('click', onClickOutside)
   document.addEventListener('keydown', onKey)
 })
 
 onBeforeUnmount(() => {
+  disarmGesture()
   document.removeEventListener('click', onClickOutside)
   document.removeEventListener('keydown', onKey)
   audioRef.value?.pause()
@@ -263,12 +325,22 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div ref="rootRef" class="bgm" :class="{ 'is-open': open, 'is-playing': playing }">
+  <div
+    ref="rootRef"
+    class="bgm"
+    :class="{ 'is-open': open, 'is-playing': playing, 'is-waiting': awaitingGesture }"
+  >
     <button
       class="bgm__trigger wt-press"
       type="button"
       :aria-expanded="open"
-      :title="current ? `背景音乐：${current.title} — ${current.artist}` : '背景音乐'"
+      :title="
+        awaitingGesture && current
+          ? `已就绪：点击页面任意处开始播放 · ${current.title}`
+          : current
+            ? `背景音乐：${current.title} — ${current.artist}`
+            : '背景音乐'
+      "
       @click="togglePanel"
     >
       <span class="bgm__ring" :style="{ '--p': progressPct }" aria-hidden="true" />
@@ -281,7 +353,7 @@ onBeforeUnmount(() => {
         <header class="bgm__head">
           <span class="bgm__eyebrow">BGM</span>
           <span class="bgm__scale" aria-hidden="true" />
-          <button class="bgm__iconbtn" type="button" title="重新扫描歌单" @click="loadPlaylist(true)">
+          <button class="bgm__iconbtn" type="button" title="重新扫描歌单" @click="refresh">
             <el-icon :size="12"><RefreshRight /></el-icon>
           </button>
           <button class="bgm__iconbtn" type="button" title="收起" @click="open = false">
