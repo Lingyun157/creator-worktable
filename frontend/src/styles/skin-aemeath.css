@@ -5,8 +5,9 @@
  * 洁净感、细金线、胸口的波动爱心、以及电子幽灵式的数字噪点。
  *
  * 两条硬约束：
- * 1. 深色是主场景（素材图都是深底渲的），浅色另做一套「白瓷」映射，
- *    不复用深色素材 —— 把深色底图塞进白底界面一定会脏。
+ * 1. 深色是主场景（素材图都是深底渲的）。浅色不能直接把深色底图塞进白底界面
+ *    —— 一定会脏。HUD 面板那张走 tools/make-light-frame.py 做「保留色相、反转
+ *    明度」派生出 panel-frame-light.webp；立绘本身是白装甲粉发，白底可直接用。
  * 2. 所有颜色都走 theme.css 已有的令牌名，因此 Element Plus 会自动跟随
  *    （element.css 把 --el-* 全映射到了 --brand-*）。
  *
@@ -411,9 +412,11 @@ html.dark .dashboard::after {
   position: relative;
   flex-direction: column;
   align-items: flex-start;
-  justify-content: flex-end;
+  /* 垂直居中而不是贴底：面板有 410px 高，内容只占一半，贴底会让上半部空出
+   * 一大条，看起来像内容被挤下去了。居中后上下留白对称。 */
+  justify-content: center;
   min-height: 410px;
-  padding: 0 0 var(--sp-7);
+  padding: 0 0 var(--sp-6);
   margin-bottom: var(--sp-7);
 }
 
@@ -489,12 +492,14 @@ html.dark .dashboard .hero.hero::before {
     min-height: 0;
     margin-bottom: var(--sp-7);
   }
+  /* 别清零：HUD 外框在这个宽度仍然在，文字贴到框线上会像溢出。
+   * 保留 16px 内缩，正好落在框线内侧。 */
   .dashboard .hero .hero__text.hero__text {
     max-width: none;
-    margin-left: 0;
+    margin-left: var(--sp-4);
   }
   .dashboard .hero .hero__actions.hero__actions {
-    margin-left: 0;
+    margin-left: var(--sp-4);
   }
 }
 
@@ -625,23 +630,28 @@ html.dark .wt-cta--primary:hover {
   color: rgba(26, 11, 34, 0.68);
 }
 
-.el-button--primary,
-html.dark .el-button--primary {
+/* 主按钮：重复类名提特异性。
+ * 坑：Element Plus 的 .el-button--default 是**尺寸**类（不是"默认类型"），
+ * 主按钮的 class 实际是 "el-button--primary el-button--default"。如果下面那条
+ * 默认样式不排除 primary，就会把这里的渐变底整个盖掉，只剩文字色和阴影，
+ * 看起来像"按钮没做样式"。 */
+.el-button--primary.el-button--primary,
+html.dark .el-button--primary.el-button--primary {
   background: linear-gradient(122deg, #ff8fc4 0%, #c98bff 100%);
   color: #16091d;
   font-weight: 650;
   box-shadow: 0 4px 16px rgba(255, 143, 196, 0.22);
 }
 
-.el-button--primary:hover,
-html.dark .el-button--primary:hover {
+.el-button--primary.el-button--primary:hover,
+html.dark .el-button--primary.el-button--primary:hover {
   background: linear-gradient(122deg, #ffa2ce 0%, #d4a0ff 100%);
   color: #16091d;
   box-shadow: 0 8px 26px rgba(255, 143, 196, 0.34);
 }
 
-.el-button--default,
-html.dark .el-button--default {
+/* 真正的"默认"按钮：必须排除主按钮 */
+.el-button--default:not(.el-button--primary) {
   background: var(--bg-fill);
   color: var(--brand-primary);
 }
@@ -712,4 +722,129 @@ html.dark .el-popper {
 
 .wt-gradient-text {
   background: var(--brand-gradient);
+}
+
+/* ==========================================================================
+   十二、浅色补齐：同一套 HUD 语言，只换材质（白瓷代替深空）
+
+   为什么单独成段：上面几乎所有结构性处理都写在 html.dark 下，浅色只剩一个
+   白底 —— 首屏一大块空白，边框、立绘、光带全是 opacity: 0。这一段把浅色补成
+   「白瓷面板 + 梅紫细线 + 金刻线」，而不是简单地把深色规则解锁。
+
+   面板图用的是 panel-frame-light.webp，由 tools/make-light-frame.py 生成：
+   保留色相反转明度，深海军蓝底 → 淡蓝瓷白，白线 → 深紫灰，金色仍是金色。
+   直接 RGB 反相会把青翻成橙、粉翻成绿，整张图会变成羊皮纸。
+   ========================================================================== */
+
+/* ---- 1. 首屏面板：反转图铺底，叠两层品牌色薄雾 ---- */
+html:not(.dark) .dashboard .hero.hero::before {
+  background:
+    radial-gradient(ellipse 40% 62% at 16% 6%, rgba(214, 68, 138, 0.1), transparent 64%) left top / 100% 100%
+      no-repeat,
+    radial-gradient(ellipse 36% 54% at 94% 92%, rgba(14, 165, 183, 0.09), transparent 68%) left top / 100% 100%
+      no-repeat,
+    url('/art/panel-frame-light.webp') left top / 100% 100% no-repeat;
+  /* 略留一点透，让页面的暖白底透上来，比纯冷调瓷面更贴肤色 */
+  opacity: 0.94;
+}
+
+/* ---- 2. 立绘：白装甲靠阴影与背景分离，否则袖口会融进瓷底 ---- */
+html:not(.dark) .dashboard::after {
+  opacity: 0.95;
+  filter: drop-shadow(0 14px 26px rgba(122, 64, 118, 0.16))
+    drop-shadow(0 2px 6px rgba(122, 64, 118, 0.1));
+}
+
+/* ---- 3. 文字：深色那套粉色外发光在白底上只会糊成一团，换实色字与浅投影 ---- */
+html:not(.dark) .dashboard .hero .hero__title.hero__title {
+  text-shadow: 0 2px 18px rgba(255, 255, 255, 0.9);
+}
+
+html:not(.dark) .dashboard .hero .hero__eyebrow.hero__eyebrow {
+  text-shadow: none;
+  letter-spacing: 0.34em;
+  /* 原色 #d6448a 压在淡紫瓷面上只有 3:1 左右，加大字号对比不够就靠压深 */
+  color: #b32c70;
+}
+
+/* ---- 4. 统计带：瓷面 + 金边，左侧保留一层粉雾当"高光区" ---- */
+html:not(.dark) .wt-stat-band {
+  border-color: rgba(176, 141, 63, 0.26);
+  background:
+    radial-gradient(ellipse 86% 130% at 3% 0%, rgba(214, 68, 138, 0.09), transparent 58%),
+    linear-gradient(118deg, rgba(214, 68, 138, 0.04) 0%, transparent 46%),
+    linear-gradient(168deg, #ffffff 0%, #fbf7fc 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 1px 2px rgba(70, 35, 90, 0.04),
+    0 16px 40px -22px rgba(120, 60, 120, 0.24);
+}
+
+/* 左侧 lead 区：深色那版 16% 的粉雾在白底上会显脏，压到 8% */
+html:not(.dark) .wt-stat-band__lead {
+  background:
+    radial-gradient(ellipse 120% 90% at 0% 0%, rgba(214, 68, 138, 0.08), transparent 62%),
+    linear-gradient(165deg, rgba(139, 92, 246, 0.05), transparent 70%);
+}
+
+/* 柱状条：浅色用实色渐变，深色那版的发光在白底上会散开 */
+html:not(.dark) .wt-stat-band__spark span {
+  background: linear-gradient(180deg, #e8609f 0%, rgba(139, 92, 246, 0.72) 100%);
+  opacity: 0.5;
+  box-shadow: none;
+}
+
+/* ---- 5. 卡片：加一层自上而下的瓷面渐变 + 极淡外阴影，避免纯白平贴 ---- */
+html:not(.dark) .wt-card {
+  background: linear-gradient(180deg, #ffffff 0%, #fcf9fd 100%);
+  box-shadow:
+    inset 0 1px 0 #ffffff,
+    0 1px 2px rgba(70, 35, 90, 0.04),
+    0 14px 32px -22px rgba(120, 60, 120, 0.22);
+}
+
+/* 卡角金标：浅色比深色更需要一点不透明度才看得见 */
+html:not(.dark) .wt-card::before {
+  opacity: 0.62;
+}
+
+/* 悬停：深色那版用的是 45% 黑阴影，白底上会糊出一道脏边，换品牌色冷阴影 */
+html:not(.dark) .wt-card--hover:hover {
+  border-color: rgba(214, 68, 138, 0.24);
+  box-shadow:
+    0 0 0 1px rgba(214, 68, 138, 0.07),
+    0 16px 36px -18px rgba(122, 60, 128, 0.28);
+}
+
+/* ---- 6. CTA 非主磁贴：深色那版是深底渐变，浅色补一层白瓷 ----
+ * 必须排除主磁贴：这条规则在文件里排在 .wt-cta--primary 之后，特异性同为
+ * (0,1,1)，不排除就会把主磁贴的粉紫渐变整个盖成白底。 */
+html:not(.dark) .wt-cta:not(.wt-cta--primary) {
+  background: linear-gradient(155deg, #ffffff 0%, #fbf6fc 100%);
+}
+
+html:not(.dark) .wt-cta:not(.wt-cta--primary):hover {
+  border-color: rgba(214, 68, 138, 0.22);
+}
+
+/* ---- 7. 次要按钮：--bg-fill 只有 10% 紫灰，压在白瓷面板上几乎看不出形状，
+ * 用 inset 描边补一条边界（不用 border，避免尺寸跳动） ---- */
+html:not(.dark) .el-button--default:not(.el-button--primary) {
+  box-shadow: inset 0 0 0 1px rgba(214, 68, 138, 0.2);
+}
+
+/* ---- 8. 输入框聚焦：深色靠 22% 粉辉光，浅色降到 14% 免得一圈粉雾 ---- */
+html:not(.dark) .el-input__wrapper.is-focus,
+html:not(.dark) .el-textarea__inner:focus,
+html:not(.dark) .el-select__wrapper.is-focused {
+  box-shadow:
+    0 0 0 1px var(--brand-primary) inset,
+    0 0 16px rgba(214, 68, 138, 0.14) !important;
+}
+
+/* ---- 9. 侧边栏：底部压一层淡紫，收住"悬浮指挥坞"的下缘 ---- */
+html:not(.dark) .sidebar {
+  box-shadow:
+    inset -1px 0 0 rgba(78, 55, 92, 0.06),
+    0 18px 44px -30px rgba(120, 60, 120, 0.3);
 }
