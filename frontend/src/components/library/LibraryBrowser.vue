@@ -135,7 +135,7 @@ function clearFilters() {
         v-if="loadError"
         error
         title="素材加载失败"
-        description="请确认后端服务 http://127.0.0.1:8000 已启动后重试。"
+        description="请确认后端服务已启动后重试。"
       >
         <el-button type="primary" @click="emit('search')">重新加载</el-button>
       </EmptyState>

@@ -220,7 +220,7 @@ const hasAnyData = computed(() => (stats.value?.materials.total ?? 0) > 0)
       v-if="error"
       error
       title="无法加载总览数据"
-      description="后端服务 http://127.0.0.1:8000 未响应，请启动服务后重试。"
+      description="后端服务未响应，请启动服务后重试。"
     >
       <el-button type="primary" @click="refreshAll">重新加载</el-button>
     </EmptyState>

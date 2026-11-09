@@ -4,7 +4,8 @@
 
 1. 把工作目录切到 exe 所在位置（相对路径、中文路径下的子进程调用都依赖它）
 2. **单实例检测**：若本程序已在运行，直接把浏览器指向已有实例并退出
-3. **端口避让**：默认 8000，被其他程序占用时向后顺延，避免「打不开」
+3. **端口避让**：默认 8788（不用 8000，酷狗会占），被其他程序占用时向后顺延，
+   避免「打不开」
 4. 启动后端（uvicorn，进程内运行），并延迟打开浏览器
 5. 出错时保留窗口并打印原因，避免双击后一闪而过
 
@@ -13,18 +14,20 @@
 
 from __future__ import annotations
 
-import json
 import os
-import socket
 import sys
 import threading
 import time
-import urllib.request
 import webbrowser
 from pathlib import Path
 
+from app.core.netport import SocketInUseError, is_bind_conflict, pick_port
+
 APP_TITLE = "创作者多功能工作台"
-DEFAULT_PORT = 8000
+#: 与 ``app/core/config.py`` 的 ``port`` 默认值保持一致。
+#: 这里单独定义而不 import config：启动器必须在第三方依赖（pydantic 等）
+#: 可用之前就能选出端口，否则「依赖缺失」会表现成「程序没反应」。
+DEFAULT_PORT = 8788
 PORT_SCAN_LIMIT = 30
 
 
@@ -74,56 +77,7 @@ def _set_title(text: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# 端口与实例探测
-# ---------------------------------------------------------------------------
-
-
-def _port_available(port: int) -> bool:
-    """该端口能否被本机回环地址绑定。"""
-    with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as sock:
-        try:
-            sock.bind(("127.0.0.1", port))
-            return True
-        except OSError:
-            return False
-
-
-def _is_running_instance(port: int) -> bool:
-    """探测端口上是否已经跑着本程序（而不是别的服务）。"""
-    try:
-        with urllib.request.urlopen(
-            f"http://127.0.0.1:{port}/api/v1/system/uptime", timeout=1.5
-        ) as resp:
-            if resp.status != 200:
-                return False
-            payload = json.loads(resp.read().decode("utf-8"))
-        return isinstance(payload, dict) and "uptime" in payload
-    except Exception:  # noqa: BLE001 - 连不上就是没跑
-        return False
-
-
-def _pick_port(preferred: int) -> tuple[int, bool]:
-    """挑选可用端口。
-
-    Returns:
-        ``(端口, 是否命中已运行的同类实例)``。命中实例时端口即该实例端口。
-    """
-    if _is_running_instance(preferred):
-        return preferred, True
-    for offset in range(PORT_SCAN_LIMIT):
-        port = preferred + offset
-        if port > 65535:
-            break
-        if _port_available(port):
-            return port, False
-        # 顺延时也要小心：顺延到的端口可能正是另一个本程序实例
-        if _is_running_instance(port):
-            return port, True
-    raise RuntimeError(f"从 {preferred} 起连续 {PORT_SCAN_LIMIT} 个端口均被占用，无法启动")
-
-
-# ---------------------------------------------------------------------------
-# 浏览器
+# 端口与浏览器
 # ---------------------------------------------------------------------------
 
 
@@ -162,8 +116,8 @@ def main() -> int:
     print(f"  程序目录：{runtime}")
 
     try:
-        port, already_running = _pick_port(preferred)
-    except RuntimeError as exc:
+        port, already_running = pick_port(preferred, limit=PORT_SCAN_LIMIT)
+    except SocketInUseError as exc:
         print(f"\n[启动失败] {exc}")
         input("\n按回车键退出…")
         return 1
@@ -211,6 +165,14 @@ def main() -> int:
         )
     except KeyboardInterrupt:
         pass
+    except OSError as exc:
+        if not is_bind_conflict(exc):
+            raise
+        print(f"\n[启动失败] 端口 {port} 绑定失败：{exc}")
+        print("  该端口刚被其他程序抢占，或已被安全软件拦截。")
+        print("  可设置环境变量 WORKTABLE_PORT 指定其他端口后重试。")
+        input("\n按回车键退出…")
+        return 1
     except Exception:  # noqa: BLE001
         import traceback
 

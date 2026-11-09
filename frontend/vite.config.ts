@@ -15,8 +15,10 @@ export default defineConfig({
     port: 5173,
     strictPort: false,
     proxy: {
+      // 后端默认端口见 backend/app/core/config.py（8788）。
+      // 若后端因端口占用顺延，改这里或临时设 WORKTABLE_PORT 对齐。
       '/api': {
-        target: 'http://127.0.0.1:8000',
+        target: 'http://127.0.0.1:8788',
         changeOrigin: true,
         ws: true,
       },

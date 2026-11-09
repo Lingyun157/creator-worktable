@@ -40,7 +40,10 @@ class AppConfig(BaseSettings):
     app_name: str = "创作者多功能工作台"
 
     host: str = "127.0.0.1"
-    port: int = 8000
+    #: 默认端口。**不用 8000**：酷狗音乐的 kgservice 会监听 0.0.0.0:8000，
+    #: 导致本程序绑 127.0.0.1:8000 时报 WinError 10013（权限不允许的绑定）。
+    #: 被占用时仍会自动向后顺延，见 app/core/netport.py。
+    port: int = 8788
     debug: bool = False
 
     data_dir: str = ""

@@ -208,12 +208,12 @@ usePointerParallax()
             type="warning"
             :closable="false"
             title="无法连接后端服务"
-            description="后端 http://127.0.0.1:8000 未响应，页面展示为空数据。请启动后端服务后点击右上角重试。"
+            description="后端服务未响应，页面展示为空数据。请启动后端服务后点击右上角重试。"
           >
             <template #default>
               <div class="flex-between gap-3">
                 <span class="text-sm text-secondary">
-                  后端 http://127.0.0.1:8000 未响应，页面已进入只读降级状态。
+                  后端服务未响应，页面已进入只读降级状态。
                 </span>
                 <el-button size="small" @click="settingStore.loadSettings(true)">重试连接</el-button>
               </div>

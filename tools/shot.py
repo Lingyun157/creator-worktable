@@ -5,7 +5,7 @@
 Emulation.setEmulatedMedia 切换 light/dark 并顺带设置 localStorage。
 
 用法：
-    python tools/shot.py --base http://127.0.0.1:8000 --out D:/tmp/shots
+    python tools/shot.py --base http://127.0.0.1:8788 --out D:/tmp/shots
 """
 
 from __future__ import annotations
@@ -143,7 +143,7 @@ class Browser:
 
 def main() -> None:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--base", default="http://127.0.0.1:8000")
+    ap.add_argument("--base", default="http://127.0.0.1:8788")
     ap.add_argument("--out", default="D:/tmp/shots")
     ap.add_argument("--pages", default="/,#/materials")
     args = ap.parse_args()

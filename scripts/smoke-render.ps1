@@ -6,9 +6,9 @@
 #
 # 用法（需先启动后端）：
 #   powershell -ExecutionPolicy Bypass -File scripts\smoke-render.ps1
-#   powershell -ExecutionPolicy Bypass -File scripts\smoke-render.ps1 -Base http://127.0.0.1:8000
+#   powershell -ExecutionPolicy Bypass -File scripts\smoke-render.ps1 -Base http://127.0.0.1:8788
 
-param([string]$Base = "http://127.0.0.1:8000")
+param([string]$Base = "http://127.0.0.1:8788")
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot

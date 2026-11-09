@@ -3,7 +3,7 @@
 用法：
     1) 先启动后端：cd backend && python -m app.main
     2) 另开终端：  cd backend && python scripts/verify_api.py
-    可选：python scripts/verify_api.py --base http://127.0.0.1:8000
+    可选：python scripts/verify_api.py --base http://127.0.0.1:8788
 
 覆盖：健康检查 → 链接解析 → 创建下载任务 → 任务轮询 → 素材导入 → 素材检索 →
       分类/标签 → 查重 → 工具可用性 → 备份 → 设置 → 首页统计 → 前端静态资源。
@@ -46,7 +46,7 @@ def data_of(resp: httpx.Response) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--base", default="http://127.0.0.1:8000")
+    parser.add_argument("--base", default="http://127.0.0.1:8788")
     parser.add_argument("--url", default="https://www.bilibili.com/video/BV1xx411c7mD")
     args = parser.parse_args()
 

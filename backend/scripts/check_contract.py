@@ -76,7 +76,7 @@ NON_ENDPOINT = {"/api/v1", "/api"}
 
 
 def main() -> int:
-    base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8000"
+    base = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8788"
     try:
         backend = openapi_paths(base)
     except Exception as exc:  # noqa: BLE001

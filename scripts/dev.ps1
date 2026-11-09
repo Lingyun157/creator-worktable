@@ -1,5 +1,7 @@
-﻿# 开发模式：同时启动后端（8000）与前端 Vite 开发服务器（5173）
+﻿# 开发模式：同时启动后端（8788）与前端 Vite 开发服务器（5173）
 # 用法：powershell -ExecutionPolicy Bypass -File scripts\dev.ps1
+# 注意：这里直连 uvicorn，不走 app.main 的端口避让。若 8788 被占用，
+#       改下面的 --port 以及 frontend/vite.config.ts 的 proxy target 保持一致。
 
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -24,9 +26,9 @@ if (-not (Test-Path "$root\frontend\node_modules")) {
     Pop-Location
 }
 
-Write-Host "[启动] 后端 http://127.0.0.1:8000/docs" -ForegroundColor Green
+Write-Host "[启动] 后端 http://127.0.0.1:8788/docs" -ForegroundColor Green
 $backend = Start-Process -PassThru -NoNewWindow -FilePath "python" `
-    -ArgumentList "-m", "uvicorn", "app.main:app", "--reload", "--host", "127.0.0.1", "--port", "8000" `
+    -ArgumentList "-m", "uvicorn", "app.main:app", "--reload", "--host", "127.0.0.1", "--port", "8788" `
     -WorkingDirectory "$root\backend"
 
 Write-Host "[启动] 前端 http://127.0.0.1:5173" -ForegroundColor Green

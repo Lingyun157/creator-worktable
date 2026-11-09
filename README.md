@@ -110,13 +110,14 @@ alembic upgrade head          # 或直接启动服务，启动时自动建表
 
 # 3) 启动后端
 python -m app.main
-#    服务：http://127.0.0.1:8000
-#    文档：http://127.0.0.1:8000/docs
+#    服务：http://127.0.0.1:8788
+#    文档：http://127.0.0.1:8788/docs
+#    端口被占用会自动顺延，实际地址以终端输出为准
 
 # 4) 前端（二选一）
 cd ../frontend
-npm install && npm run build   # 构建产物由后端直接托管，刷新 http://127.0.0.1:8000 即可
-npm run dev                    # 或启动开发服务器 http://127.0.0.1:5173（已配置代理到 8000）
+npm install && npm run build   # 构建产物由后端直接托管，刷新 http://127.0.0.1:8788 即可
+npm run dev                    # 或启动开发服务器 http://127.0.0.1:5173（已配置代理到 8788）
 ```
 
 ### 使用 Celery + Redis（可选，推荐批量下载场景）
@@ -276,7 +277,7 @@ python backend/mcp_server.py --print-config
 
 | 环境变量 | 默认值 | 说明 |
 |---|---|---|
-| `WORKTABLE_HOST` / `WORKTABLE_PORT` | `127.0.0.1` / `8000` | 监听地址与端口 |
+| `WORKTABLE_HOST` / `WORKTABLE_PORT` | `127.0.0.1` / `8788` | 监听地址与端口（默认避开 8000，酷狗等软件会占用） |
 | `WORKTABLE_DATA_DIR` | `backend/data` | 数据库、缓存、临时文件、日志目录 |
 | `WORKTABLE_DEFAULT_DOWNLOAD_DIR` | `~/Documents/创作工作台素材` | 默认下载目录 |
 | `WORKTABLE_TASK_BROKER` | `auto` | `auto` / `celery` / `inline` |

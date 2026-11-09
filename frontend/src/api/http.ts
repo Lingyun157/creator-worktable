@@ -113,7 +113,12 @@ function networkMessage(error: AxiosError): string {
     return `请求超时（${Math.round(t / 1000)}s），请检查后端服务或稍后重试`
   }
   if (error.code === 'ERR_CANCELED') return '请求已取消'
-  return '无法连接后端服务（http://127.0.0.1:8000），请确认服务已启动'
+  // 不写死端口：后端端口可配置且会自动顺延，写死必然过时。
+  // 同源部署时当前 origin 就是后端地址，直接从 location 取。
+  const origin = typeof window !== 'undefined' ? window.location.origin : ''
+  return origin
+    ? `无法连接后端服务（${origin}），请确认服务已启动`
+    : '无法连接后端服务，请确认服务已启动'
 }
 
 export const http: AxiosInstance = axios.create({

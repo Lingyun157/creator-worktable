@@ -1,13 +1,14 @@
 """FastAPI 应用入口。
 
 启动：`python -m app.main` 或 `uvicorn app.main:app --reload`
-文档：http://127.0.0.1:8000/docs
+文档：http://127.0.0.1:8788/docs（端口见 `app/core/config.py` 的 `port`）
 """
 
 from __future__ import annotations
 
 import asyncio
 import logging
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -88,7 +89,8 @@ app.add_middleware(
     allow_origins=[
         "http://127.0.0.1:5173",
         "http://localhost:5173",
-        "http://127.0.0.1:8000",
+        # 实际监听端口在启动时才能确定（可能顺延），故此处按配置值兜底；
+        # 同源请求本来就不需要 CORS，跨源只会来自 Vite（5173，已单列）。
         f"http://{config.host}:{config.port}",
     ],
     allow_credentials=True,
@@ -225,15 +227,80 @@ else:
 
 
 def main() -> None:
+    """命令行启动入口（`python -m app.main`）。
+
+    端口策略：优先 `config.port`（默认 8788），被占用则向后顺延，
+    顺延范围内都不可用时报可读错误而不是抛 WinError 10013。
+    """
+    import socket as _socket
+
     import uvicorn
 
-    uvicorn.run(
-        "app.main:app",
-        host=config.host,
-        port=config.port,
-        reload=config.debug,
-        log_level="debug" if config.debug else "info",
-    )
+    from app.core.netport import SocketInUseError, is_bind_conflict, pick_port
+
+    preferred = config.port
+    excluded: set[int] = set()
+
+    while True:
+        try:
+            port, already_running = pick_port(
+                preferred, host=config.host, exclude=excluded
+            )
+        except SocketInUseError as exc:
+            raise SystemExit(f"\n[启动失败] {exc}") from exc
+
+        origin = f"http://{config.host}:{port}"
+        if already_running:
+            print(f"服务已在运行：{origin}")
+            return
+
+        if port != preferred:
+            print(f"端口 {preferred} 已被其他程序占用，改用 {port}")
+        os.environ["WORKTABLE_PORT"] = str(port)
+        # 让 lifespan 日志等后续读取配置的地方拿到**实际**端口，而不是配置默认值
+        try:
+            config.port = port
+        except (ValueError, TypeError):  # 配置对象被设为不可变时忽略
+            pass
+        print(f"访问地址：{origin}")
+        print(f"接口文档：{origin}/docs")
+
+        log_level = "debug" if config.debug else "info"
+        sock: _socket.socket | None = None
+        try:
+            if config.debug:
+                # reload 模式必须传 import 字符串，无法预绑 socket
+                uvicorn.run(
+                    "app.main:app",
+                    host=config.host,
+                    port=port,
+                    reload=True,
+                    log_level=log_level,
+                )
+                return
+
+            # 自己完成 bind/listen：端口冲突时能拿到准确的 OSError 并顺延，
+            # 而不是让 uvicorn 打一行 ERROR 后 sys.exit(1)（退出码无法区分原因）。
+            sock = _socket.socket(_socket.AF_INET, _socket.SOCK_STREAM)
+            try:
+                sock.bind((config.host, port))
+                sock.listen(2048)
+            except OSError:
+                sock.close()
+                raise
+
+            uvicorn.Server(
+                uvicorn.Config(app, host=config.host, port=port, log_level=log_level)
+            ).run(sockets=[sock])
+            return
+        except OSError as exc:
+            if not is_bind_conflict(exc):
+                raise
+            excluded.add(port)
+            print(f"端口 {port} 绑定失败（{exc}），尝试下一个端口…")
+        finally:
+            if sock is not None:
+                sock.close()
 
 
 if __name__ == "__main__":

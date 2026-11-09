@@ -19,4 +19,4 @@ Pop-Location
 Write-Host ""
 Write-Host "构建完成，产物：$root\frontend\dist" -ForegroundColor Green
 Write-Host "启动服务：cd backend; python -m app.main" -ForegroundColor Green
-Write-Host "访问地址：http://127.0.0.1:8000" -ForegroundColor Green
+Write-Host "访问地址：http://127.0.0.1:8788" -ForegroundColor Green
