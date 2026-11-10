@@ -4,3 +4,5 @@
 @import './element.css';
 /* 爱弥斯皮肤：整体重映射令牌并叠加外观，必须放在最后才能盖住上面三层 */
 @import './skin-aemeath.css';
+/* 组件素材层：01~16 那套 UI 小图，单独成层便于回滚，须排在主皮肤之后 */
+@import './skin-aemeath-ui.css';

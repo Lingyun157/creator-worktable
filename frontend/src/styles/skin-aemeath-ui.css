@@ -1,0 +1,401 @@
+/**
+ * 「爱弥斯」组件素材皮肤层 —— 素材/ 里 01~16 那套 UI 小图的落地规则
+ *
+ * 与 skin-aemeath.css 分开：那一层管「大图 + 颜色令牌」，这一层管「组件贴图」。
+ * 想单独退回，删掉 styles/index.css 里对本文件的 @import 即可，不影响主皮肤。
+ *
+ * 三条硬约束（都是这批素材的性质决定的）：
+ *
+ * 1. **亮面 vs 镂空，两类素材要分开用。**
+ *    01/02/03/04/15/16 内部是白玻璃亮面，铺上去就是一块亮底；07/08/09/06/13/14
+ *    内部是镂空的，只留粉青描边与晶体装饰。所以亮面素材只给「选中导航、按钮、
+ *    底部按钮」这类小面积高亮处，深色主题才不会被洗成一片白；镂空素材才敢铺满卡片。
+ *
+ * 2. **亮面底上的文字必须是深色，且不受主题影响。**
+ *    素材本身是亮的，深色主题下 --text-primary 是白色，直接继承会白字压白底看不清。
+ *    统一走 --ui-ink（深梅紫）。
+ *
+ * 3. **内部镂空的框用低不透明度当"氛围描边"，不当硬边框。**
+ *    这些图比例固定（约 1.6~2.3:1），容器比例各异，100% 100% 拉伸必然有形变；
+ *    压低 opacity 后只留下光边与四角晶体，形变就看不出来了，也不会盖住内容。
+ *
+ * 素材由 tools/prepare-ui-assets.py 生成，19 张 WebP 共约 142KB。
+ * 13_corner_brackets 被切成四张单角图，用固定尺寸贴四角，角标永远不变形。
+ */
+
+:root {
+  --ui-nav-active: url('/art/ui/ui-nav-active.webp');
+  --ui-nav-idle: url('/art/ui/ui-nav-idle.webp');
+  --ui-btn-primary: url('/art/ui/ui-btn-primary.webp');
+  --ui-btn-secondary: url('/art/ui/ui-btn-secondary.webp');
+  --ui-avatar-square: url('/art/ui/ui-avatar-square.webp');
+  --ui-avatar-round: url('/art/ui/ui-avatar-round.webp');
+  --ui-title-chip: url('/art/ui/ui-title-chip.webp');
+  --ui-panel-frame: url('/art/ui/ui-panel-frame.webp');
+  --ui-card-frame: url('/art/ui/ui-card-frame.webp');
+  --ui-divider-h: url('/art/ui/ui-divider-h.webp');
+  --ui-divider-v: url('/art/ui/ui-divider-v.webp');
+  --ui-scrollbar-thumb: url('/art/ui/ui-scrollbar-thumb.webp');
+  --ui-corner-tl: url('/art/ui/ui-corner-tl.webp');
+  --ui-corner-tr: url('/art/ui/ui-corner-tr.webp');
+  --ui-corner-bl: url('/art/ui/ui-corner-bl.webp');
+  --ui-corner-br: url('/art/ui/ui-corner-br.webp');
+  --ui-sparkles: url('/art/ui/ui-sparkles.webp');
+  --ui-toggle-orb: url('/art/ui/ui-toggle-orb.webp');
+  --ui-pill-long: url('/art/ui/ui-pill-long.webp');
+
+  /* 亮面素材上的字：与主题无关，恒为深梅紫 */
+  --ui-ink: #301336;
+  --ui-ink-soft: rgba(48, 19, 54, 0.74);
+}
+
+/* ==========================================================================
+   一、侧边栏导航：选中项 = 粉色亮胶囊，悬停 = 冰色微光
+   --------------------------------------------------------------------------
+   用伪元素而不是直接改 background：悬停时才能只给一层低透明度冰光，
+   不至于在深色侧栏里突然亮出一整块白。
+   ========================================================================== */
+.sidebar .nav-item.nav-item {
+  isolation: isolate;
+}
+
+.sidebar .nav-item.nav-item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: var(--ui-nav-active) center / 100% 100% no-repeat;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-base, 0.25s) var(--ease-out, ease);
+}
+
+.sidebar .nav-item.nav-item.is-active::before {
+  opacity: 1;
+}
+
+.sidebar .nav-item.nav-item:not(.is-active):hover::before {
+  background-image: var(--ui-nav-idle);
+  opacity: 0.34;
+}
+
+/* 亮面胶囊上换成深字；图标走 currentColor 自动跟随。
+ * background 必须清掉：胶囊两端是圆弧，弧外会露出原 --sidebar-active-bg
+ * 那块深紫渐变矩形，看起来像胶囊左边多了一块方补丁。 */
+.sidebar .nav-item.nav-item.is-active {
+  background: transparent;
+}
+
+.sidebar .nav-item.nav-item.is-active,
+.sidebar .nav-item.nav-item.is-active .nav-item__icon {
+  color: var(--ui-ink);
+  font-weight: 700;
+}
+
+/* 左侧指示条在粉亮面上换成深梅紫，才不会和底色糊在一起 */
+.sidebar .nav-item.nav-item.is-active .nav-item__bar.nav-item__bar {
+  background: #8e2568;
+  box-shadow: 0 0 8px rgba(142, 37, 104, 0.45);
+}
+
+/* ---- 品牌徽章：CSS 画的渐变环换成真正的晶体圆环 ---- */
+.sidebar .sidebar__beacon.sidebar__beacon::after {
+  inset: -10px;
+  border: 0;
+  background: var(--ui-avatar-round) center / 100% 100% no-repeat;
+  /* 主皮肤那条规则靠 mask 把渐变裁成环，这里必须整组清掉，否则圆环会被裁没 */
+  -webkit-mask: none;
+  mask: none;
+  -webkit-mask-composite: initial;
+  mask-composite: initial;
+  box-shadow: none;
+  opacity: 0.95;
+  animation: none;
+}
+
+/* ---- 侧栏右缘：原单色渐变光带 + 一枚菱形宝石竖线 ---- */
+.sidebar.sidebar::after {
+  background:
+    linear-gradient(
+        180deg,
+        transparent 0%,
+        rgba(255, 143, 196, 0.4) 20%,
+        rgba(185, 140, 255, 0.32) 52%,
+        rgba(111, 231, 255, 0.26) 78%,
+        transparent 100%
+      )
+      center / 1px 100% no-repeat,
+    var(--ui-divider-v) center / 14px 190px no-repeat;
+  opacity: 0.9;
+}
+
+/* ---- 栏底主题按钮：16 长胶囊，侧栏里唯一一块大面积亮面 ---- */
+.sidebar .sidebar-btn.sidebar-btn {
+  border-color: transparent;
+  border-radius: 999px;
+  background: var(--ui-pill-long) center / 100% 100% no-repeat;
+  color: var(--ui-ink);
+  font-weight: 650;
+  box-shadow: 0 4px 16px rgba(255, 143, 196, 0.16);
+}
+
+.sidebar .sidebar-btn.sidebar-btn:hover {
+  border-color: transparent;
+  background-color: transparent;
+  color: var(--ui-ink);
+  filter: brightness(1.05);
+  box-shadow: 0 6px 22px rgba(255, 143, 196, 0.28);
+}
+
+.sidebar .sidebar-btn.sidebar-btn .sidebar-btn__dot {
+  box-shadow: 0 0 0 1px rgba(48, 19, 54, 0.35);
+}
+
+/* ---- 栏底星芒：贴在主题按钮上方，不参与布局 ---- */
+.sidebar__foot.sidebar__foot {
+  position: relative;
+}
+
+.sidebar__foot.sidebar__foot::before {
+  content: '';
+  position: absolute;
+  top: -26px;
+  right: -4px;
+  width: 62px;
+  height: 66px;
+  background: var(--ui-sparkles) center / contain no-repeat;
+  opacity: 0.58;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   二、顶栏：07 镂空切角框包住面包屑整条
+   ========================================================================== */
+.main .topbar__lead.topbar__lead {
+  position: relative;
+  isolation: isolate;
+  padding: 6px 15px;
+}
+
+.main .topbar__lead.topbar__lead::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--ui-title-chip) center / 100% 100% no-repeat;
+  /* 镂空框只留描边，压低一点才不会把面包屑文字框得太死 */
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   三、按钮：03 主按钮 / 04 次按钮
+   --------------------------------------------------------------------------
+   排除 plain/text/link/disabled 与其它语义色，避免把危险按钮也刷成白玻璃。
+   --default 在 Element Plus 里同时出现在主按钮上（尺寸类），必须排除 primary。
+   ========================================================================== */
+.el-button.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading) {
+  background: var(--ui-btn-primary) center / 100% 100% no-repeat;
+  border-color: transparent;
+  border-radius: 10px;
+  color: var(--ui-ink);
+  font-weight: 700;
+  text-shadow: 0 1px 0 rgba(255, 255, 255, 0.32);
+  box-shadow: 0 4px 16px rgba(255, 143, 196, 0.28);
+}
+
+.el-button.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):hover {
+  background-color: transparent;
+  filter: brightness(1.07);
+  box-shadow: 0 8px 26px rgba(255, 143, 196, 0.4);
+}
+
+.el-button.el-button--default:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading) {
+  background: var(--ui-btn-secondary) center / 100% 100% no-repeat;
+  border-color: transparent;
+  border-radius: 10px;
+  color: var(--ui-ink);
+  font-weight: 650;
+  box-shadow: 0 2px 10px rgba(111, 231, 255, 0.16);
+}
+
+.el-button.el-button--default:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):hover {
+  background-color: transparent;
+  filter: brightness(1.05);
+  box-shadow: 0 6px 20px rgba(111, 231, 255, 0.28);
+}
+
+/* ==========================================================================
+   四、卡片与 CTA 磁贴：08 / 09 镂空框叠在现有底色上
+   --------------------------------------------------------------------------
+   内部是透明的，所以只加光边，不会把深色卡片洗白，也不需要改文字色。
+   ========================================================================== */
+/* 08 用 border-image 九宫格，不能用 background-size: 100% 100%。
+ * 整图拉伸时四角那簇粉青晶体会随卡片尺寸放大成一片涂抹状色块，浅色底上尤其脏。
+ * 九宫格把 48px 的角切片缩到 14px 边框里绘制（角永远不变形），中间只拉伸
+ * 纯边线；不加 fill，中心保持镂空，卡面底色一点不被盖住。 */
+.wt-card.wt-card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border: 14px solid transparent;
+  border-image: var(--ui-panel-frame) 48 / 14px stretch;
+  opacity: 0.62;
+}
+
+html:not(.dark) .wt-card.wt-card::after {
+  opacity: 0.72;
+}
+
+.wt-cta.wt-cta::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--ui-card-frame) center / 100% 100% no-repeat;
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+/* ---- 卡片头下缘：一条细线 + 中央菱形宝石 ---- */
+.wt-card__header.wt-card__header {
+  position: relative;
+}
+
+.wt-card__header.wt-card__header::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -7px;
+  height: 14px;
+  background:
+    linear-gradient(
+        90deg,
+        transparent 0%,
+        rgba(255, 143, 196, 0.3) 16%,
+        rgba(185, 140, 255, 0.22) 50%,
+        rgba(111, 231, 255, 0.24) 84%,
+        transparent 100%
+      )
+      center / 100% 1px no-repeat,
+    var(--ui-divider-h) center / 132px 14px no-repeat;
+  opacity: 0.82;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   五、统计带：13 四角括号固定尺寸贴四角
+   ========================================================================== */
+.wt-stat-band.wt-stat-band::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background:
+    var(--ui-corner-tl) left 5px top 5px / 38px 32px no-repeat,
+    var(--ui-corner-tr) right 5px top 5px / 38px 32px no-repeat,
+    var(--ui-corner-bl) left 5px bottom 5px / 38px 30px no-repeat,
+    var(--ui-corner-br) right 5px bottom 5px / 38px 30px no-repeat;
+  opacity: 0.85;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   六、滚动条滑块 / 开关圆珠：12 / 15
+   ========================================================================== */
+html.dark ::-webkit-scrollbar-thumb,
+html:not(.dark) ::-webkit-scrollbar-thumb {
+  background: var(--ui-scrollbar-thumb) center / 100% 100% no-repeat;
+  border-radius: 999px;
+}
+
+html.dark ::-webkit-scrollbar-thumb:hover,
+html:not(.dark) ::-webkit-scrollbar-thumb:hover {
+  background: var(--ui-scrollbar-thumb) center / 100% 100% no-repeat;
+  filter: brightness(1.15);
+}
+
+/* 开关轨道被 Element Plus 映射成青绿色，和宝石球同色，圆珠会糊在轨道里。
+ * 补一圈浅色描边把两者分开，不改轨道颜色以免影响所有开关的既有观感。 */
+.el-switch .el-switch__action {
+  background: var(--ui-toggle-orb) center / 100% 100% no-repeat;
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.62),
+    0 0 12px rgba(111, 231, 255, 0.55);
+}
+
+/* ==========================================================================
+   七、聊天头像框 05 / 首屏星芒 14
+   ========================================================================== */
+.msg__avatar.msg__avatar {
+  position: relative;
+  isolation: isolate;
+}
+
+.msg__avatar.msg__avatar::before {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  z-index: -1;
+  background: var(--ui-avatar-square) center / 100% 100% no-repeat;
+  opacity: 0.78;
+  pointer-events: none;
+}
+
+.dashboard .hero .hero__text.hero__text {
+  position: relative;
+}
+
+.dashboard .hero .hero__text.hero__text::after {
+  content: '';
+  position: absolute;
+  top: -36px;
+  right: -12px;
+  width: 76px;
+  height: 82px;
+  background: var(--ui-sparkles) center / contain no-repeat;
+  opacity: 0.72;
+  pointer-events: none;
+}
+
+/* ==========================================================================
+   八、浅色适配：亮面素材在白瓷底上要靠阴影"浮起来"
+   ========================================================================== */
+html:not(.dark) .sidebar .nav-item.nav-item.is-active,
+html:not(.dark) .sidebar .sidebar-btn.sidebar-btn {
+  box-shadow: 0 3px 12px rgba(120, 60, 128, 0.2);
+}
+
+html:not(.dark) .main .topbar__lead.topbar__lead::before {
+  opacity: 0.72;
+}
+
+html:not(.dark) .wt-cta.wt-cta::before {
+  opacity: 0.7;
+}
+
+html:not(.dark) .wt-stat-band.wt-stat-band::before {
+  opacity: 0.72;
+}
+
+/* ==========================================================================
+   九、窄屏与减弱动效
+   ========================================================================== */
+@media (max-width: 960px) {
+  .dashboard .hero .hero__text.hero__text::after,
+  .sidebar__foot.sidebar__foot::before {
+    display: none;
+  }
+  .wt-card__header.wt-card__header::after {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .sidebar .nav-item.nav-item::before {
+    transition: none;
+  }
+}
