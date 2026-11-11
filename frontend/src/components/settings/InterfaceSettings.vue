@@ -6,10 +6,12 @@
 import { computed, onMounted, ref } from 'vue'
 import { useSettingStore } from '@/stores'
 import { ApiError, systemApi } from '@/api'
-import type { AppSettings, ThemeMode, VersionResult } from '@/types'
+import type { AppSettings, SkinId, ThemeMode, VersionResult } from '@/types'
 import { formatDateTime } from '@/utils/format'
 import SettingsSection from './SettingsSection.vue'
 import SettingField from './SettingField.vue'
+import SkinPresetPicker from './SkinPresetPicker.vue'
+import SkinCustomizer from './SkinCustomizer.vue'
 
 const props = defineProps<{
   model: AppSettings
@@ -33,6 +35,11 @@ function onThemeChange(val: string | number | boolean) {
   props.model['system.theme'] = mode
   settingStore.applyTheme(mode)
   emit('theme-change', mode)
+}
+
+/** 皮肤由选择器内部即时切换并静默落库，这里只同步草稿避免误报「未保存」 */
+function onSkinChange(id: SkinId) {
+  props.model['system.skin'] = id
 }
 
 /* ---------------- 版本信息与检查更新 ---------------- */
@@ -78,7 +85,7 @@ onMounted(async () => {
   <SettingsSection
     id="interface"
     title="界面与更新"
-    description="主题切换即时生效，其余项随「保存设置」一并提交。"
+    description="主题与皮肤预设切换即时生效，其余项随「保存设置」一并提交。"
   >
     <SettingField label="界面主题" hint="选择「跟随系统」时会随操作系统深浅色自动切换。">
       <el-radio-group
@@ -93,6 +100,21 @@ onMounted(async () => {
         </el-radio-button>
       </el-radio-group>
     </SettingField>
+
+    <SettingField
+      label="界面皮肤"
+      hint="预设切换即时生效并记住选择。关闭爱弥斯主题后，角色立绘、组件贴图与配色层会一起停用，回到原生简洁界面。"
+    >
+      <SkinPresetPicker
+        :model-value="model['system.skin']"
+        :disabled="disabled"
+        @change="onSkinChange"
+      />
+    </SettingField>
+
+    <div class="skin-customizer-wrap">
+      <SkinCustomizer />
+    </div>
 
     <SettingField label="界面语言">
       <el-select v-model="model['system.language']" :disabled="disabled" class="ctrl-md">
@@ -188,6 +210,12 @@ onMounted(async () => {
   display: inline-flex;
   align-items: center;
   gap: 5px;
+}
+
+.skin-customizer-wrap {
+  margin-top: var(--sp-4);
+  padding-top: var(--sp-4);
+  border-top: 1px dashed var(--border-light);
 }
 
 .version-block {

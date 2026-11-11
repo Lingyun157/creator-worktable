@@ -1,7 +1,7 @@
 /**
  * 系统 / 设置 / 备份 类型（API.md 第五、十四、十五章 + 附录）
  */
-import type { BackupFormat, BackupScope, ThemeMode } from './common'
+import type { BackupFormat, BackupScope, SkinId, ThemeMode } from './common'
 
 /* ---------------- AI 智能成片（Agent） ---------------- */
 
@@ -150,6 +150,8 @@ export interface AppSettings {
   'backup.default_target': string
   'backup.format': BackupFormat
   'system.theme': ThemeMode
+  /** 界面皮肤预设（前端运行时可即时切换，后端仅作持久化） */
+  'system.skin': SkinId
   'system.language': string
   'system.auto_check_update': boolean
   'system.update_url': string

@@ -11,12 +11,15 @@ import type {
   Disclaimer,
   HealthResult,
   SettingsPatch,
+  SkinId,
   ThemeMode,
   UpdateCheckResult,
 } from '@/types'
 import type { ToolInfo } from '@/types/tool'
 import { toolApi } from '@/api'
 import { notifyError, notifySuccess } from '@/api/http'
+// 直接引 core 而不是 @/skins 出口：出口会带上 useSkin，而 useSkin 依赖本 store
+import { applySkin, isSkinId } from '@/skins/core'
 
 const THEME_STORAGE_KEY = 'wt-theme'
 
@@ -48,6 +51,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   'backup.default_target': '',
   'backup.format': 'zip',
   'system.theme': 'light',
+  'system.skin': 'aemeath',
   'system.language': 'zh-CN',
   'system.auto_check_update': true,
   'system.update_url': '',
@@ -131,6 +135,32 @@ export const useSettingStore = defineStore('setting', () => {
     else if (typeof mq.addListener === 'function') mq.addListener(handler)
   }
 
+  /* ---------------- 皮肤预设 ---------------- */
+
+  /**
+   * 以后端值为准同步皮肤，但只在后端「被显式保存过」时才覆盖本机选择。
+   * 否则离线期间用户在本机切到原生简洁，后端一恢复就被默认值顶回爱弥斯。
+   */
+  function syncSkinFromBackend(data: AppSettings): void {
+    const value = data['system.skin']
+    const customized = data._meta?.customized ?? []
+    if (isSkinId(value) && customized.includes('system.skin')) applySkin(value)
+  }
+
+  /**
+   * 切换皮肤：视觉由 core.applySkin 立即完成，这里只负责落库。
+   * 后端不可用时静默降级，本机 localStorage 仍保有选择，下次启动照旧生效。
+   */
+  async function saveSkin(id: SkinId): Promise<void> {
+    settings.value = { ...settings.value, 'system.skin': id }
+    try {
+      const data = await settingApi.updateQuiet({ 'system.skin': id })
+      settings.value = { ...DEFAULT_SETTINGS, ...data }
+    } catch {
+      /* 离线：保留上面的本机值，不弹错误提示 */
+    }
+  }
+
   /* ---------------- 设置加载 / 保存 ---------------- */
 
   async function loadSettings(force = false) {
@@ -142,9 +172,10 @@ export const useSettingStore = defineStore('setting', () => {
       backendDown.value = false
       lastError.value = null
       loaded.value = true
-      // 以后端设置为准同步主题
+      // 以后端设置为准同步主题与皮肤
       const theme = settings.value['system.theme']
       if (theme === 'light' || theme === 'dark' || theme === 'auto') applyTheme(theme)
+      syncSkinFromBackend(settings.value)
       // 免责声明未接受则弹窗
       if (settings.value['compliance.disclaimer_accepted'] !== true) {
         void loadDisclaimer()
@@ -166,6 +197,7 @@ export const useSettingStore = defineStore('setting', () => {
       settings.value = { ...DEFAULT_SETTINGS, ...data }
       const theme = settings.value['system.theme']
       if (theme === 'light' || theme === 'dark' || theme === 'auto') applyTheme(theme)
+      syncSkinFromBackend(settings.value)
       if (!silent) notifySuccess('设置已保存')
       return settings.value
     } catch (e) {
@@ -182,6 +214,7 @@ export const useSettingStore = defineStore('setting', () => {
       const data = await settingApi.reset(keys)
       settings.value = { ...DEFAULT_SETTINGS, ...data }
       applyTheme(settings.value['system.theme'])
+      syncSkinFromBackend(settings.value)
       notifySuccess(keys.length ? '已恢复所选设置项默认值' : '已恢复全部默认设置')
       return settings.value
     } finally {
@@ -275,6 +308,7 @@ export const useSettingStore = defineStore('setting', () => {
     mockMode,
     applyTheme,
     watchSystemTheme,
+    saveSkin,
     loadSettings,
     saveSettings,
     resetSettings,

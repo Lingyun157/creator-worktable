@@ -1574,6 +1574,7 @@
   "backup.default_target": "D:\\备份",
   "backup.format": "zip",
   "system.theme": "light",
+  "system.skin": "aemeath",
   "system.language": "zh-CN",
   "system.auto_check_update": true,
   "system.keep_task_days": 30,
@@ -1806,6 +1807,67 @@ ws://127.0.0.1:8788/api/v1/ws/tasks
 
 ---
 
+## 十八、自定义皮肤素材
+
+素材库就是项目根目录下的 `自定义皮肤/`（与 `音乐/` 同理，实时扫盘、无需导入）。
+目录内首次启动会自动生成 `素材规格.md`，列出 12 个槽位的建议尺寸与命名。
+用户既可自行按槽位命名丢图，也可通过设置页上传；后端固定文件名为 `<slot><ext>`，
+同一槽位只保留一份，覆盖时清掉旧扩展名的文件。
+
+图片经 `/skin-assets/<文件名>` 静态直出（挂载排在 SPA catch-all 之前）。
+支持 PNG / WebP / JPG，单张 ≤ 12MB；slot 必须命中白名单，非法扩展名、损坏图片、
+路径穿越一律返回 `10001 / 422`。
+
+### 18.1 `GET /api/v1/skin/assets`
+
+实时返回目录路径与已上传素材：
+
+```json
+{
+  "dir": "D:\\创作工作台\\自定义皮肤",
+  "assets": {
+    "brand-mark": {
+      "name": "brand-mark.png",
+      "url": "/skin-assets/brand-mark.png?v=1794380932",
+      "size": 35212,
+      "mtime": 1794380932,
+      "width": 256,
+      "height": 256
+    }
+  }
+}
+```
+
+`url` 带 mtime 查询串，替换素材后浏览器会主动拉新图。`width/height` 仅供设置页提示
+「实际尺寸 ≠ 建议尺寸」，读不到时为 `0`。
+
+### 18.2 `POST /api/v1/skin/upload`
+
+`multipart/form-data`：`slot`（槽位名）+ `file`（图片）。回参与 18.1 相同并附加 `slot`。
+
+槽位白名单（尺寸为建议值，详见 `自定义皮肤/素材规格.md`）：
+
+| slot | 建议尺寸 | 用途 |
+|---|---|---|
+| `hero-character` | 1280 × 655 | 首页首屏右侧立绘 |
+| `hero-rays` | 1400 × 700 | 首屏氛围光带 |
+| `panel-frame` | 1600 × 654 | 深色主题首屏外框 |
+| `panel-frame-light` | 1600 × 654 | 浅色主题首屏外框（可选） |
+| `nav-active` | 296 × 86 | 侧栏选中态 |
+| `nav-idle` | 298 × 81 | 侧栏悬停态 |
+| `btn-primary` | 261 × 102 | 主按钮底图 |
+| `btn-secondary` | 268 × 86 | 次按钮底图 |
+| `title-chip` | 295 × 140 | 顶栏标题胶囊 |
+| `card-frame` | 277 × 121 | 卡片描边框 |
+| `brand-mark` | 256 × 256 | 侧栏品牌角标 / 站点图标 |
+| `bgm-icon` | 192 × 159 | 右上角音乐播放器图标 |
+
+### 18.3 `DELETE /api/v1/skin/asset/{slot}`
+
+删除该槽位的图片，回参附加 `removed`（删除数量）。删除后前端自动回落到内置爱弥斯素材。
+
+---
+
 ## 附录：设置项字典
 
 | 键 | 类型 | 默认值 | 范围 / 说明 |
@@ -1841,6 +1903,7 @@ ws://127.0.0.1:8788/api/v1/ws/tasks
 | `backup.default_target` | string | `{用户文档}\\创作工作台备份` | 备份输出目录 |
 | `backup.format` | enum | `zip` | `zip` / `copy` |
 | `system.theme` | enum | `light` | `light` / `dark` / `auto` |
+| `system.skin` | enum | `aemeath` | `aemeath`（爱弥斯主题）/ `custom`（自定义皮肤）/ `native`（原生简洁界面） |
 | `system.language` | string | `zh-CN` | |
 | `system.auto_check_update` | bool | `true` | 启动时检查更新（PRD 3.4-4） |
 | `system.update_url` | string | 内置地址 | 版本检查地址 |

@@ -375,6 +375,29 @@
   flex-shrink: 0;
 }
 
+/* 皮肤快捷开关：与顶栏其它操作同尺寸，不额外占视觉空间 */
+.skin-switch {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid var(--border-base);
+  border-radius: var(--r-full);
+  background: var(--bg-surface);
+  color: var(--brand-primary);
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) var(--ease-out, ease),
+    border-color var(--dur-fast) var(--ease-out, ease),
+    box-shadow var(--dur-fast) var(--ease-out, ease);
+}
+
+.skin-switch:hover {
+  border-color: var(--brand-primary);
+  box-shadow: var(--shadow-sm);
+}
+
 /* 内容舞台 */
 .stage {
   flex: 1;

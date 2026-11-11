@@ -9,12 +9,16 @@ import '@/styles/index.css'
 
 import App from './App.vue'
 import router from './router'
+import { installSkin } from '@/skins'
 import {
   magneticDirective,
   revealDirective,
   revealGroupDirective,
   tiltDirective,
 } from './composables/useMotion'
+
+// 首屏先装好皮肤样式层（同步注入，早于 createApp，避免原生界面闪一下）
+installSkin()
 
 const app = createApp(App)
 

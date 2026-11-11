@@ -109,6 +109,9 @@ export type TrimMode = 'fast' | 'precise'
 /** 界面主题 */
 export type ThemeMode = 'light' | 'dark' | 'auto'
 
+/** 界面皮肤预设：aemeath = 爱弥斯主题，native = 原生简洁，custom = 用户 DIY */
+export type SkinId = 'aemeath' | 'native' | 'custom'
+
 /* ---------------- 枚举展示映射 ---------------- */
 
 export const PLATFORM_LABELS: Record<Platform, string> = {

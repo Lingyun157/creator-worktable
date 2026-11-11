@@ -19,7 +19,7 @@
     library.default_category_id / library.auto_scan_on_start
     tools.ffmpeg_path / tools.yt_dlp_path / tools.output_dir / tools.hardware_accel / tools.subtitle_model
     backup.default_target / backup.format
-    system.theme / system.language / system.auto_check_update / system.update_url / system.keep_task_days
+    system.theme / system.skin / system.language / system.auto_check_update / system.update_url / system.keep_task_days
     compliance.disclaimer_accepted / compliance.disclaimer_version
 出参另含只读的 `_meta`（updated_at / customized）。
 """

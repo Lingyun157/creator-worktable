@@ -11,13 +11,18 @@
     <meta name="theme-color" content="#fbf8fc" media="(prefers-color-scheme: light)" />
     <meta name="theme-color" content="#07080e" media="(prefers-color-scheme: dark)" />
     <script>
-      // 首屏前应用主题，避免闪烁
+      // 首屏前应用主题与皮肤预设，避免闪烁
+      // 皮肤 CSS 由 main.ts 同步注入，这里只先打好 data-skin 标记，
+      // 让 skin-native.css 的收尾规则在首帧就成立。
       try {
         var t = localStorage.getItem('wt-theme') || 'auto'
         var dark =
           t === 'dark' ||
           (t === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches)
         if (dark) document.documentElement.classList.add('dark')
+        var s = localStorage.getItem('wt-skin')
+        document.documentElement.dataset.skin =
+          s === 'native' || s === 'custom' ? s : 'aemeath'
       } catch (e) {}
     </script>
   </head>

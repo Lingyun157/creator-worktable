@@ -4,7 +4,8 @@
  *
  * 「不占视觉空间」的做法：收起时只有一个 38px 的角色图标按钮，混在顶栏右侧的操作区里，
  * 播放时才亮起一圈进度环；点开才浮出一张 272px 的迷你歌单卡，盖在内容之上而不是挤占布局。
- * 图标是 `art/bgm-aemeath.webp`（由 tools/prepare-bgm-icon.py 从 素材/ 生成），
+ * 图标默认取 `art/bgm-aemeath.webp`（由 tools/prepare-bgm-icon.py 从 素材/ 生成），
+ * 自定义皮肤下换成用户上传的 bgm-icon，原生简洁预设则退回通用耳机图标；
  * 面板里会再放大一份，让收起态看不清的翼状装饰完整呈现。
  *
  * 歌曲来源是磁盘目录 `音乐/`（后端实时扫盘，见 api/v1/music.py），
@@ -23,14 +24,20 @@ import {
   ArrowLeft,
   ArrowRight,
   Close,
+  Headset,
   RefreshRight,
   VideoPause,
   VideoPlay,
 } from '@element-plus/icons-vue'
 import { musicApi } from '@/api'
+import { useSkin, skinAssetUrl } from '@/skins'
 import type { MusicTrack } from '@/types/music'
 
 const STORE_KEY = 'wt-bgm'
+
+/** 原生简洁预设用通用耳机图标；爱弥斯 / 自定义预设用角色图（可 DIY 替换） */
+const { skin } = useSkin()
+const portraitSrc = computed(() => skinAssetUrl('bgm-icon'))
 
 type LoopMode = 'list' | 'one'
 
@@ -345,8 +352,16 @@ onBeforeUnmount(() => {
       @click="togglePanel"
     >
       <span class="bgm__ring" :style="{ '--p': progressPct }" aria-hidden="true" />
-      <!-- 角色像素图标：进度环留在外圈，图标本身不跟着转（Q 版脸转起来会晕） -->
-      <img class="bgm__portrait" src="/art/bgm-aemeath.webp" alt="" aria-hidden="true" />
+      <!-- 角色像素图标：进度环留在外圈，图标本身不跟着转（Q 版脸转起来会晕）。
+           原生简洁预设换成通用耳机图标；自定义预设优先用用户上传的 bgm-icon。 -->
+      <img
+        v-if="skin !== 'native'"
+        class="bgm__portrait"
+        :src="portraitSrc"
+        alt=""
+        aria-hidden="true"
+      />
+      <el-icon v-else class="bgm__native-icon" :size="20"><Headset /></el-icon>
     </button>
 
     <transition name="bgm-pop">
@@ -364,7 +379,16 @@ onBeforeUnmount(() => {
 
         <div class="bgm__now">
           <!-- 收起态只有 36px，两侧翼状装饰看不清；面板里放大一份完整设计 -->
-          <img class="bgm__portrait-lg" src="/art/bgm-aemeath.webp" alt="" aria-hidden="true" />
+          <img
+            v-if="skin !== 'native'"
+            class="bgm__portrait-lg"
+            :src="portraitSrc"
+            alt=""
+            aria-hidden="true"
+          />
+          <el-icon v-else class="bgm__native-icon bgm__native-icon--lg" :size="20">
+            <Headset />
+          </el-icon>
           <span class="bgm__now-text">
             <span class="bgm__title">{{ current?.title ?? '尚无曲目' }}</span>
             <span class="bgm__artist">{{ current?.artist ?? '' }}</span>

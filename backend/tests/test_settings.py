@@ -17,6 +17,7 @@ def test_get_settings_has_defaults(client):
         "tools.ffmpeg_path",
         "backup.default_target",
         "system.theme",
+        "system.skin",
         "compliance.disclaimer_accepted",
     ):
         assert key in data, f"缺少设置项 {key}"
@@ -39,6 +40,13 @@ def test_update_settings(client):
     assert restored["download.max_concurrent"] == original
     assert restored["system.theme"] == "light"
 
+    # 皮肤预设：可切换、可持久化、传 null 回到默认预设
+    skinned = unwrap(client.put("/api/v1/settings", json={"system.skin": "native"}))
+    assert skinned["system.skin"] == "native"
+    assert unwrap(client.get("/api/v1/settings"))["system.skin"] == "native"
+    assert unwrap(client.put("/api/v1/settings", json={"system.skin": "custom"}))["system.skin"] == "custom"
+    assert unwrap(client.put("/api/v1/settings", json={"system.skin": None}))["system.skin"] == "aemeath"
+
 
 def test_update_settings_validation(client):
     unknown = client.put("/api/v1/settings", json={"not.a.real.key": 1})
@@ -53,6 +61,9 @@ def test_update_settings_validation(client):
 
     bad_enum = client.put("/api/v1/settings", json={"system.theme": "neon"})
     assert bad_enum.status_code == 422
+
+    bad_skin = client.put("/api/v1/settings", json={"system.skin": "cyberpunk"})
+    assert bad_skin.status_code == 422
 
 
 def test_reset_settings(client):

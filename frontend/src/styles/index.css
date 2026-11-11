@@ -1,8 +1,12 @@
-/** 样式统一入口（顺序敏感：令牌 → 基础 → Element 覆盖 → 皮肤） */
+/**
+ * 样式统一入口（顺序敏感：令牌 → 基础 → Element 覆盖 → 皮肤收尾层）
+ *
+ * 爱弥斯皮肤不再在这里 @import：它现在是运行时可开关的预设，由
+ * skins/core.ts 以 ?inline 取成字符串后注入 <style id="wt-skin-aemeath">。
+ * 这样「关闭皮肤」= 整层摘掉，而不是靠一长串覆盖规则去抵消。
+ */
 @import './theme.css';
 @import './base.css';
 @import './element.css';
-/* 爱弥斯皮肤：整体重映射令牌并叠加外观，必须放在最后才能盖住上面三层 */
-@import './skin-aemeath.css';
-/* 组件素材层：01~16 那套 UI 小图，单独成层便于回滚，须排在主皮肤之后 */
-@import './skin-aemeath-ui.css';
+/* 原生简洁预设的收尾规则：常驻加载，靠 html[data-skin='native'] 生效 */
+@import './skin-native.css';

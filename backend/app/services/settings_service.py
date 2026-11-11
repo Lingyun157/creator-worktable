@@ -103,6 +103,9 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "backup.default_target": _backup_dir_default(),
     "backup.format": "zip",
     "system.theme": "light",
+    #: 界面皮肤预设：aemeath=爱弥斯主题、native=原生简洁、custom=用户 DIY。
+    #: 视觉由前端运行时切换，这里只负责跨浏览器/重装后的持久化。
+    "system.skin": "aemeath",
     "system.language": "zh-CN",
     "system.auto_check_update": True,
     "system.update_url": "https://example.com/worktable/latest.json",
@@ -141,6 +144,7 @@ ENUM_KEYS: dict[str, set[str]] = {
     "download.default_media_type": {"video", "audio", "image"},
     "backup.format": {"zip", "copy"},
     "system.theme": {"light", "dark", "auto"},
+    "system.skin": {"aemeath", "native", "custom"},
     "agent.llm_provider": {"anthropic", "openai", "deepseek", "moonshot", "dashscope", "zhipu", "custom"},
     "agent.image_provider": {"openai", "dashscope", "siliconflow", "custom"},
 }

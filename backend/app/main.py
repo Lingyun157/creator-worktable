@@ -21,6 +21,7 @@ from fastapi.staticfiles import StaticFiles
 
 from app.api.v1 import api_router
 from app.api.v1.music import music_path
+from app.api.v1.skin import custom_skin_path
 from app.core.config import config
 from app.core.errors import register_exception_handlers
 from app.core.logging import setup_logging
@@ -170,6 +171,11 @@ async def uptime() -> dict:
 # 后注册的 Mount 永远轮不到，请求会被 `/{full_path:path}` 直接吞掉。
 _music_dir = music_path()
 app.mount("/music", StaticFiles(directory=str(_music_dir)), name="music")
+
+# 自定义皮肤素材：同样必须排在 SPA catch-all 之前。指向项目根「自定义皮肤/」，
+# 而不是 frontend/dist —— 用户随时上传或手工丢图都立即生效，不需要重新构建前端。
+_skin_dir = custom_skin_path()
+app.mount("/skin-assets", StaticFiles(directory=str(_skin_dir)), name="skin-assets")
 
 
 # --------------------------------------------------------------------------

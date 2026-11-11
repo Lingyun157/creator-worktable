@@ -1,0 +1,127 @@
+/**
+ * 「原生简洁」预设收尾层（常驻加载，只在 data-skin="native" 时生效）
+ *
+ * 皮肤的两层 CSS 被整体摘掉后，绝大多数元素会自动回到 theme.css / base.css
+ * 的中性令牌。这里只处理两件不能自动回退的事：
+ * 1. color-scheme：原来由 skin-aemeath.css 声明，摘掉后表单控件/滚动条会变色；
+ * 2. BGM 播放器：MusicPlayer.css 本身是按爱弥斯 HUD 写的（深色玻璃、金线、
+ *    粉紫渐变），组件样式与皮肤无关，得用这一层把它按回 Element Plus 的简洁卡片。
+ *
+ * 选择器统一带 `html[data-skin='native']` + 重复类名：MusicPlayer.css 里有
+ * `html:not(.dark) .bgm__xxx` 这类 (0,2,1) 规则，且构建时排在 index.css 之后，
+ * 重复类名把特异性抬到 (0,3,1) 才能稳定压住，不依赖打包顺序。
+ */
+
+html[data-skin='native'] {
+  color-scheme: light;
+}
+
+html.dark[data-skin='native'] {
+  color-scheme: dark;
+}
+
+/* ---------------- BGM：回到中性卡片 ---------------- */
+
+html[data-skin='native'] .bgm.bgm {
+  --bgm-gold: var(--text-muted);
+  --bgm-ink: var(--text-primary);
+  --bgm-dim: var(--text-muted);
+  --bgm-line: var(--border-base);
+  --bgm-line-soft: var(--border-light);
+  --bgm-surface: var(--bg-surface);
+  --bgm-surface-2: var(--bg-surface);
+  --bgm-hover: var(--bg-hover);
+  --bgm-active: var(--brand-primary-soft);
+  --bgm-glow: var(--brand-primary-soft);
+}
+
+html[data-skin='native'] .bgm__panel.bgm__panel {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-base);
+  border-radius: var(--r-md);
+  box-shadow: var(--shadow-lg);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+/* HUD 四角金线 + 品牌薄雾，原生界面里不要 */
+html[data-skin='native'] .bgm__panel.bgm__panel::after,
+html[data-skin='native'] .bgm__panel.bgm__panel::before {
+  display: none;
+}
+
+html[data-skin='native'] .bgm__eyebrow.bgm__eyebrow {
+  color: var(--text-muted);
+  letter-spacing: 0.14em;
+}
+
+html[data-skin='native'] .bgm__iconbtn.is-one {
+  color: var(--brand-primary);
+  background: var(--brand-primary-soft);
+}
+
+html[data-skin='native'] .bgm__title.bgm__title {
+  text-shadow: none;
+}
+
+html[data-skin='native'] .bgm__bar.bgm__bar::before {
+  background: var(--bg-fill);
+}
+
+html[data-skin='native'] .bgm__bar-fill.bgm__bar-fill {
+  background: var(--brand-primary);
+  box-shadow: none;
+}
+
+html[data-skin='native'] .bgm__main.bgm__main {
+  background: var(--brand-primary);
+  color: #fff;
+  box-shadow: none;
+}
+
+html[data-skin='native'] .bgm__main.bgm__main:hover {
+  box-shadow: var(--shadow-sm);
+}
+
+html[data-skin='native'] .bgm__item.is-active .bgm__no,
+html[data-skin='native'] .bgm__item.is-active .bgm__item-title {
+  color: var(--brand-primary);
+}
+
+html[data-skin='native'] .bgm__empty code {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+}
+
+html[data-skin='native'] .bgm__range::-webkit-slider-thumb {
+  background: var(--brand-primary);
+  box-shadow: none;
+}
+
+html[data-skin='native'] .bgm__range::-moz-range-thumb {
+  background: var(--brand-primary);
+}
+
+/* 原生模式下的通用耳机图标（角色像素图由组件 v-if 换成它） */
+.bgm__native-icon {
+  position: relative;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--brand-primary);
+  pointer-events: none;
+}
+
+.bgm__native-icon--lg {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  border-radius: var(--r-sm);
+  background: var(--brand-primary-soft);
+}
+
+/* 角色素材不该在原生模式下出现（双保险，即使模板条件遗漏也不显示） */
+html[data-skin='native'] .bgm__portrait,
+html[data-skin='native'] .bgm__portrait-lg {
+  display: none;
+}

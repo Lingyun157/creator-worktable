@@ -21,6 +21,10 @@ export const settingApi = {
   /** PUT /settings 局部更新（null 表示恢复默认值） */
   update: (patch: SettingsPatch) => api.put<AppSettings>('/settings', patch),
 
+  /** 皮肤切换专用：后端不可用时静默降级为本机选择，不弹全局错误提示 */
+  updateQuiet: (patch: SettingsPatch) =>
+    api.put<AppSettings>('/settings', patch, { silent: true }),
+
   /** POST /settings/reset 重置（keys 为空表示全部重置） */
   reset: (keys: string[] = []) => api.post<AppSettings>('/settings/reset', { keys }),
 

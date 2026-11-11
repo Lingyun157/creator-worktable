@@ -11,7 +11,9 @@
  * 2. 所有颜色都走 theme.css 已有的令牌名，因此 Element Plus 会自动跟随
  *    （element.css 把 --el-* 全映射到了 --brand-*）。
  *
- * 想退回原主题：删掉 styles/index.css 里对本文件的 @import 即可。
+ * 本文件是「爱弥斯主题」预设的一部分，由 skins/core.ts 在运行时注入
+ * <style id="wt-skin-aemeath">；用户在设置里切到「原生简洁」即整层停用，
+ * 不需要（也不应该）再从 styles/index.css 里 @import。
  */
 
 /* ==========================================================================

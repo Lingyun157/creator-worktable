@@ -16,6 +16,7 @@ from app.api.v1 import (
     music,
     parse,
     settings,
+    skin,
     stats,
     system,
     tags,
@@ -50,6 +51,8 @@ api_router.include_router(settings.router)
 api_router.include_router(stats.router)
 # 背景音乐歌单
 api_router.include_router(music.router)
+# 自定义皮肤素材（上传 / 扫盘 / 删除）
+api_router.include_router(skin.router)
 # WebSocket
 api_router.include_router(ws.router)
 

@@ -23,17 +23,30 @@ import {
   List,
   Setting,
   ArrowRight,
+  Brush,
+  Select,
 } from '@element-plus/icons-vue'
 import GlobalTaskIndicator from '@/components/GlobalTaskIndicator.vue'
 import MusicPlayer from '@/components/MusicPlayer.vue'
 import SideDetailPanel from '@/components/SideDetailPanel.vue'
 import { useSettingStore } from '@/stores'
+import { useSkin } from '@/skins'
+import type { SkinId } from '@/types'
 import { useDockScroll, usePointerParallax } from '@/composables/useMotion'
 import { formatVersion } from '@/layouts/version'
 
 const route = useRoute()
 const router = useRouter()
 const settingStore = useSettingStore()
+const { skin, presets, setSkin, presetName } = useSkin()
+
+/** 皮肤快捷菜单：三档预设都能从顶栏直接切，不必进设置页 */
+const currentSkinName = computed(() => presetName(skin.value))
+function chooseSkin(id: SkinId): void {
+  if (id === skin.value) return
+  setSkin(id)
+  ElMessage({ message: `界面皮肤：${presetName(id)}`, type: 'success', duration: 1500 })
+}
 
 /** 路由 meta.icon -> 组件 映射。
  *  七项导航都要在这里注册：router/index.ts 里 AI 成片写的是 'Film'，
@@ -200,6 +213,36 @@ usePointerParallax()
 
         <div class="topbar__actions">
           <GlobalTaskIndicator />
+          <el-popover
+            placement="bottom-end"
+            :width="224"
+            trigger="click"
+            popper-class="skin-popover"
+          >
+            <template #reference>
+              <button
+                class="skin-switch wt-press"
+                type="button"
+                :title="`界面皮肤：${currentSkinName}（点击切换）`"
+                aria-label="切换界面皮肤"
+              >
+                <el-icon :size="16"><Brush /></el-icon>
+              </button>
+            </template>
+            <div class="skin-popover__head">界面皮肤</div>
+            <button
+              v-for="preset in presets"
+              :key="preset.id"
+              class="skin-popover__item"
+              :class="{ 'is-active': skin === preset.id }"
+              type="button"
+              @click="chooseSkin(preset.id)"
+            >
+              <span>{{ preset.name }}</span>
+              <el-icon v-if="skin === preset.id" :size="14"><Select /></el-icon>
+            </button>
+            <div class="skin-popover__foot">自定义素材请到「设置 → 界面与更新」上传</div>
+          </el-popover>
           <MusicPlayer />
         </div>
       </header>
@@ -235,3 +278,53 @@ usePointerParallax()
 </template>
 
 <style scoped src="./AppLayout.css"></style>
+
+<!-- el-popover 会 teleport 到 body，scoped 样式够不到，这里补一段全局规则 -->
+<style>
+.skin-popover.el-popover {
+  padding: 10px;
+}
+
+.skin-popover__head {
+  padding: 2px 8px 8px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.16em;
+  color: var(--text-muted);
+}
+
+.skin-popover__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 10px;
+  border: none;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.skin-popover__item:hover {
+  background: var(--bg-hover);
+}
+
+.skin-popover__item.is-active {
+  background: var(--brand-primary-soft);
+  color: var(--brand-primary);
+  font-weight: 600;
+}
+
+.skin-popover__foot {
+  margin-top: 6px;
+  padding: 8px 8px 2px;
+  border-top: 1px dashed var(--border-light);
+  font-size: 11px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+</style>

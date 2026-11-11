@@ -6,9 +6,11 @@ import { onMounted, onUnmounted } from 'vue'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DisclaimerDialog from '@/components/DisclaimerDialog.vue'
 import { useSettingStore, useTaskStore } from '@/stores'
+import { useSkin } from '@/skins'
 
 const settingStore = useSettingStore()
 const taskStore = useTaskStore()
+const { refreshCustomAssets } = useSkin()
 
 let healthTimer: ReturnType<typeof setInterval> | null = null
 
@@ -17,8 +19,12 @@ onMounted(async () => {
   settingStore.applyTheme()
   settingStore.watchSystemTheme()
 
-  // 并行初始化：设置 / 健康 不阻塞 UI
-  await Promise.allSettled([settingStore.loadSettings(), settingStore.loadHealth()])
+  // 并行初始化：设置 / 健康 / 自定义皮肤素材 不阻塞 UI
+  await Promise.allSettled([
+    settingStore.loadSettings(),
+    settingStore.loadHealth(),
+    refreshCustomAssets(),
+  ])
 
   // WebSocket 实时任务推送
   taskStore.connect()
