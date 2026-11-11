@@ -1,11 +1,15 @@
 .row-actions {
   display: flex;
   align-items: center;
-  flex-wrap: wrap;
+  /* 换行会把行撑成两行，按钮与滚动过来的日期文字挤在一起更难分辨 */
+  flex-wrap: nowrap;
   gap: 0;
+  white-space: nowrap;
 }
 
 .row-actions :deep(.el-button) {
+  flex-shrink: 0;
   margin-left: 0;
   padding: 2px 5px;
+  white-space: nowrap;
 }

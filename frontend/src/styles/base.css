@@ -339,6 +339,39 @@ img {
   background: var(--brand-primary-soft) !important;
 }
 
+/* ---------- 固定列必须不透明 ----------
+ * Element Plus 的 fixed="right" 列是 position:sticky 的覆盖层，横向滚动时
+ * 会盖在「耗时 / 创建时间」等列之上。项目把表格背景设成 transparent 后，
+ * 被盖住的文字会透过操作列显现，与「重试 / 打开文件夹 / 删除」叠成一团，
+ * 表头「耗时 / 操作」也是同一个原因。只给固定列补实色底，不动其它单元格。 */
+.wt-table .el-table__cell.el-table-fixed-column--right {
+  background: var(--bg-surface) !important;
+  box-shadow: -8px 0 16px rgba(24, 18, 40, 0.07);
+}
+.wt-table .el-table__header-wrapper .el-table__cell.el-table-fixed-column--right {
+  background: var(--bg-surface) !important;
+}
+.wt-table .el-table__row--striped > .el-table__cell.el-table-fixed-column--right {
+  background: var(--bg-surface-2) !important;
+}
+.wt-table .el-table__body tr:hover > .el-table__cell.el-table-fixed-column--right {
+  background: var(--bg-surface-2) !important;
+  background: color-mix(in srgb, var(--bg-surface) 90%, var(--brand-primary) 10%) !important;
+}
+.wt-table .el-table__body tr.current-row > .el-table__cell.el-table-fixed-column--right {
+  background: var(--bg-surface-2) !important;
+  background: color-mix(in srgb, var(--bg-surface) 88%, var(--brand-primary) 12%) !important;
+}
+.wt-table .record-row--highlight > .el-table__cell.el-table-fixed-column--right {
+  background: var(--bg-surface-2) !important;
+  background: color-mix(in srgb, var(--bg-surface) 90%, #ff9500 10%) !important;
+}
+
+/* 横向滚动条常驻，避免用户以为右侧内容「被截断」 */
+.wt-table .el-scrollbar__bar.is-horizontal {
+  opacity: 1;
+}
+
 /* ---------- 网格 ---------- */
 .wt-grid-auto {
   display: grid;
@@ -449,34 +482,35 @@ body::after {
 
 .wt-stat-band__label {
   display: block;
-  font-size: 12.5px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
 .wt-stat-band__value {
-  margin-top: var(--sp-2);
+  margin-top: 10px;
   font-size: var(--hero-number);
   font-weight: 700;
   letter-spacing: -0.035em;
-  line-height: 1.02;
+  line-height: 1.1;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 .wt-stat-band__sub {
-  margin-top: var(--sp-2);
-  font-size: 12.5px;
-  line-height: 1.6;
+  margin-top: 10px;
+  font-size: 13px;
+  line-height: 1.55;
   color: var(--text-muted);
 }
 
+/* 柱状条比左下角的四角括号（38x30，贴底 5px）矮，避免装饰压在柱子上 */
 .wt-stat-band__spark {
   display: flex;
   align-items: flex-end;
   gap: 3px;
-  height: 34px;
-  margin-top: var(--sp-4);
+  height: 28px;
+  margin-top: 14px;
 }
 .wt-stat-band__spark span {
   flex: 1;
@@ -499,29 +533,30 @@ body::after {
 .wt-stat {
   display: flex;
   flex-direction: column;
-  gap: 3px;
+  /* 3px 会让 22px 数值的下缘和副文本几乎黏在一起，浅色底上尤其像重叠 */
+  gap: 6px;
   min-width: 0;
   padding: var(--sp-4) var(--sp-5);
   background: var(--bg-surface);
 }
 
 .wt-stat__label {
-  font-size: 12px;
+  font-size: 12.5px;
   font-weight: 500;
   color: var(--text-secondary);
 }
 
 .wt-stat__value {
-  font-size: 22px;
+  font-size: 20px;
   font-weight: 650;
   letter-spacing: -0.02em;
-  line-height: 1.15;
+  line-height: 1.25;
   color: var(--text-primary);
   font-variant-numeric: tabular-nums;
 }
 
 .wt-stat__sub {
-  font-size: 11.5px;
+  font-size: 12px;
   color: var(--text-muted);
 }
 

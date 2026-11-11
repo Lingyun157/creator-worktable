@@ -42,7 +42,7 @@ defineProps<{
 .hero__eyebrow {
   display: block;
   margin-bottom: var(--sp-3);
-  font-size: 11.5px;
+  font-size: 12.5px;
   font-weight: 700;
   letter-spacing: 0.18em;
   color: var(--brand-primary);
@@ -61,7 +61,7 @@ defineProps<{
 .hero__desc {
   max-width: 640px;
   margin-top: var(--sp-3);
-  font-size: 14.5px;
+  font-size: 15px;
   line-height: 1.65;
   color: var(--text-secondary);
   animation: wt-rise 0.8s var(--ease-out-expo) 0.2s backwards;

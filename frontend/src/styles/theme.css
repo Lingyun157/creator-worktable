@@ -93,10 +93,13 @@
   /* 页内粘性元素的吸顶偏移（相对滚动容器） */
   --sticky-top: var(--sp-4);
 
-  /* ---------- 展示排版（editorial hero） ---------- */
-  --display-1: clamp(28px, 3.4vw, 42px);
-  --display-2: clamp(24px, 2.6vw, 32px);
-  --hero-number: clamp(40px, 4.4vw, 54px);
+  /* ---------- 展示排版（editorial hero） ----------
+   * 收紧标题与统计数字的字号上限：此前 42px / 54px 对 12~13px 的标签与
+   * 说明文字形成近 4:1 的跳变，窄窗口下视觉上像两套排版拼在一起。
+   * 现在标题 38px、统计数字 40px 封顶，与 12~15px 的辅助层保持约 2.5:1。 */
+  --display-1: clamp(27px, 3.1vw, 38px);
+  --display-2: clamp(23px, 2.4vw, 30px);
+  --hero-number: clamp(30px, 3vw, 40px);
 
   /* ---------- 字体 ---------- */
   /* 等宽字体栈：路径、版本号、时间码这类需要对齐的内容用 */

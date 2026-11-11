@@ -175,7 +175,10 @@
 .main .topbar__lead.topbar__lead {
   position: relative;
   isolation: isolate;
-  padding: 6px 15px;
+  /* 07 号框两端带切角与菱形装饰，15px 内边距会把「创作者多功能工作台」
+   * 的首字压在左侧装饰下面、把「首页」顶到右框线上。留足 26px。 */
+  padding: 8px 26px;
+  gap: var(--sp-3);
 }
 
 .main .topbar__lead.topbar__lead::before {

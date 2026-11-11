@@ -443,8 +443,9 @@ html.dark .dashboard .hero.hero::after {
 
 .dashboard .hero .hero__eyebrow.hero__eyebrow {
   font-family: 'Rajdhani', 'SF Mono', ui-monospace, monospace;
-  font-size: 12px;
-  letter-spacing: 0.32em;
+  font-size: 12.5px;
+  /* 0.32em 的字距把这行小标拉得比标题还宽，收窄后层级更连贯 */
+  letter-spacing: 0.22em;
   text-transform: uppercase;
   color: var(--brand-primary);
   text-shadow: 0 0 16px rgba(255, 143, 196, 0.5);
@@ -452,6 +453,7 @@ html.dark .dashboard .hero.hero::after {
 
 .dashboard .hero .hero__desc.hero__desc {
   max-width: 520px;
+  font-size: 15px;
 }
 
 .dashboard .hero .hero__actions.hero__actions {

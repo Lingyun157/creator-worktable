@@ -270,7 +270,7 @@ onMounted(() => {
     >
       <el-table-column type="selection" width="44" />
 
-      <el-table-column label="标题" min-width="240">
+      <el-table-column label="标题" min-width="220">
         <template #default="{ row }">
           <el-tooltip :content="row.title" placement="top" :show-after="300">
             <div class="cell-title" :data-record-id="row.id">
@@ -281,19 +281,19 @@ onMounted(() => {
         </template>
       </el-table-column>
 
-      <el-table-column label="平台" width="82">
+      <el-table-column label="平台" width="76">
         <template #default="{ row }">
           <span class="text-secondary">{{ platformLabel(row.platform) }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="类型" width="72">
+      <el-table-column label="类型" width="64">
         <template #default="{ row }">
           <span class="text-secondary">{{ mediaLabel(row.media_type) }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="清晰度" width="176">
+      <el-table-column label="清晰度" width="148">
         <template #default="{ row }">
           <div class="cell-quality">
             <span class="cell-quality__value">{{ qualityLabel(row.quality) }}</span>
@@ -312,7 +312,7 @@ onMounted(() => {
         </template>
       </el-table-column>
 
-      <el-table-column label="进度" width="168">
+      <el-table-column label="进度" width="160">
         <template #default="{ row }">
           <TaskProgress
             :task-id="row.task_id"
@@ -324,31 +324,31 @@ onMounted(() => {
         </template>
       </el-table-column>
 
-      <el-table-column label="体积" width="94">
+      <el-table-column label="体积" width="88">
         <template #default="{ row }">
           <span class="mono text-secondary">{{ formatBytes(row.file_size) }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="状态" width="128">
+      <el-table-column label="状态" width="104">
         <template #default="{ row }">
           <RecordsStatusCell :row="row" />
         </template>
       </el-table-column>
 
-      <el-table-column label="耗时" width="86">
+      <el-table-column label="耗时" width="76">
         <template #default="{ row }">
           <span class="mono text-muted">{{ formatCostTime(row.created_at, row.finished_at) }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="创建时间" width="152">
+      <el-table-column label="创建时间" width="148">
         <template #default="{ row }">
           <span class="text-muted nowrap">{{ formatDateTime(row.created_at) }}</span>
         </template>
       </el-table-column>
 
-      <el-table-column label="操作" width="216" fixed="right">
+      <el-table-column label="操作" width="232" fixed="right">
         <template #default="{ row }">
           <RecordsRowActions
             :row="row"
