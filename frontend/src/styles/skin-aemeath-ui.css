@@ -57,6 +57,18 @@
    ========================================================================== */
 .sidebar .nav-item.nav-item {
   isolation: isolate;
+  /* 01/02 亮面素材两端是斜切水晶尖角、四角也是斜切，不是圆角矩形。
+   * 元素自身的 border-radius 会把背景图裁成普通圆角盒子，加上浅色模式
+   * 那圈矩形 box-shadow，看起来就是「把水晶组件塞进白色长方形框里」。
+   * 这里把圆角与矩形投影全部清掉，让可见轮廓完全由素材 alpha 决定，
+   * 一比一贴合异形胶囊；投影改由 ::before 的 drop-shadow 按轮廓生成。 */
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 基础层 hover 会给整项刷一层圆角矩形浅灰底，同样会破坏异形轮廓 */
+.sidebar .nav-item.nav-item:hover {
+  background: transparent;
 }
 
 .sidebar .nav-item.nav-item::before {
@@ -64,7 +76,7 @@
   position: absolute;
   inset: 0;
   z-index: -1;
-  border-radius: inherit;
+  border-radius: 0;
   background: var(--ui-nav-active) center / 100% 100% no-repeat;
   opacity: 0;
   pointer-events: none;
@@ -73,6 +85,8 @@
 
 .sidebar .nav-item.nav-item.is-active::before {
   opacity: 1;
+  /* drop-shadow 按伪元素的透明轮廓投影，阴影本身就是异形，不再是矩形框 */
+  filter: drop-shadow(0 3px 8px rgba(120, 60, 128, 0.26));
 }
 
 .sidebar .nav-item.nav-item:not(.is-active):hover::before {
@@ -81,8 +95,8 @@
 }
 
 /* 亮面胶囊上换成深字；图标走 currentColor 自动跟随。
- * background 必须清掉：胶囊两端是圆弧，弧外会露出原 --sidebar-active-bg
- * 那块深紫渐变矩形，看起来像胶囊左边多了一块方补丁。 */
+ * background 必须清掉：否则原 --sidebar-active-bg 那块圆角矩形底色会
+ * 从异形胶囊的斜切角外露出来，形成「方盒子套组件」的第二层框。 */
 .sidebar .nav-item.nav-item.is-active {
   background: transparent;
 }
@@ -93,10 +107,10 @@
   font-weight: 700;
 }
 
-/* 左侧指示条在粉亮面上换成深梅紫，才不会和底色糊在一起 */
+/* 异形胶囊左端本身就是一整块粉色晶体尖角，再插一条竖直指示条等于
+ * 在组件里又放了一根矩形。选中态已经足够醒目，直接隐去。 */
 .sidebar .nav-item.nav-item.is-active .nav-item__bar.nav-item__bar {
-  background: #8e2568;
-  box-shadow: 0 0 8px rgba(142, 37, 104, 0.45);
+  opacity: 0;
 }
 
 /* ---- 品牌徽章：CSS 画的渐变环换成真正的晶体圆环 ---- */
@@ -130,22 +144,24 @@
   opacity: 0.9;
 }
 
-/* ---- 栏底主题按钮：16 长胶囊，侧栏里唯一一块大面积亮面 ---- */
+/* ---- 栏底主题按钮：16 长胶囊，侧栏里唯一一块大面积亮面 ----
+ * 与导航项同理：999px 圆角会把 16 号素材的异形两端裁成椭圆盒子，
+ * 矩形 box-shadow 又会在外面套一圈白框。改成由素材 alpha 决定形状。 */
 .sidebar .sidebar-btn.sidebar-btn {
   border-color: transparent;
-  border-radius: 999px;
+  border-radius: 0;
   background: var(--ui-pill-long) center / 100% 100% no-repeat;
   color: var(--ui-ink);
   font-weight: 650;
-  box-shadow: 0 4px 16px rgba(255, 143, 196, 0.16);
+  box-shadow: none;
+  filter: drop-shadow(0 4px 12px rgba(255, 143, 196, 0.22));
 }
 
 .sidebar .sidebar-btn.sidebar-btn:hover {
   border-color: transparent;
   background-color: transparent;
   color: var(--ui-ink);
-  filter: brightness(1.05);
-  box-shadow: 0 6px 22px rgba(255, 143, 196, 0.28);
+  filter: brightness(1.05) drop-shadow(0 6px 18px rgba(255, 143, 196, 0.32));
 }
 
 .sidebar .sidebar-btn.sidebar-btn .sidebar-btn__dot {
@@ -367,9 +383,14 @@ html:not(.dark) ::-webkit-scrollbar-thumb:hover {
 /* ==========================================================================
    八、浅色适配：亮面素材在白瓷底上要靠阴影"浮起来"
    ========================================================================== */
-html:not(.dark) .sidebar .nav-item.nav-item.is-active,
+/* 浅色白瓷侧栏：异形胶囊靠按轮廓生成的 drop-shadow 浮起来，
+ * 不用会在四周露出矩形边的 box-shadow。 */
 html:not(.dark) .sidebar .sidebar-btn.sidebar-btn {
-  box-shadow: 0 3px 12px rgba(120, 60, 128, 0.2);
+  filter: drop-shadow(0 3px 10px rgba(120, 60, 128, 0.24));
+}
+
+html:not(.dark) .sidebar .sidebar-btn.sidebar-btn:hover {
+  filter: brightness(1.05) drop-shadow(0 5px 14px rgba(120, 60, 128, 0.3));
 }
 
 html:not(.dark) .main .topbar__lead.topbar__lead::before {
