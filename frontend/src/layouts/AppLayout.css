@@ -144,7 +144,7 @@
   position: relative;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 6px;
   height: 44px;
   padding: 0 var(--sp-3);
   border: none;
@@ -175,8 +175,29 @@
   font-weight: 650;
 }
 
+/* 图标位统一盒模型：插画皮肤用 28px 图片，原生预设用 18px 线性图标，
+ * 两者都在这里居中，切换预设时文字起点不会跳动。
+ * 插画是浅色手绘，24px 时在浅粉侧栏上细节会糊掉，提到 28px 才够辨认。 */
 .nav-item__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+}
+
+.nav-item__icon-img {
+  display: block;
+  width: 28px;
+  height: 28px;
+  object-fit: contain;
+  /* 不设背景 / 圆角 / 边框：轮廓完全由素材 alpha 决定 */
+  background: none;
+  border: 0;
+  border-radius: 0;
+  user-select: none;
+  -webkit-user-drag: none;
 }
 
 /* 左侧品牌渐变指示条：激活时弹簧展开 */

@@ -31,6 +31,7 @@ import MusicPlayer from '@/components/MusicPlayer.vue'
 import SideDetailPanel from '@/components/SideDetailPanel.vue'
 import { useSettingStore } from '@/stores'
 import { useSkin } from '@/skins'
+import { navIconSrc } from '@/skins/navIcons'
 import type { SkinId } from '@/types'
 import { useDockScroll, usePointerParallax } from '@/composables/useMotion'
 import { formatVersion } from '@/layouts/version'
@@ -39,6 +40,9 @@ const route = useRoute()
 const router = useRouter()
 const settingStore = useSettingStore()
 const { skin, presets, setSkin, presetName } = useSkin()
+
+/** 原生简洁预设保留 Element Plus 线性图标，另外两档用插画图标 */
+const useIllustratedIcons = computed(() => skin.value !== 'native')
 
 /** 皮肤快捷菜单：三档预设都能从顶栏直接切，不必进设置页 */
 const currentSkinName = computed(() => presetName(skin.value))
@@ -163,9 +167,15 @@ usePointerParallax()
           @click="go(item.path)"
         >
           <span class="nav-item__bar" aria-hidden="true" />
-          <el-icon class="nav-item__icon" :size="18">
-            <component :is="iconMap[item.icon]" />
-          </el-icon>
+          <span class="nav-item__icon" aria-hidden="true">
+            <img
+              v-if="useIllustratedIcons"
+              class="nav-item__icon-img"
+              :src="navIconSrc(item.path)"
+              alt=""
+            />
+            <el-icon v-else :size="18"><component :is="iconMap[item.icon]" /></el-icon>
+          </span>
           <span class="nav-item__label">{{ item.title }}</span>
         </button>
       </nav>
