@@ -212,38 +212,132 @@
 /* ==========================================================================
    三、按钮：03 主按钮 / 04 次按钮
    --------------------------------------------------------------------------
-   排除 plain/text/link/disabled 与其它语义色，避免把危险按钮也刷成白玻璃。
-   --default 在 Element Plus 里同时出现在主按钮上（尺寸类），必须排除 primary。
+   坑 1：Element Plus 2.x 里不带 type 的按钮 class 是
+   "el-button el-button--small"，带 type 的是 "el-button el-button--primary
+   el-button--small"，**压根没有 el-button--default 这个类**。旧规则写成
+   .el-button--default 时从未命中，全站次要按钮一直退回原生白色圆角矩形
+   底板 —— 这正是「把 UI 组件装在白色长方形框里」的观感来源（设置页的
+   刷新 / 上传 / 替换 / 恢复内置等按钮全中）。这里改为直接匹配元素本身，
+   再用 :not() 排除语义色、文字按钮、圆形图标按钮与禁用态。
+   坑 2：03/04 素材四角透明、两端是斜切晶体，若保留 border-radius 与
+   矩形 box-shadow，就会在异形胶囊外再套一圈方盒子。白底、圆角、边框、
+   矩形投影一律清掉，投影改由 drop-shadow 按 alpha 轮廓生成，与侧栏导航、
+   栏底长胶囊保持同一套做法。
    ========================================================================== */
-.el-button.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading) {
+.el-button.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):not(.is-circle) {
   background: var(--ui-btn-primary) center / 100% 100% no-repeat;
+  background-color: transparent;
   border-color: transparent;
-  border-radius: 10px;
+  border-radius: 0;
+  box-shadow: none;
   color: var(--ui-ink);
   font-weight: 700;
   text-shadow: 0 1px 0 rgba(255, 255, 255, 0.32);
-  box-shadow: 0 4px 16px rgba(255, 143, 196, 0.28);
+  filter: drop-shadow(0 3px 8px rgba(255, 143, 196, 0.26));
 }
 
-.el-button.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):hover {
+.el-button.el-button--primary:not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):not(.is-circle):hover {
   background-color: transparent;
-  filter: brightness(1.07);
-  box-shadow: 0 8px 26px rgba(255, 143, 196, 0.4);
+  border-color: transparent;
+  box-shadow: none;
+  filter: brightness(1.07) drop-shadow(0 6px 16px rgba(255, 143, 196, 0.38));
 }
 
-.el-button.el-button--default:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading) {
+.el-button.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):not(.is-circle) {
   background: var(--ui-btn-secondary) center / 100% 100% no-repeat;
+  background-color: transparent;
   border-color: transparent;
-  border-radius: 10px;
+  border-radius: 0;
+  box-shadow: none;
   color: var(--ui-ink);
   font-weight: 650;
-  box-shadow: 0 2px 10px rgba(111, 231, 255, 0.16);
+  filter: drop-shadow(0 2px 7px rgba(111, 231, 255, 0.2));
 }
 
-.el-button.el-button--default:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):hover {
+.el-button.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):not(.is-circle):hover {
   background-color: transparent;
-  filter: brightness(1.05);
-  box-shadow: 0 6px 20px rgba(111, 231, 255, 0.28);
+  border-color: transparent;
+  box-shadow: none;
+  filter: brightness(1.05) drop-shadow(0 5px 14px rgba(111, 231, 255, 0.3));
+}
+
+/* 浅色白瓷上，04 号玻璃胶囊本身就接近白色，靠按轮廓的投影浮起来；
+ * 绝不能回到 inset 矩形描边（会在四角露出一条直边）。 */
+html:not(.dark) .el-button.el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--warning):not(.el-button--danger):not(.el-button--info):not(.is-plain):not(.is-text):not(.is-link):not(.is-disabled):not(.is-loading):not(.is-circle) {
+  filter: drop-shadow(0 3px 9px rgba(120, 60, 128, 0.24));
+}
+
+/* ==========================================================================
+   三之二、皮肤设置组件：预设卡片与素材清单也不再用矩形盒子装组件
+   --------------------------------------------------------------------------
+   这两个组件是皮肤功能后加的，scoped 样式里写死了白底圆角矩形（卡片）
+   与虚线圆角框（清单头部），跟已经改成异形轮廓的侧栏放一起很违和。
+   爱弥斯 / 自定义预设下把白底、圆角、矩形描边清掉：卡片改由 08 号
+   九宫格异形框勾轮廓，清单头部改成分区下划线而不是一个"框"。
+   原生简洁预设整层被摘掉，自动回到中性矩形卡片，符合那档的定位。
+   选择器用三重类名：组件是 <style scoped>（.x[data-v-x] = 0,2,0）且
+   注入顺序在皮肤层之后，抬到 0,3,0 才能稳定压住，不依赖打包顺序。
+   ========================================================================== */
+.skin-picker__item.skin-picker__item.skin-picker__item {
+  isolation: isolate;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 绝对定位伪元素画异形框，不占布局、不挤压卡片里的预览图与文字 */
+.skin-picker__item.skin-picker__item.skin-picker__item::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border: 12px solid transparent;
+  border-image: var(--ui-panel-frame) 48 / 12px stretch;
+  opacity: 0.58;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-fast, 0.18s) var(--ease-out, ease),
+    filter var(--dur-fast, 0.18s) var(--ease-out, ease);
+}
+
+.skin-picker__item.skin-picker__item.skin-picker__item:hover:not(:disabled) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* scoped 的 .skin-picker__item.is-active[data-v-x] 也是 0,3,0 且后加载，
+ * 得再抬一级才能把那圈 2px 矩形外框压掉，否则选中卡片仍像戴了个方盒子。 */
+.skin-picker__item.skin-picker__item.skin-picker__item.is-active {
+  background: transparent;
+  border-color: transparent;
+  box-shadow: none;
+}
+
+.skin-picker__item.skin-picker__item.skin-picker__item:hover:not(:disabled)::before {
+  opacity: 0.82;
+}
+
+.skin-picker__item.skin-picker__item.skin-picker__item.is-active::before {
+  opacity: 1;
+  filter: drop-shadow(0 3px 9px rgba(214, 68, 138, 0.3));
+}
+
+html:not(.dark) .skin-picker__item.skin-picker__item.skin-picker__item::before {
+  opacity: 0.72;
+}
+
+html:not(.dark) .skin-picker__item.skin-picker__item.skin-picker__item.is-active::before {
+  opacity: 1;
+}
+
+/* 清单头部：虚线矩形框换成一条分区下缘线，组件不再被"装进盒子里" */
+.skin-cust__head.skin-cust__head.skin-cust__head {
+  padding: 0 0 var(--sp-4);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid var(--border-light);
+  border-radius: 0;
 }
 
 /* ==========================================================================
