@@ -363,14 +363,158 @@ html:not(.dark) .wt-card.wt-card::after {
   opacity: 0.72;
 }
 
-.wt-cta.wt-cta::before {
+/* ==========================================================================
+   四之二、所有贴了 UI 素材的容器：一律按侧栏方式去掉矩形底板
+   --------------------------------------------------------------------------
+   侧栏导航 / 栏底长胶囊 / 按钮 / 顶栏胶囊 / CTA / 预设卡片都已异形化，
+   但 .wt-card（08 号九宫格框）和 .wt-stat-band（13 号四角括号）身上还留着
+   14px 圆角、1px 直边、白瓷渐变矩形底和矩形投影 —— 等于把异形组件又塞回
+   白盒子里，和侧栏放一起就是违和感。这里统一清掉，可见轮廓完全交给素材；
+   框线提亮并改用按 alpha 轮廓生成的 drop-shadow，撤掉白底后仍"浮"得住。
+   原生简洁预设整层停用，自动回到中性矩形卡片。
+   ========================================================================== */
+.wt-card.wt-card.wt-card,
+.wt-stat-band.wt-stat-band.wt-stat-band {
+  isolation: isolate;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+html.dark .wt-card.wt-card.wt-card,
+html.dark .wt-stat-band.wt-stat-band.wt-stat-band,
+html:not(.dark) .wt-card.wt-card.wt-card,
+html:not(.dark) .wt-stat-band.wt-stat-band.wt-stat-band {
+  background: transparent;
+  box-shadow: none;
+}
+
+.wt-card.wt-card--hover.wt-card--hover:hover,
+html:not(.dark) .wt-card.wt-card--hover.wt-card--hover:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* 白底撤掉后框线要更清晰，投影跟着框走而不是跟着元素矩形走 */
+.wt-card.wt-card.wt-card::after {
+  opacity: 0.9;
+  filter: drop-shadow(0 4px 12px rgba(120, 60, 128, 0.16));
+}
+
+html:not(.dark) .wt-card.wt-card.wt-card::after {
+  opacity: 0.95;
+}
+
+.wt-stat-band.wt-stat-band.wt-stat-band::before {
+  opacity: 0.95;
+}
+
+html:not(.dark) .wt-stat-band.wt-stat-band.wt-stat-band::before {
+  opacity: 1;
+}
+
+/* 统计带里四格 .wt-stat 各带 --bg-surface 实心底，拼起来又是一整块白色
+ * 矩形。清掉后由 .wt-stat-band__grid 的 1px gap 继续透出网格细线。 */
+.wt-stat-band.wt-stat-band .wt-stat {
+  background: transparent;
+}
+
+/* ---- CTA 磁贴：三张统一成同一套异形轮廓 ----
+ * 坑：磁贴实测 400×85（比例 4.7），09 号框原图 277×121（比例 2.29）。
+ * 旧写法 background-size:100% 100% 把整图横向拉长一倍多，四角晶体被
+ * 拉成两端两大块青色涂抹，中间留白被压扁，首字直接被装饰盖住；再叠上
+ * 元素自身的 18px 圆角 + 白瓷底 + 矩形投影，就是「把组件塞进白色长方形框」。
+ * 主磁贴还额外铺一层实心粉紫渐变圆角矩形，与另外两张白底镂空框并排，
+ * 三张风格各说各话，正是违和感的来源。
+ * 这里：三张共用 09 号九宫格描边（四角晶体固定尺寸、只拉伸纯边线），
+ * 白底 / 圆角 / 矩形边框与投影全部清掉；主磁贴只用一层淡粉辉光和更亮
+ * 的框来强调，不再换一套形状语言。
+ * 选择器写到四重类名：主皮肤层有 html:not(.dark) .wt-cta:not(...) = 0,3,1，
+ * 组件基线还有 .wt-cta:hover / .wt-cta--primary:hover，必须稳定压住。
+ * ========================================================================== */
+.wt-cta.wt-cta.wt-cta.wt-cta {
+  isolation: isolate;
+  padding: 20px 30px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+
+/* 浅色主皮肤那层白瓷渐变要把整个异形轮廓糊成白盒子 */
+html:not(.dark) .wt-cta.wt-cta.wt-cta.wt-cta:not(.wt-cta--primary) {
+  background: transparent;
+}
+
+.wt-cta.wt-cta.wt-cta.wt-cta:hover {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* 主磁贴：保留粉紫存在感，但只作为框内一层淡辉光，不再是实心圆角矩形 */
+.wt-cta.wt-cta--primary.wt-cta--primary,
+html.dark .wt-cta.wt-cta--primary.wt-cta--primary,
+.wt-cta.wt-cta--primary.wt-cta--primary:hover,
+html.dark .wt-cta.wt-cta--primary.wt-cta--primary:hover {
+  background: radial-gradient(
+    120% 180% at 6% 0%,
+    rgba(255, 143, 196, 0.34) 0%,
+    rgba(185, 140, 255, 0.14) 48%,
+    transparent 78%
+  );
+  border-color: transparent;
+  box-shadow: none;
+  filter: drop-shadow(0 6px 18px rgba(255, 143, 196, 0.26));
+}
+
+.wt-cta.wt-cta.wt-cta.wt-cta::before {
   content: '';
   position: absolute;
   inset: 0;
-  border-radius: inherit;
-  background: var(--ui-card-frame) center / 100% 100% no-repeat;
-  opacity: 0.62;
+  z-index: -1;
+  border: 14px solid transparent;
+  border-image: var(--ui-card-frame) 34 / 14px stretch;
+  border-radius: 0;
+  background: none;
+  opacity: 0.66;
   pointer-events: none;
+}
+
+html:not(.dark) .wt-cta.wt-cta.wt-cta.wt-cta::before {
+  opacity: 0.78;
+}
+
+/* 与上面的浅色规则同为 0,5,2，靠声明顺序取胜；少一个类名就会被压回 0.78 */
+.wt-cta.wt-cta--primary.wt-cta--primary.wt-cta--primary::before,
+html:not(.dark) .wt-cta.wt-cta--primary.wt-cta--primary.wt-cta--primary::before {
+  opacity: 1;
+}
+
+/* 文字：左右留 30px 避开四角晶体，副标题提亮，箭头同步内收 */
+.wt-cta.wt-cta .wt-cta__title,
+.wt-cta.wt-cta--primary.wt-cta--primary .wt-cta__title,
+html.dark .wt-cta.wt-cta--primary.wt-cta--primary .wt-cta__title {
+  color: var(--text-primary);
+}
+
+.wt-cta.wt-cta .wt-cta__desc,
+.wt-cta.wt-cta--primary.wt-cta--primary .wt-cta__desc,
+html.dark .wt-cta.wt-cta--primary.wt-cta--primary .wt-cta__desc {
+  color: var(--text-primary);
+  opacity: 0.76;
+}
+
+.wt-cta.wt-cta .wt-cta__arrow,
+.wt-cta.wt-cta--primary.wt-cta--primary .wt-cta__arrow,
+html.dark .wt-cta.wt-cta--primary.wt-cta--primary .wt-cta__arrow {
+  right: 30px;
+  color: var(--brand-primary);
+}
+
+/* 光泽扫过：基线的橙色高光改成粉紫，避免和整页配色打架 */
+.wt-cta.wt-cta::after {
+  background: linear-gradient(105deg, transparent, rgba(255, 143, 196, 0.16), transparent);
 }
 
 /* ---- 卡片头下缘：一条细线 + 中央菱形宝石 ---- */
@@ -490,10 +634,6 @@ html:not(.dark) .sidebar .sidebar-btn.sidebar-btn:hover {
 
 html:not(.dark) .main .topbar__lead.topbar__lead::before {
   opacity: 0.72;
-}
-
-html:not(.dark) .wt-cta.wt-cta::before {
-  opacity: 0.7;
 }
 
 html:not(.dark) .wt-stat-band.wt-stat-band::before {
