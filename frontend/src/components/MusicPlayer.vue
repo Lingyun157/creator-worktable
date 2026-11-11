@@ -2,8 +2,10 @@
 /**
  * 背景音乐播放器（顶栏右上角常驻）
  *
- * 「不占视觉空间」的做法：收起时只有一个 34px 的唱片按钮，混在顶栏右侧的操作区里，
+ * 「不占视觉空间」的做法：收起时只有一个 38px 的角色图标按钮，混在顶栏右侧的操作区里，
  * 播放时才亮起一圈进度环；点开才浮出一张 272px 的迷你歌单卡，盖在内容之上而不是挤占布局。
+ * 图标是 `art/bgm-aemeath.webp`（由 tools/prepare-bgm-icon.py 从 素材/ 生成），
+ * 面板里会再放大一份，让收起态看不清的翼状装饰完整呈现。
  *
  * 歌曲来源是磁盘目录 `音乐/`（后端实时扫盘，见 api/v1/music.py），
  * 用户往里丢文件、点面板右上角刷新即可看到，不需要导入流程、也没有数据库。
@@ -11,7 +13,7 @@
  * 三个约束：
  * 1. 默认开启：进页面就播。浏览器禁止无手势自动播放，play() 会抛 NotAllowedError，
  *    所以拦下时挂一个一次性监听，用户第一次点/按任意处就接上 —— 观感等价于自动播放，
- *    并用唱片外圈的呼吸光提示「点一下就会响」；
+ *    并用图标外圈的呼吸光提示「点一下就会响」；
  * 2. 曲目索引 / 音量 / 循环模式写 localStorage，刷新页面不跳歌；
  * 3. 所有颜色走 theme.css 令牌；样式写在 MusicPlayer.css（不加 scoped —— scoped 会生成
  *    [data-v-x] 把特异性抬高一档，反而压过皮肤里同类的 .bgm-* 规则，之前吃过这个亏）。
@@ -21,7 +23,6 @@ import {
   ArrowLeft,
   ArrowRight,
   Close,
-  Headset,
   RefreshRight,
   VideoPause,
   VideoPlay,
@@ -344,8 +345,8 @@ onBeforeUnmount(() => {
       @click="togglePanel"
     >
       <span class="bgm__ring" :style="{ '--p': progressPct }" aria-hidden="true" />
-      <span class="bgm__disc" aria-hidden="true" />
-      <el-icon class="bgm__glyph" :size="13"><Headset /></el-icon>
+      <!-- 角色像素图标：进度环留在外圈，图标本身不跟着转（Q 版脸转起来会晕） -->
+      <img class="bgm__portrait" src="/art/bgm-aemeath.webp" alt="" aria-hidden="true" />
     </button>
 
     <transition name="bgm-pop">
@@ -362,8 +363,12 @@ onBeforeUnmount(() => {
         </header>
 
         <div class="bgm__now">
-          <span class="bgm__title">{{ current?.title ?? '尚无曲目' }}</span>
-          <span class="bgm__artist">{{ current?.artist ?? '' }}</span>
+          <!-- 收起态只有 36px，两侧翼状装饰看不清；面板里放大一份完整设计 -->
+          <img class="bgm__portrait-lg" src="/art/bgm-aemeath.webp" alt="" aria-hidden="true" />
+          <span class="bgm__now-text">
+            <span class="bgm__title">{{ current?.title ?? '尚无曲目' }}</span>
+            <span class="bgm__artist">{{ current?.artist ?? '' }}</span>
+          </span>
         </div>
 
         <div class="bgm__bar" @click="seek">

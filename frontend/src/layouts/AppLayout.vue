@@ -19,6 +19,7 @@ import {
   Download,
   Files,
   MagicStick,
+  Film,
   List,
   Setting,
   ArrowRight,
@@ -34,12 +35,15 @@ const route = useRoute()
 const router = useRouter()
 const settingStore = useSettingStore()
 
-/** 路由 meta.icon -> 组件 映射 */
+/** 路由 meta.icon -> 组件 映射。
+ *  七项导航都要在这里注册：router/index.ts 里 AI 成片写的是 'Film'，
+ *  漏注册时 <component :is="undefined"> 会静默渲染成空，侧栏就少一个图标。 */
 const iconMap: Record<string, Component> = {
   HomeFilled,
   Download,
   Files,
   MagicStick,
+  Film,
   List,
   Setting,
 }

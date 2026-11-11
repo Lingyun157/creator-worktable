@@ -22,19 +22,19 @@
   position: relative;
   display: inline-flex;
   align-items: center;
-  /* 顶栏里只占 34px，是「不占视觉空间」的前提 */
-  width: 34px;
-  height: 34px;
+  /* 顶栏里只占 38px，是「不占视觉空间」的前提 */
+  width: 38px;
+  height: 38px;
   flex: 0 0 auto;
   line-height: 1;
 }
 
-/* ---------- 收起态：一枚唱片按钮 ---------- */
+/* ---------- 收起态：角色图标 + 外圈进度环 ---------- */
 
 .bgm__trigger {
   position: relative;
-  width: 34px;
-  height: 34px;
+  width: 38px;
+  height: 38px;
   padding: 0;
   display: grid;
   place-items: center;
@@ -48,7 +48,7 @@
 /* 进度环：只有播放中才亮，静止时不占任何视觉重量 */
 .bgm__ring {
   position: absolute;
-  inset: -1px;
+  inset: -2px;
   border-radius: 50%;
   background: conic-gradient(
     from 0deg,
@@ -67,93 +67,77 @@
   filter: drop-shadow(0 0 5px var(--bgm-glow));
 }
 
-/* 唱片本体：沟槽 + 中心标签 */
-.bgm__disc {
+/* 角色像素图标：替代原来的「唱片 + 耳机」。
+ * 源图 192x159 横向偏宽（两侧是一对翼状装饰），只能 object-fit: contain
+ * 居中，不能裁成正方形，否则翅膀会被切掉。
+ * pixelated 保住像素风的硬边缘；两层 drop-shadow 让浅粉/白的角色在
+ * 浅色顶栏上也能从白底里立起来，不必再加一层圆形底板。 */
+.bgm__portrait {
   position: relative;
-  width: 26px;
-  height: 26px;
-  border-radius: 50%;
-  background:
-    repeating-radial-gradient(
-      circle at 50% 50%,
-      rgba(6, 8, 14, 0.42) 0 1px,
-      rgba(6, 8, 14, 0) 1px 2.6px
-    ),
-    conic-gradient(from 210deg, #ff8fc4, #b98cff 46%, #6fe7ff 78%, #ff8fc4);
-  box-shadow:
-    0 0 0 1px rgba(255, 255, 255, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.32);
-  transition: box-shadow 0.3s var(--ease-out, ease);
+  z-index: 1;
+  display: block;
+  width: 36px;
+  height: 36px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter:
+    drop-shadow(0 1px 2px rgba(24, 10, 30, 0.45))
+    drop-shadow(0 0 5px rgba(255, 143, 196, 0.3));
+  transition: filter 0.3s var(--ease-out, ease);
 }
 
-/* 中心标签：深底圆片，托住图标 */
-.bgm__disc::after {
-  content: '';
-  position: absolute;
-  inset: 6px;
-  border-radius: 50%;
-  background: #120e19;
-  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.1);
+/* 播放中：角色不旋转，只做极轻的上下浮动；进度环继续走。
+   Q 版脸跟着唱片转一圈会晕，所以旧的 bgm-spin 一并删掉。 */
+.bgm.is-playing .bgm__portrait {
+  animation: bgm-bob 2.8s ease-in-out infinite;
 }
 
-.bgm.is-playing .bgm__disc {
-  animation: bgm-spin 5.5s linear infinite;
-  box-shadow:
-    0 0 0 1px rgba(255, 143, 196, 0.42),
-    0 4px 14px rgba(255, 143, 196, 0.26);
+@keyframes bgm-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
 }
 
 /* 已就绪、但被浏览器自动播放策略拦着：慢呼吸一圈粉光，提示「点一下就会响」。
-   写在 is-playing 之后 intentionally —— 两者同特异性，这条要压过旋转，
-   因为此时唱片确实没在转，转起来反而是假的。 */
-.bgm.is-waiting .bgm__disc {
+   写在 is-playing 之后 —— 两者同特异性，这条要压过浮动动画。 */
+.bgm.is-waiting .bgm__portrait {
   animation: bgm-breathe 2.4s ease-in-out infinite;
 }
 
 @keyframes bgm-breathe {
   0%,
   100% {
-    box-shadow:
-      0 0 0 1px rgba(255, 143, 196, 0.28),
-      0 0 0 0 rgba(255, 143, 196, 0);
+    filter:
+      drop-shadow(0 1px 2px rgba(24, 10, 30, 0.45))
+      drop-shadow(0 0 3px rgba(255, 143, 196, 0.16));
   }
   50% {
-    box-shadow:
-      0 0 0 1px rgba(255, 143, 196, 0.62),
-      0 0 13px 2px rgba(255, 143, 196, 0.34);
+    filter:
+      drop-shadow(0 1px 2px rgba(24, 10, 30, 0.45))
+      drop-shadow(0 0 12px rgba(255, 143, 196, 0.62));
   }
+}
+
+.bgm__trigger:hover .bgm__portrait {
+  filter:
+    drop-shadow(0 2px 4px rgba(24, 10, 30, 0.5))
+    drop-shadow(0 0 10px rgba(255, 143, 196, 0.5));
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bgm.is-waiting .bgm__disc {
+  .bgm.is-playing .bgm__portrait,
+  .bgm.is-waiting .bgm__portrait {
     animation: none;
-    box-shadow:
-      0 0 0 1px rgba(255, 143, 196, 0.5),
-      0 0 10px 2px rgba(255, 143, 196, 0.28);
   }
-}
-
-.bgm__glyph {
-  position: absolute;
-  color: #ffd7ea;
-  z-index: 1;
-  pointer-events: none;
-  transition: color 0.3s;
-}
-
-.bgm__trigger:hover .bgm__glyph {
-  color: #fff;
-}
-
-.bgm__trigger:hover .bgm__disc {
-  box-shadow:
-    0 0 0 1px rgba(255, 143, 196, 0.4),
-    0 4px 14px rgba(255, 143, 196, 0.3);
-}
-
-@keyframes bgm-spin {
-  to {
-    transform: rotate(360deg);
+  .bgm.is-waiting .bgm__portrait {
+    filter:
+      drop-shadow(0 1px 2px rgba(24, 10, 30, 0.45))
+      drop-shadow(0 0 9px rgba(255, 143, 196, 0.44));
   }
 }
 
@@ -296,10 +280,29 @@
 
 .bgm__now {
   display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 0 2px 8px;
+  min-height: 44px;
+}
+
+/* 面板里放大一份：收起态只有 36px，两侧翼状装饰与头顶晶体冠看不清 */
+.bgm__portrait-lg {
+  flex: 0 0 auto;
+  width: 42px;
+  height: 42px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 5px rgba(24, 10, 30, 0.42));
+}
+
+.bgm__now-text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
   flex-direction: column;
   gap: 2px;
-  padding: 0 2px 8px;
-  min-height: 34px;
 }
 
 .bgm__title {
@@ -598,29 +601,21 @@ html:not(.dark) .bgm__panel::before {
   background: radial-gradient(120% 70% at 88% 0%, rgba(255, 143, 196, 0.16) 0%, transparent 62%);
 }
 
-html:not(.dark) .bgm__disc {
-  box-shadow:
-    0 0 0 1px rgba(120, 70, 110, 0.2),
-    0 2px 7px rgba(72, 44, 74, 0.16);
+/* 浅色白瓷顶栏上，角色是浅粉/白，靠稍重的紫灰投影勾出轮廓 */
+html:not(.dark) .bgm__portrait {
+  filter:
+    drop-shadow(0 1px 2px rgba(72, 44, 74, 0.34))
+    drop-shadow(0 0 4px rgba(214, 68, 138, 0.24));
 }
 
-html:not(.dark) .bgm__disc::after {
-  background: #fff;
-  box-shadow: 0 0 0 1px rgba(120, 70, 110, 0.16);
+html:not(.dark) .bgm__trigger:hover .bgm__portrait {
+  filter:
+    drop-shadow(0 2px 4px rgba(72, 44, 74, 0.4))
+    drop-shadow(0 0 10px rgba(214, 68, 138, 0.42));
 }
 
-html:not(.dark) .bgm__glyph {
-  color: #b03a76;
-}
-
-html:not(.dark) .bgm__trigger:hover .bgm__glyph {
-  color: #8d2c5c;
-}
-
-html:not(.dark) .bgm.is-playing .bgm__disc {
-  box-shadow:
-    0 0 0 1px rgba(214, 68, 138, 0.34),
-    0 4px 12px rgba(214, 68, 138, 0.18);
+html:not(.dark) .bgm__portrait-lg {
+  filter: drop-shadow(0 2px 5px rgba(72, 44, 74, 0.28));
 }
 
 html:not(.dark) .bgm__ring {
@@ -676,10 +671,6 @@ html:not(.dark) .bgm__empty code {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bgm.is-playing .bgm__disc {
-    animation: none;
-  }
-
   .bgm-pop-enter-active,
   .bgm-pop-leave-active {
     transition: opacity 0.15s linear;
