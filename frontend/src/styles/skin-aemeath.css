@@ -62,12 +62,6 @@
   --border-strong: rgba(78, 55, 92, 0.24);
   --border-light: rgba(78, 55, 92, 0.07);
 
-  /* 背景组件：两张低 alpha 底图。写成变量，自定义皮肤按槽位覆盖即可整层换掉。
-   * 全局图 1600×1000（alpha 上限 57、中心留白），侧栏图 248×1024（中段留白）。
-   * 由 tools/prepare-bg-assets.py 从用户提供的 PNG 转码。 */
-  --art-global-bg: url('/art/global-bg.webp');
-  --art-sidebar-bg: url('/art/sidebar-bg.webp');
-
   --sidebar-bg: linear-gradient(175deg, #fdfaff 0%, #f8f2fb 55%, #f5eef9 100%);
   --sidebar-text: rgba(43, 33, 53, 0.72);
   --sidebar-text-active: var(--brand-primary);
@@ -168,11 +162,8 @@ html.dark {
 /* ==========================================================================
    三、环境光：粉发的余晖 + 深空
    ========================================================================== */
-/* 全站底图叠在三层环境光之上：图片自带低 alpha，不再额外降 opacity。
- * fixed + cover 保持视口铺满；中心镂空处由渐变继续打底，不会露出纯色空洞。 */
 body::before {
   background:
-    var(--art-global-bg) center center / cover no-repeat,
     radial-gradient(ellipse 78% 58% at 12% -4%, rgba(214, 68, 138, 0.1), transparent 62%),
     radial-gradient(ellipse 66% 52% at 88% 6%, rgba(139, 92, 246, 0.09), transparent 62%),
     radial-gradient(ellipse 60% 46% at 52% 102%, rgba(14, 165, 183, 0.06), transparent 68%);
@@ -180,7 +171,6 @@ body::before {
 
 html.dark body::before {
   background:
-    var(--art-global-bg) center center / cover no-repeat,
     radial-gradient(ellipse 76% 56% at 10% -6%, rgba(255, 143, 196, 0.16), transparent 60%),
     radial-gradient(ellipse 64% 50% at 90% 4%, rgba(185, 140, 255, 0.13), transparent 62%),
     radial-gradient(ellipse 70% 48% at 48% 104%, rgba(111, 231, 255, 0.07), transparent 66%);
@@ -214,40 +204,6 @@ body::after {
    ========================================================================== */
 .sidebar {
   border-right: 1px solid var(--border-light);
-}
-
-/* 侧栏底图：248×1024 与 --sidebar-width(248px) 同为 248，纵向平铺不横向拉伸。
- * 挂在 ::before 而不是元素 background 上，是为了用 mask 把「压在导航文字上」的
- * 那一段真正淡出成透明、露出侧栏渐变。若改成盖一层半透明底色，素材自带的菱形
- * 网格会在深色模式变成一块边界清晰的暗矩形，又成了「组件装在长方形里」。
- * 顶部 brand 区与底部小熊保持完整，mask 两端都是渐变过渡，不会出现水平硬边。
- * z-index:-1：.sidebar 自身 z-index:2 已构成堆叠上下文，负层绘制在背景之上、
- * 内容之下，导航项不需要任何矩形底板。 */
-.sidebar.sidebar.sidebar::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background: var(--art-sidebar-bg) center top / 248px 1024px repeat-y;
-  -webkit-mask-image: linear-gradient(
-    180deg,
-    #000 0px,
-    #000 56px,
-    rgba(0, 0, 0, 0) 78px,
-    rgba(0, 0, 0, 0) 215px,
-    #000 265px,
-    #000 100%
-  );
-  mask-image: linear-gradient(
-    180deg,
-    #000 0px,
-    #000 56px,
-    rgba(0, 0, 0, 0) 78px,
-    rgba(0, 0, 0, 0) 215px,
-    #000 265px,
-    #000 100%
-  );
 }
 
 /* 右缘一条从粉到青的竖光带：像角色发梢扫过栏边 */
@@ -425,7 +381,7 @@ html.dark {
   transform: translateX(-50%);
   /* 用 100% 100% 而不是 100% auto：图片自带底边渐隐，纵向压进面板高度后
    * 渐隐正好落在面板下缘，不会截出一条硬边 */
-  background: var(--art-hero-rays, url('/art/hero-rays.webp')) center top / 100% 100% no-repeat;
+  background: url('/art/hero-rays.webp') center top / 100% 100% no-repeat;
   opacity: 0;
   pointer-events: none;
   transition: opacity var(--dur-slow) var(--ease-out);
@@ -433,18 +389,6 @@ html.dark {
 
 html.dark .dashboard::before {
   opacity: 0.9;
-}
-
-/* 浅色首屏：深色丝带直接铺在瓷白面板上会发灰，改用「保留色相、反转明度」
- * 派生的浅色版（tools/derive-light-rays.py），只留四角淡彩丝带、中间依旧留白。
- * 这里只换 --art-hero-rays 变量，不动 background-image，所以自定义皮肤
- * 上传的 hero-rays 槽位仍能用更高特异性的规则整张覆盖。 */
-html:not(.dark) {
-  --art-hero-rays: url('/art/hero-rays-light.webp');
-}
-
-html:not(.dark) .dashboard::before {
-  opacity: 0.45;
 }
 
 /* 立绘：挂在 .hero 自己身上、贴右下角对齐，因此天然不会超出面板。
