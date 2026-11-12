@@ -228,8 +228,9 @@ html.dark .sidebar .nav-item__icon-img.nav-item__icon-img {
   inset: 0;
   z-index: -1;
   background: var(--ui-title-chip) center / 100% 100% no-repeat;
-  /* 镂空框只留描边，压低一点才不会把面包屑文字框得太死 */
-  opacity: 0.62;
+  /* 镂空框只留描边。原本 0.62 的紫粉贴纸感太强，和顶栏右侧中性控件
+   * 不是一套语言；压到 0.42 只作为面包屑的一条轻轮廓。 */
+  opacity: 0.42;
   pointer-events: none;
 }
 
@@ -348,11 +349,11 @@ html:not(.dark) .el-button.el-button:not(.el-button--primary):not(.el-button--su
 }
 
 html:not(.dark) .skin-picker__item.skin-picker__item.skin-picker__item::before {
-  opacity: 0.72;
+  opacity: 0.5;
 }
 
 html:not(.dark) .skin-picker__item.skin-picker__item.skin-picker__item.is-active::before {
-  opacity: 1;
+  opacity: 0.85;
 }
 
 /* 清单头部：虚线矩形框换成一条分区下缘线，组件不再被"装进盒子里" */
@@ -420,22 +421,28 @@ html:not(.dark) .wt-card.wt-card--hover.wt-card--hover:hover {
   box-shadow: none;
 }
 
-/* 白底撤掉后框线要更清晰，投影跟着框走而不是跟着元素矩形走 */
+/* 白底撤掉后框线要更清晰，投影跟着框走而不是跟着元素矩形走。
+ * 收敛：0.9 / 0.95 的九宫格框在浅色上会变成一圈硬粉边，和下面的四角括号
+ * 叠加后整页都是框。这里统一压到「看得见但不抢内容」。 */
 .wt-card.wt-card.wt-card::after {
-  opacity: 0.9;
-  filter: drop-shadow(0 4px 12px rgba(120, 60, 128, 0.16));
+  opacity: 0.72;
+  filter: drop-shadow(0 4px 12px rgba(120, 60, 128, 0.12));
 }
 
 html:not(.dark) .wt-card.wt-card.wt-card::after {
-  opacity: 0.95;
+  opacity: 0.38;
+}
+
+.wt-stat-band.wt-stat-band.wt-stat-band::after {
+  display: none;
 }
 
 .wt-stat-band.wt-stat-band.wt-stat-band::before {
-  opacity: 0.95;
+  opacity: 0.7;
 }
 
 html:not(.dark) .wt-stat-band.wt-stat-band.wt-stat-band::before {
-  opacity: 1;
+  opacity: 0.45;
 }
 
 /* 统计带里四格 .wt-stat 各带 --bg-surface 实心底，拼起来又是一整块白色
@@ -506,13 +513,17 @@ html.dark .wt-cta.wt-cta--primary.wt-cta--primary:hover {
 }
 
 html:not(.dark) .wt-cta.wt-cta.wt-cta.wt-cta::before {
-  opacity: 0.78;
+  opacity: 0.5;
 }
 
-/* 与上面的浅色规则同为 0,5,2，靠声明顺序取胜；少一个类名就会被压回 0.78 */
-.wt-cta.wt-cta--primary.wt-cta--primary.wt-cta--primary::before,
-html:not(.dark) .wt-cta.wt-cta--primary.wt-cta--primary.wt-cta--primary::before {
+/* 与上面的浅色规则同为 0,5,2，靠声明顺序取胜；少一个类名就会被压回普通磁贴的值。
+ * 深色主磁贴仍是 1，只有浅色降一档，免得三张磁贴描边一起发荧光。 */
+.wt-cta.wt-cta--primary.wt-cta--primary.wt-cta--primary::before {
   opacity: 1;
+}
+
+html:not(.dark) .wt-cta.wt-cta--primary.wt-cta--primary.wt-cta--primary::before {
+  opacity: 0.78;
 }
 
 /* 文字：左右留 30px 避开四角晶体，副标题提亮，箭头同步内收 */
@@ -657,11 +668,11 @@ html:not(.dark) .sidebar .sidebar-btn.sidebar-btn:hover {
 }
 
 html:not(.dark) .main .topbar__lead.topbar__lead::before {
-  opacity: 0.72;
+  opacity: 0.42;
 }
 
 html:not(.dark) .wt-stat-band.wt-stat-band::before {
-  opacity: 0.72;
+  opacity: 0.45;
 }
 
 /* ==========================================================================
@@ -681,4 +692,34 @@ html:not(.dark) .wt-stat-band.wt-stat-band::before {
   .sidebar .nav-item.nav-item::before {
     transition: none;
   }
+}
+
+/* ==========================================================================
+   十、浅色视觉收敛（2026-11-12）
+   --------------------------------------------------------------------------
+   浅色一屏里同时有全站底图、侧栏晶体、光带、反转面板、九宫格框、四角括号、
+   星芒、宝石竖线、分隔菱形等十几层装饰，彼此叠加压成一片糊。主皮肤层已经
+   拆掉最大的两块（实心首屏面板、统计带双层框），这里把剩下的小装饰统一
+   降到「氛围级」。全部限定 html:not(.dark)：深色原本完成度够，保持不动。
+   ========================================================================== */
+html:not(.dark) .sidebar.sidebar::after {
+  opacity: 0.55;
+}
+
+html:not(.dark) .sidebar__foot.sidebar__foot::before {
+  opacity: 0.38;
+}
+
+html:not(.dark) .wt-card__header.wt-card__header::after {
+  opacity: 0.5;
+}
+
+html:not(.dark) .dashboard .hero .hero__text.hero__text::after {
+  opacity: 0.42;
+}
+
+/* 四格统计靠 1px gap 透出 --border-light 当分隔线，浅色 0.07 太淡，
+ * 数字和副文本会糊成一片；单独提一点，不动全站边框令牌。 */
+html:not(.dark) .wt-stat-band__grid {
+  background: rgba(78, 55, 92, 0.1);
 }

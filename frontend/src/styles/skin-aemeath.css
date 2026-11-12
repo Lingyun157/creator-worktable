@@ -54,9 +54,10 @@
   --bg-fill: rgba(122, 96, 132, 0.1);
   --bg-fill-strong: rgba(122, 96, 132, 0.17);
 
+  /* 浅色下小字要压得住白底：原 0.7 / 0.44 在透底面板上几乎读不出来 */
   --text-primary: #1b1522;
-  --text-secondary: rgba(43, 33, 53, 0.7);
-  --text-muted: rgba(43, 33, 53, 0.44);
+  --text-secondary: rgba(43, 33, 53, 0.82);
+  --text-muted: rgba(43, 33, 53, 0.6);
 
   --border-base: rgba(78, 55, 92, 0.14);
   --border-strong: rgba(78, 55, 92, 0.24);
@@ -186,6 +187,12 @@ html.dark body::before {
     radial-gradient(ellipse 70% 48% at 48% 104%, rgba(111, 231, 255, 0.07), transparent 66%);
 }
 
+/* 浅色：底图退成「纸纹」而不是画面。原图自带城堡/丝带/晶体，透明度全开会和
+ * 首屏面板、侧栏晶体、光带叠成三层景，白底立刻发灰发脏。 */
+html:not(.dark) body::before {
+  opacity: 0.6;
+}
+
 /* 网格换成偏青的冷调，并叠加极淡的扫描线（电子幽灵的呼吸感） */
 body::after {
   background-image:
@@ -246,6 +253,32 @@ body::after {
     rgba(0, 0, 0, 0) 78px,
     rgba(0, 0, 0, 0) 215px,
     #000 265px,
+    #000 100%
+  );
+}
+
+/* 浅色版把顶部那团蓝粉晶体收进 brand 区，导航文字所在的一段彻底镂空。
+ * 旧 mask 在 0~56px 全显示，而素材顶部晶体簇一直画到约 190px，正好压在
+ * 「首页 / 视频下载」两行上；底部 265px 就恢复显示，也会让花纹从导航中间
+ * 横插进来。这里把中间透明段拉到 300px，并整体压淡到 0.5。 */
+html:not(.dark) .sidebar.sidebar.sidebar::before {
+  opacity: 0.5;
+  -webkit-mask-image: linear-gradient(
+    180deg,
+    #000 0px,
+    #000 34px,
+    rgba(0, 0, 0, 0) 52px,
+    rgba(0, 0, 0, 0) 300px,
+    #000 352px,
+    #000 100%
+  );
+  mask-image: linear-gradient(
+    180deg,
+    #000 0px,
+    #000 34px,
+    rgba(0, 0, 0, 0) 52px,
+    rgba(0, 0, 0, 0) 300px,
+    #000 352px,
     #000 100%
   );
 }
@@ -443,8 +476,10 @@ html:not(.dark) {
   --art-hero-rays: url('/art/hero-rays-light.webp');
 }
 
+/* 浅色只留一丝光晕：0.45 的四角丝带压在白底上会和面板、全站底图叠成一片
+ * 浑浊的蓝紫雾，是首屏「糊」的主要来源之一。 */
 html:not(.dark) .dashboard::before {
-  opacity: 0.45;
+  opacity: 0.16;
 }
 
 /* 立绘：挂在 .hero 自己身上、贴右下角对齐，因此天然不会超出面板。
@@ -793,30 +828,44 @@ html.dark .el-popper {
 /* ==========================================================================
    十二、浅色补齐：同一套 HUD 语言，只换材质（白瓷代替深空）
 
-   为什么单独成段：上面几乎所有结构性处理都写在 html.dark 下，浅色只剩一个
-   白底 —— 首屏一大块空白，边框、立绘、光带全是 opacity: 0。这一段把浅色补成
-   「白瓷面板 + 梅紫细线 + 金刻线」，而不是简单地把深色规则解锁。
-
-   面板图用的是 panel-frame-light.webp，由 tools/make-light-frame.py 生成：
-   保留色相反转明度，深海军蓝底 → 淡蓝瓷白，白线 → 深紫灰，金色仍是金色。
-   直接 RGB 反相会把青翻成橙、粉翻成绿，整张图会变成羊皮纸。
+   为什么单独成段：上面几乎所有结构性处理都写在 html.dark 下。早期做法是把
+   深色的 HUD 面板用「保留色相、反转明度」派生成 panel-frame-light.webp 再铺满
+   浅色首屏，结果整屏被一块淡蓝紫实心色板占住，还和九宫格框、四角括号、光带、
+   全站底图叠成三四层，白底发灰、小字读不清 —— 浅色越补越脏。
+   现在这一段只做「减法」：浅色 = 暖白透底 + 一层异形细线轮廓 + 立绘 + 极淡
+   氛围光，和侧栏「轮廓由 alpha 决定、中心不铺底」是同一套语言。反转面板图
+   仍保留在 public/art 供自定义皮肤槽位替换，但内置浅色不再引用。
    ========================================================================== */
 
-/* ---- 1. 首屏面板：反转图铺底，叠两层品牌色薄雾 ---- */
+/* ---- 1. 首屏：透底 + 一层异形细线框，不再铺反转面板 ----
+ * panel-frame-light.webp 是「保留色相、反转明度」派生出来的，结果是一整块
+ * 淡蓝紫实心色板。铺满 860×330 就成了全屏最大的矩形底，既违背「组件不该有
+ * 矩形背景」，又和九宫格粉线框、四角括号叠成三层框，白底瞬间发灰发脏。
+ * 浅色改走和统计带 / 卡片相同的形状语言：只留 08 号九宫格描边（四角晶体
+ * 固定尺寸、中间只拉纯线），中心完全镂空，页面暖白底直接透上来。
+ * 深色仍用原来的深色 HUD 面板，那块在深空底上是成立的。 */
 html:not(.dark) .dashboard .hero.hero::before {
-  background:
-    radial-gradient(ellipse 40% 62% at 16% 6%, rgba(214, 68, 138, 0.1), transparent 64%) left top / 100% 100%
-      no-repeat,
-    radial-gradient(ellipse 36% 54% at 94% 92%, rgba(14, 165, 183, 0.09), transparent 68%) left top / 100% 100%
-      no-repeat,
-    url('/art/panel-frame-light.webp') left top / 100% 100% no-repeat;
-  /* 略留一点透，让页面的暖白底透上来，比纯冷调瓷面更贴肤色 */
-  opacity: 0.94;
+  background: linear-gradient(
+    112deg,
+    rgba(214, 68, 138, 0.04) 0%,
+    transparent 44%,
+    rgba(14, 165, 183, 0.025) 100%
+  );
+  border: 14px solid transparent;
+  border-image: var(--ui-panel-frame) 48 / 14px stretch;
+  /* 素材四角是饱和的粉/青晶体，0.55 在白底上仍会勾出一圈荧光边 */
+  opacity: 0.42;
 }
 
-/* ---- 2. 立绘：白装甲靠阴影与背景分离，否则袖口会融进瓷底 ---- */
+/* ---- 2. 立绘：收进框内、往里让 16px，不再贴死右下角切角 ----
+ * 面板改透底后，原来贴 right:0 / bottom:0 的裙摆青色拖尾会顶到九宫格
+ * 角晶体上，看起来像从框里漏出去。 */
 html:not(.dark) .dashboard .hero.hero::after {
-  opacity: 0.95;
+  top: 12px;
+  right: 16px;
+  bottom: 12px;
+  width: min(48%, 600px);
+  opacity: 0.9;
   filter: drop-shadow(0 14px 26px rgba(122, 64, 118, 0.16))
     drop-shadow(0 2px 6px rgba(122, 64, 118, 0.1));
 }
@@ -853,10 +902,11 @@ html:not(.dark) .wt-stat-band__lead {
     linear-gradient(165deg, rgba(139, 92, 246, 0.05), transparent 70%);
 }
 
-/* 柱状条：浅色用实色渐变，深色那版的发光在白底上会散开 */
+/* 柱状条：0.5 的粉紫方块排成一排像乱码色块。压到 0.22 当成纸面浅纹，
+ * 只留趋势暗示，不再抢四格数字。 */
 html:not(.dark) .wt-stat-band__spark span {
-  background: linear-gradient(180deg, #e8609f 0%, rgba(139, 92, 246, 0.72) 100%);
-  opacity: 0.5;
+  background: linear-gradient(180deg, #e8609f 0%, rgba(139, 92, 246, 0.55) 100%);
+  opacity: 0.22;
   box-shadow: none;
 }
 
