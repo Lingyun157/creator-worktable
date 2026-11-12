@@ -31,6 +31,8 @@ CUSTOM_SKIN_DIR_NAME = "自定义皮肤"
 
 #: 槽位白名单：必须与 frontend/src/skins/slots.ts 的 SLOT_SPECS 完全一致
 SLOT_IDS: tuple[str, ...] = (
+    "global-bg",
+    "sidebar-bg",
     "hero-character",
     "hero-rays",
     "panel-frame",
@@ -66,6 +68,8 @@ SPEC_LINES: tuple[str, ...] = (
     "",
     "| 文件名（任选一种扩展名） | 建议尺寸 | 用在哪儿 | 制图注意 |",
     "| --- | --- | --- | --- |",
+    "| `global-bg.png` | 1600 × 1000 | 全站 fixed 背景底图 | 透明底、极低不透明度，中心留白，装饰靠右下与底边 |",
+    "| `sidebar-bg.png` | 248 × 1024 | 左侧栏背景底图 | 透明底，中段留白给导航文字，装饰放上下两端 |",
     "| `hero-character.png` | 1280 × 655 | 首页首屏右侧立绘 | 透明底，主体靠右下，左上留空 |",
     "| `hero-rays.png` | 1400 × 700 | 首屏氛围光带 | 透明底，底边做渐隐 |",
     "| `panel-frame.png` | 1600 × 654 | 深色主题首屏外框 | 中心镂空，只画边框与四角 |",

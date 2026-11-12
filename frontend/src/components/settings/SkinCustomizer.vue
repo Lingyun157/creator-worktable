@@ -143,7 +143,7 @@ onMounted(() => {
     <section v-for="block in grouped" :key="block.group" class="skin-cust__group">
       <div class="skin-cust__group-title">{{ block.group }}</div>
       <div v-for="spec in block.items" :key="spec.id" class="skin-cust__row">
-        <div class="skin-cust__thumb">
+        <div class="skin-cust__thumb" :class="{ 'is-dark': spec.id === 'global-bg' }">
           <img :src="previewSrc(spec)" :alt="spec.label" />
         </div>
 
@@ -288,6 +288,13 @@ onMounted(() => {
   border: 1px solid var(--border-light);
   border-radius: var(--r-sm);
   background: var(--bg-sunken);
+}
+
+/* 全站底图的 alpha 上限只有 22%，铺在浅色预览框里几乎全白，会让人以为素材
+ * 没生成。只给这一行的缩略图容器换深色预览底，淡彩线条才看得见。
+ * 这是 84×60 的图片查看器底色，不是组件 UI 底板。 */
+.skin-cust__thumb.is-dark {
+  background: linear-gradient(160deg, #171a2b, #0c0e18);
 }
 
 .skin-cust__thumb img {

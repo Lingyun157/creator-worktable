@@ -9,6 +9,8 @@
  */
 
 export type SkinSlotId =
+  | 'global-bg'
+  | 'sidebar-bg'
   | 'hero-character'
   | 'hero-rays'
   | 'panel-frame'
@@ -46,6 +48,28 @@ export interface SkinSlotSpec {
 export const SLOT_GROUPS: readonly SkinSlotGroup[] = ['大图与氛围', '组件贴图', '图标']
 
 export const SLOT_SPECS: readonly SkinSlotSpec[] = [
+  {
+    id: 'global-bg',
+    label: '全站背景底图',
+    group: '大图与氛围',
+    width: 1600,
+    height: 1000,
+    usage: '全站 fixed 背景，叠在三层环境光渐变之上，cover 铺满视口',
+    hint: '透明底、极低不透明度（alpha 上限约 22%）；中心必须留白，装饰集中在右下与底边，别压正文',
+    defaultFile: 'global-bg.webp',
+    cssVar: '--art-global-bg',
+  },
+  {
+    id: 'sidebar-bg',
+    label: '侧栏背景底图',
+    group: '大图与氛围',
+    width: 248,
+    height: 1024,
+    usage: '左侧栏（248px 宽），248×1024 纵向平铺，叠在侧栏渐变之上',
+    hint: '透明底；中段 y=200~800 必须留白给导航文字，装饰放顶部与底部；宽度与侧栏一致不会拉伸',
+    defaultFile: 'sidebar-bg.webp',
+    cssVar: '--art-sidebar-bg',
+  },
   {
     id: 'hero-character',
     label: '首页主视觉立绘',

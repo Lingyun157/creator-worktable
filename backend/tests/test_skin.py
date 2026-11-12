@@ -62,6 +62,26 @@ def test_skin_upload_replace_and_delete(client, monkeypatch, tmp_path):
     assert "brand-mark" not in deleted["assets"]
 
 
+def test_skin_background_slots(client, monkeypatch, tmp_path):
+    """两张背景底图槽位必须在白名单里，且按槽位命名能被扫盘识别。"""
+    monkeypatch.setattr("app.api.v1.skin.PROJECT_DIR", tmp_path)
+
+    for slot in ("global-bg", "sidebar-bg"):
+        uploaded = unwrap(
+            client.post(
+                "/api/v1/skin/upload",
+                data={"slot": slot},
+                files={"file": (f"{slot}.png", _png_bytes(), "image/png")},
+            )
+        )
+        assert uploaded["assets"][slot]["url"].startswith(f"/skin-assets/{slot}.png?v=")
+
+    assert set(unwrap(client.get("/api/v1/skin/assets"))["assets"]) == {
+        "global-bg",
+        "sidebar-bg",
+    }
+
+
 def test_skin_upload_validation(client, monkeypatch, tmp_path):
     monkeypatch.setattr("app.api.v1.skin.PROJECT_DIR", tmp_path)
 
