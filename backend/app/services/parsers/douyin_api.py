@@ -170,58 +170,150 @@ def _fetch_detail_via_playwright(
     return detail
 
 
-def _build_qualities(detail: dict[str, Any]) -> list[ParseQuality]:
-    """从 detail 中提取画质列表。"""
-    qualities: list[ParseQuality] = []
+def _normalize_url(url: str) -> str:
+    """统一成绝对 HTTPS 地址。"""
+    if url.startswith("//"):
+        return "https:" + url
+    if url.startswith("http://"):
+        return "https://" + url[7:]
+    return url
 
+
+def _pick_cdn_url(urls: list[str], *, prefer_clean: bool = True) -> str | None:
+    """从 play_addr.url_list 里挑能真正拿到该档位分辨率的直链。
+
+    `aweme/v1/play/?...&line=0` 是官方「默认档」播放接口：即使它来自
+    1080P/1440P 档位，服务端仍按 line=0 下发默认低清流（实测 1024x576）。
+    只有 douyinvod.com 的 CDN 直链绑定具体转码档位，必须优先取它，否则
+    无论用户选 1080P 还是原画，下载到的都是同一个低清文件。
+    """
+    candidates = [u for u in urls if isinstance(u, str) and u]
+    if not candidates:
+        return None
+
+    cdn = [u for u in candidates if "douyinvod.com" in u]
+    if cdn:
+        picked = cdn[-1] if (prefer_clean and len(cdn) > 1) else cdn[0]
+        return _normalize_url(picked)
+
+    # 没有 CDN 直链时退回官方地址：prefer_clean 取最后一个（无水印分发）
+    picked = candidates[-1] if prefer_clean else candidates[0]
+    return _normalize_url(picked)
+
+
+def _quality_code_of(height: int) -> str:
+    """按实际高度映射到项目清晰度枚举。"""
+    if height >= 2160:
+        return QualityCode.Q4K
+    if height >= 1080:
+        return QualityCode.Q1080P
+    if height >= 720:
+        return QualityCode.Q720P
+    if height >= 480:
+        return QualityCode.Q480P
+    return QualityCode.Q360P
+
+
+# 各清晰度档位允许的最大高度，与 yt-dlp 通道的 QUALITY_HEIGHT 语义一致：
+# 选不超过目标高度的最高档。
+_QUALITY_MAX_HEIGHT: dict[str, int] = {
+    QualityCode.Q4K: 2160,
+    QualityCode.Q1080P: 1080,
+    QualityCode.Q720P: 720,
+    QualityCode.Q480P: 480,
+    QualityCode.Q360P: 360,
+}
+
+
+def _ranked_rates(detail: dict[str, Any], *, prefer_clean: bool = True) -> list[dict[str, Any]]:
+    """把 video.bit_rate 整理成按「分辨率优先、码率次之」降序的档位列表。
+
+    不能按 bit_rate 数值排序：抖音会混排 H.264 / H.265 转码，高效编码的
+    1080P 码率可能低于低分辨率档（实测 1920x1080@656kbps 排在
+    1280x720@1070kbps 之后），按码率排序会把 720P 当成最高画质。
+    """
     video = detail.get("video") or {}
-    bit_rate = video.get("bit_rate") or []
-
-    # 按 bitrate 从高到低排序
-    sorted_rates = sorted(bit_rate, key=lambda x: x.get("bit_rate", 0), reverse=True)
-
-    seen: set[str] = set()
-    for rate in sorted_rates:
-        br = rate.get("bit_rate") or 0
+    rates: list[dict[str, Any]] = []
+    for rate in video.get("bit_rate") or []:
         play = rate.get("play_addr") or {}
         urls = play.get("url_list") or []
         if not urls:
             continue
-
-        height = play.get("height") or 0
-        if height >= 1080:
-            code = QualityCode.Q1080P
-        elif height >= 720:
-            code = QualityCode.Q720P
-        elif height >= 480:
-            code = QualityCode.Q480P
-        else:
-            code = QualityCode.Q360P
-
-        if code in seen:
+        url = _pick_cdn_url(urls, prefer_clean=prefer_clean)
+        if not url:
             continue
-        seen.add(code)
+        height = int(play.get("height") or 0)
+        rates.append({
+            "height": height,
+            "width": int(play.get("width") or 0),
+            "bit_rate": int(rate.get("bit_rate") or 0),
+            "gear": rate.get("gear") or "",
+            "url": url,
+            "code": _quality_code_of(height),
+        })
+    rates.sort(key=lambda r: (r["height"], r["bit_rate"]), reverse=True)
+    return rates
 
-        label = f"{height}P"
-        gear = rate.get("gear") or ""
-        if gear:
-            label = f"{label}（{gear}）"
 
+def _quality_choices(rates: list[dict[str, Any]]) -> dict[str, dict[str, Any]]:
+    """为每个清晰度码选出实际档位，保证 UI 标签与下载档位完全一致。
+
+    `original` 指向最高档；其余档位选「不超过目标高度的最高分辨率」，
+    与 yt-dlp 的 `bestvideo[height<=H]` 语义保持一致。
+    """
+    if not rates:
+        return {}
+    lowest = min(rates, key=lambda r: r["height"])
+    choices: dict[str, dict[str, Any]] = {QualityCode.ORIGINAL: rates[0]}
+    for code, cap in _QUALITY_MAX_HEIGHT.items():
+        eligible = [r for r in rates if r["height"] <= cap]
+        # 没有恰好不超过目标的档位时（如全部为 576P 却选了 480P），
+        # 退回最低档，避免缺 URL 导致下载失败
+        choices[code] = (
+            max(eligible, key=lambda r: (r["height"], r["bit_rate"])) if eligible else lowest
+        )
+    return choices
+
+
+def _build_quality_urls(rates: list[dict[str, Any]]) -> dict[str, str]:
+    """构建 `清晰度码 -> 直链`，供下载阶段按用户选择取用。"""
+    return {code: rate["url"] for code, rate in _quality_choices(rates).items()}
+
+
+def _build_qualities(rates: list[dict[str, Any]]) -> list[ParseQuality]:
+    """从档位列表构建画质选项，标签取自实际会下载的那一档。"""
+    choices = _quality_choices(rates)
+    qualities: list[ParseQuality] = []
+
+    best = choices.get(QualityCode.ORIGINAL)
+    if best:
+        qualities.append(
+            ParseQuality(
+                code=QualityCode.ORIGINAL,
+                label=f"原画质 {best['height']}P（无水印）",
+                format="mp4",
+                bitrate=best["bit_rate"],
+            )
+        )
+
+    seen_height: set[int] = set()
+    for code in _QUALITY_MAX_HEIGHT:
+        rate = choices.get(code)
+        if not rate or rate["height"] in seen_height:
+            continue
+        seen_height.add(rate["height"])
+        label = f"{rate['height']}P"
+        if rate["gear"]:
+            label = f"{label}（{rate['gear']}）"
         qualities.append(
             ParseQuality(
                 code=code,
                 label=label,
                 format="mp4",
-                bitrate=br,
+                bitrate=rate["bit_rate"],
                 size=None,
             )
         )
-
-    # 原画质置顶
-    qualities.insert(
-        0,
-        ParseQuality(code=QualityCode.ORIGINAL, label="原画质（无水印）", format="mp4"),
-    )
 
     if not qualities:
         qualities = [ParseQuality(code=QualityCode.ORIGINAL, label="原画质", format="mp4")]
@@ -241,23 +333,7 @@ def _extract_video_url(detail: dict[str, Any], *, prefer_clean: bool = True) -> 
     video = detail.get("video") or {}
     play_addr = video.get("play_addr") or {}
     urls = play_addr.get("url_list") or []
-    if not urls:
-        return None
-
-    if not prefer_clean:
-        url = urls[0]
-    elif len(urls) > 1:
-        url = urls[-1]
-    else:
-        url = urls[0]
-
-    # 替换为 HTTPS
-    if url.startswith("//"):
-        url = "https:" + url
-    elif url.startswith("http://"):
-        url = "https://" + url[7:]
-
-    return url
+    return _pick_cdn_url(urls, prefer_clean=prefer_clean)
 
 
 class DouyinApiParser(BaseParser):
@@ -315,10 +391,16 @@ class DouyinApiParser(BaseParser):
         if raw_dur:
             duration = int(raw_dur) / 1000 if int(raw_dur) > 1000 else float(raw_dur)
 
-        # 直链
-        direct_url = _extract_video_url(detail, prefer_clean=self.remove_watermark)
+        # 直链：优先用 bit_rate 里的最高画质档，而不是 video.play_addr。
+        # 顶层 play_addr 只是默认播放档（实测 1024x576），固定取它会让
+        # 1080P / 原画选择全部失效。
+        rates = _ranked_rates(detail, prefer_clean=self.remove_watermark)
+        quality_urls = _build_quality_urls(rates)
+        direct_url = quality_urls.get(QualityCode.ORIGINAL) or _extract_video_url(
+            detail, prefer_clean=self.remove_watermark
+        )
 
-        qualities = _build_qualities(detail)
+        qualities = _build_qualities(rates)
 
         # 媒体类型
         media_types = [MediaType.VIDEO, MediaType.AUDIO]
@@ -338,6 +420,7 @@ class DouyinApiParser(BaseParser):
             extra={
                 "aweme_id": aweme_id,
                 "direct_url": direct_url,
+                "quality_urls": quality_urls,
                 "native": "douyin",
             },
         )

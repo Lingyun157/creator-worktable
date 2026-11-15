@@ -158,3 +158,103 @@ def test_media_type_video_name_does_not_promise_watermark_free():
     from app.core.constants import MEDIA_TYPE_NAMES, MediaType
 
     assert "无水印" not in MEDIA_TYPE_NAMES[MediaType.VIDEO]
+
+
+# --------------------------------------------------------------------------
+# 抖音清晰度：必须按分辨率选档，且直链必须是绑定档位的 CDN 地址
+# --------------------------------------------------------------------------
+
+
+def _douyin_detail() -> dict:
+    """模拟真实 detail：1080P 的码率反而低于 720P，且顶层 play_addr 是低清。"""
+    return {
+        "video": {
+            "play_addr": {
+                "width": 1024,
+                "height": 576,
+                "url_list": [
+                    "https://v11-weba.douyinvod.com/default_576.mp4",
+                    "https://www.douyin.com/aweme/v1/play/?line=0&file_id=default",
+                ],
+            },
+            "bit_rate": [
+                {"bit_rate": 1070323, "play_addr": {"width": 1280, "height": 720, "url_list": [
+                    "https://v11-weba.douyinvod.com/720.mp4",
+                    "https://v26-web.douyinvod.com/720_clean.mp4",
+                    "https://www.douyin.com/aweme/v1/play/?line=0&file_id=720",
+                ]}},
+                {"bit_rate": 656459, "play_addr": {"width": 1920, "height": 1080, "url_list": [
+                    "https://v11-weba.douyinvod.com/1080.mp4",
+                    "https://v26-web.douyinvod.com/1080_clean.mp4",
+                    "https://www.douyin.com/aweme/v1/play/?line=0&file_id=1080",
+                ]}},
+                {"bit_rate": 1232466, "play_addr": {"width": 2560, "height": 1440, "url_list": [
+                    "https://v26-web.douyinvod.com/1440_clean.mp4",
+                    "https://www.douyin.com/aweme/v1/play/?line=0&file_id=1440",
+                ]}},
+            ],
+        }
+    }
+
+
+def test_douyin_rates_sorted_by_height_not_bitrate():
+    """码率排序会把 720P 当成最高档（1080P 用了更高效编码，码率更低）。"""
+    from app.services.parsers.douyin_api import _ranked_rates
+
+    rates = _ranked_rates(_douyin_detail())
+    assert [r["height"] for r in rates] == [1440, 1080, 720]
+    assert rates[1]["bit_rate"] < rates[2]["bit_rate"]
+
+
+def test_douyin_prefers_cdn_over_default_play_endpoint():
+    """aweme/v1/play/?line=0 会强制下发默认低清流，必须优先 CDN 直链。"""
+    from app.services.parsers.douyin_api import _ranked_rates
+
+    rates = _ranked_rates(_douyin_detail())
+    for rate in rates:
+        assert "douyinvod.com" in rate["url"]
+        assert "aweme/v1/play/" not in rate["url"]
+
+
+def test_douyin_quality_urls_map_to_matching_resolution():
+    """选 1080P 必须拿到 1080P 档，而不是顶层 play_addr 的 576P。"""
+    from app.core.constants import QualityCode
+    from app.services.parsers.douyin_api import _build_quality_urls, _ranked_rates
+
+    urls = _build_quality_urls(_ranked_rates(_douyin_detail()))
+    assert urls[QualityCode.Q1080P] == "https://v26-web.douyinvod.com/1080_clean.mp4"
+    assert urls[QualityCode.Q720P] == "https://v26-web.douyinvod.com/720_clean.mp4"
+    assert urls[QualityCode.ORIGINAL] == "https://v26-web.douyinvod.com/1440_clean.mp4"
+    # 480P/360P 没有对应档位时回退最低档，不能缺 URL
+    assert urls[QualityCode.Q480P] == urls[QualityCode.Q360P]
+
+
+def test_douyin_quality_labels_match_actual_download():
+    """UI 标签必须与 quality_urls 实际指向的档位一致。"""
+    from app.core.constants import QualityCode
+    from app.services.parsers.douyin_api import (
+        _build_qualities,
+        _build_quality_urls,
+        _ranked_rates,
+    )
+
+    rates = _ranked_rates(_douyin_detail())
+    urls = _build_quality_urls(rates)
+    labels = {q.code: q.label for q in _build_qualities(rates)}
+    assert labels[QualityCode.Q1080P] == "1080P"
+    assert urls[QualityCode.Q1080P].endswith("1080_clean.mp4")
+    assert labels[QualityCode.Q720P] == "720P"
+    assert QualityCode.ORIGINAL in labels
+
+
+def test_douyin_build_result_exposes_quality_urls():
+    """解析结果必须把各档直链带进 extra，且 direct_url 默认是最高档。"""
+    from app.core.constants import QualityCode
+    from app.services.parsers.douyin_api import DouyinApiParser
+
+    parser = DouyinApiParser(cookies="", remove_watermark=True)
+    result = parser._build_result("https://www.douyin.com/video/123", _douyin_detail())  # noqa: SLF001
+    extra = result.items[0].extra
+    assert extra["quality_urls"][QualityCode.Q1080P].endswith("1080_clean.mp4")
+    assert extra["direct_url"] == extra["quality_urls"][QualityCode.ORIGINAL]
+    assert "default" not in extra["direct_url"]

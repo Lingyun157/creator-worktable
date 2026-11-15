@@ -189,8 +189,22 @@ def _try_native_video_download(
             return _finalize_download(ctx, record, params, path, actual_quality), None
 
     # ---- 抖音原生通道 ----
-    if platform == Platform.DOUYIN and native == "douyin" and extra.get("direct_url"):
+    if platform == Platform.DOUYIN and native == "douyin" and (
+        extra.get("direct_url") or extra.get("quality_urls")
+    ):
         from app.services.parsers import douyin_api
+
+        # 解析阶段已把 video.bit_rate 的各档位直链写入 quality_urls；
+        # 过去这里固定用 video.play_addr（默认低清 1024x576），导致
+        # 1080P / 原画选择完全不生效。旧解析记录没有该字段时回退单一直链。
+        quality_urls = extra.get("quality_urls") or {}
+        chosen_url = (
+            quality_urls.get(str(quality))
+            or quality_urls.get(QualityCode.ORIGINAL)
+            or extra.get("direct_url")
+        )
+        if not chosen_url:
+            return None, "抖音解析结果缺少可用直链"
 
         target = target_dir / f"{name}.mp4"
 
@@ -201,8 +215,9 @@ def _try_native_video_download(
 
         try:
             ctx.progress(1, title="正在下载抖音视频（无水印）")
+            logger.info("抖音原生下载：请求清晰度 %s", quality)
             path, size = douyin_api.download_direct(
-                direct_url=str(extra["direct_url"]),
+                direct_url=str(chosen_url),
                 target=target,
                 cookies=cookies,
                 timeout=timeout,
