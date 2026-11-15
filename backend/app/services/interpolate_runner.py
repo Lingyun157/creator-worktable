@@ -25,6 +25,15 @@
 `minterpolate` 在每段起点会固定丢弃 2~3 帧，若不处理，N 段累积误差会让
 音轨逐渐偏移。这里给每段多取 `margin`（默认 0.15s）的尾巴，最后统一
 `-t 源时长` 裁齐：误差被压缩成段边界上毫秒级的重复帧，总时长精确等于源时长。
+
+## 线程与数据库会话
+
+`on_progress` / `check_control` 来自任务上下文，内部会 `db.refresh()`、
+`db.commit()`。SQLAlchemy 的 `Session` 非线程安全，绝不能让多个 ffmpeg
+子线程并发调用（否则抛 `Could not refresh instance ...`，任务被误判为
+处理失败并自动重试）。因此这里让子线程只跑 ffmpeg、只更新内存中的进度，
+进度上报与暂停/取消检查统一由调用线程在轮询循环里串行执行；取消/失败时
+通过 `abort` 事件通知子线程立即终止，避免线程池 `shutdown(wait=True)` 干等。
 """
 
 from __future__ import annotations
@@ -34,7 +43,7 @@ import os
 import shutil
 import threading
 import uuid
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 from pathlib import Path
 from typing import Any, Callable
 
@@ -58,6 +67,10 @@ _SLOT_LOCK = threading.Lock()
 _SLOTS: threading.Semaphore | None = None
 
 
+class _AbortSegment(Exception):
+    """内部中止信号：让子线程的 ffmpeg 收尾，且全程不触碰数据库。"""
+
+
 def _slot_pool() -> threading.Semaphore:
     """全进程共享的「同时可运行的 ffmpeg 数」信号量。"""
     global _SLOTS
@@ -68,6 +81,22 @@ def _slot_pool() -> threading.Semaphore:
         return _SLOTS
 
 
+def _parallel_cap(width: int | None, height: int | None) -> int:
+    """按像素数给出「同时运行的 ffmpeg 进程数」硬上限。
+
+    实测 5120×2880 素材：4 个 minterpolate 进程并行会把 16GiB 内存打满
+    （峰值 15.74GiB），其中 2 个报 ``libx264 -22 / Nothing was written``，
+    任务必然失败。minterpolate 单进程内存与像素数近似成正比，高分辨率下
+    宁可单进程慢一点，也不能让并发把内存打爆。
+    """
+    pixels = (width or 1920) * (height or 1080)
+    if pixels >= 3840 * 2160:      # 4K 及以上（含 5K/8K）：只允许单进程
+        return 1
+    if pixels >= 2560 * 1440:      # 1440P ~ 4K：最多 2 段
+        return 2
+    return MAX_PARALLEL
+
+
 def resolve_parallelism(
     width: int | None,
     height: int | None,
@@ -75,8 +104,10 @@ def resolve_parallelism(
     requested: int | None = None,
 ) -> int:
     """决定并行段数：受核数、分辨率（内存）、素材时长共同约束。"""
+    cap = _parallel_cap(width, height)
     if requested is not None and requested > 0:
-        return max(1, min(int(requested), MAX_PARALLEL))
+        # 用户显式指定也不能突破分辨率硬上限，否则高分辨率会 OOM 失败
+        return max(1, min(int(requested), MAX_PARALLEL, cap))
 
     cores = os.cpu_count() or 4
     base = max(2, min(MAX_PARALLEL, cores // 2))
@@ -90,7 +121,7 @@ def resolve_parallelism(
     # 素材太短时切太碎没有收益（每段固定开销 ~2s），至少保证每段 0.75 秒
     if duration and duration > 0:
         base = min(base, max(1, int(duration // 0.75)))
-    return max(1, base)
+    return max(1, min(base, cap))
 
 
 def run_segmented_interpolate(
@@ -138,19 +169,24 @@ def run_segmented_interpolate(
     lock = threading.Lock()
     done_ratio = [0.0] * jobs      # 每段完成比例 0~1
     seg_paths: list[Path] = [work_dir / f"seg_{i:03d}.mp4" for i in range(jobs)]
+    abort = threading.Event()
 
     def _report(index: int, pct: float) -> None:
+        """子线程只更新内存比例；DB 相关回调统一留给调用线程。"""
         with lock:
             done_ratio[index] = max(0.0, min(pct / 100.0, 1.0))
-            overall = sum(done_ratio) / jobs
-        if on_progress:
-            # 留 3% 给 concat + 音轨封装
-            on_progress(min(overall * 97.0, 97.0))
+
+    def _overall() -> float:
+        with lock:
+            return sum(done_ratio) / jobs
+
+    def _abort_check() -> None:
+        # 仅由子线程执行：不碰 Session，只负责让 run_ffmpeg 走 finally 杀掉子进程
+        if abort.is_set():
+            raise _AbortSegment()
 
     def _work(index: int) -> Path:
         start, length = segments[index]
-        if check_control:
-            check_control()
         args = media_service.build_interpolate_segment_args(
             src,
             seg_paths[index],
@@ -165,14 +201,18 @@ def run_segmented_interpolate(
         slots = _slot_pool()
         slots.acquire()
         try:
-            media_service.run_ffmpeg(
-                args,
-                duration=length + SEGMENT_MARGIN,
-                on_progress=lambda p, i=index: _report(i, p),
-                check_control=check_control,
-                override=ffmpeg_override,
-                timeout=7200,
-            )
+            try:
+                media_service.run_ffmpeg(
+                    args,
+                    duration=length + SEGMENT_MARGIN,
+                    on_progress=lambda p, i=index: _report(i, p),
+                    check_control=_abort_check,
+                    override=ffmpeg_override,
+                    timeout=7200,
+                )
+            except _AbortSegment:
+                # 被主线程中止：不把信号冒到 fut.result()，由主线程统一抛出真实原因
+                pass
         finally:
             slots.release()
         return seg_paths[index]
@@ -181,22 +221,43 @@ def run_segmented_interpolate(
     try:
         with ThreadPoolExecutor(max_workers=jobs, thread_name_prefix="interp") as pool:
             futures = {pool.submit(_work, i): i for i in range(jobs)}
-            for fut in as_completed(futures):
-                idx = futures[fut]
-                try:
-                    path = fut.result()
-                except AppError:
-                    raise
-                except Exception as exc:  # noqa: BLE001 - 统一转换
-                    raise AppError(
-                        ErrorCode.MEDIA_PROCESS_FAILED,
-                        f"补帧片段 {idx + 1}/{jobs} 处理失败：{exc}",
-                    ) from exc
-                if not path.exists() or path.stat().st_size == 0:
-                    raise AppError(
-                        ErrorCode.MEDIA_PROCESS_FAILED,
-                        f"补帧片段 {idx + 1}/{jobs} 未产生有效输出",
+            pending = set(futures)
+            last_reported = [-1.0]
+            try:
+                while pending:
+                    # 所有涉及 SQLAlchemy Session 的回调都只在调用线程执行。
+                    # Session 非线程安全：过去把 check_control/progress 直接下放给
+                    # 4 个 ffmpeg 线程并发 refresh/commit，会抛
+                    # "Could not refresh instance '<Task ...>'"，被误报成
+                    # MEDIA_PROCESS_FAILED 后触发自动重试，补帧任务必然失败。
+                    if check_control:
+                        check_control()
+                    pct = min(_overall() * 97.0, 97.0)  # 留 3% 给 concat + 音轨封装
+                    if on_progress and pct != last_reported[0]:
+                        last_reported[0] = pct
+                        on_progress(pct)
+                    done, pending = wait(
+                        pending, timeout=0.4, return_when=FIRST_COMPLETED
                     )
+                    for fut in done:
+                        idx = futures[fut]
+                        try:
+                            path = fut.result()
+                        except AppError:
+                            raise
+                        except Exception as exc:  # noqa: BLE001 - 统一转换
+                            raise AppError(
+                                ErrorCode.MEDIA_PROCESS_FAILED,
+                                f"补帧片段 {idx + 1}/{jobs} 处理失败：{exc}",
+                            ) from exc
+                        if not path.exists() or path.stat().st_size == 0:
+                            raise AppError(
+                                ErrorCode.MEDIA_PROCESS_FAILED,
+                                f"补帧片段 {idx + 1}/{jobs} 未产生有效输出",
+                            )
+            except BaseException:  # noqa: BLE001 - 取消/失败都要让其余 ffmpeg 立刻收尾
+                abort.set()
+                raise
         _concat_and_mux(
             seg_paths, src, dst,
             duration=duration,

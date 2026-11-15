@@ -56,6 +56,42 @@ def test_parallelism_explicit_request_wins():
     assert resolve_parallelism(1920, 1080, 60.0, requested=99) == MAX_PARALLEL
 
 
+def test_parallelism_capped_for_ultra_high_resolution():
+    """4K+ 必须单进程：实测 5K 4 段并行打满 16GiB 内存并报 libx264 -22。"""
+    assert resolve_parallelism(5120, 2880, 10.08) == 1
+    assert resolve_parallelism(3840, 2160, 60.0) == 1
+    # 显式指定也不能突破硬上限，否则高分辨率任务必然 OOM 失败
+    assert resolve_parallelism(5120, 2880, 10.08, requested=8) == 1
+    assert resolve_parallelism(2560, 1440, 60.0) <= 2
+    # 1080P 保持原有并行能力
+    assert resolve_parallelism(1920, 1080, 60.0) > 1
+
+
+@requires_ffmpeg
+def test_single_job_path_produces_output(tmp_path):
+    """jobs=1 退化到整片单进程时也要能正常产出（4K+ 素材会走这条路）。"""
+    from app.services.media import probe
+
+    src = tmp_path / "src.mp4"
+    dst = tmp_path / "out.mp4"
+    _make_source(src, seconds=2.0, fps=30, with_audio=False)
+
+    run_segmented_interpolate(
+        src, dst,
+        target_fps=60.0,
+        duration=float(probe(src)["duration"]),
+        filter_opts={"mi_mode": "dup"},
+        jobs=1,
+        ffmpeg_override=config.resolve_ffmpeg(),
+        crf=30,
+        preset="ultrafast",
+        has_audio=False,
+    )
+    out = probe(dst)
+    assert dst.exists() and dst.stat().st_size > 0
+    assert out["fps"] == pytest.approx(60.0, abs=0.5)
+
+
 # --------------------------------------------------------------------------
 # 片段参数
 # --------------------------------------------------------------------------
@@ -282,3 +318,87 @@ def test_interpolate_job_delegates_to_segmented_runner(client, tmp_root, monkeyp
     assert captured["filter_opts"]["me_mode"] == "bilat"
     assert captured["filter_opts"]["vsbmc"] is False
     assert captured["preset"] == "veryfast"
+
+
+# --------------------------------------------------------------------------
+# 回归：DB 回调不得下放到 ffmpeg 子线程
+# --------------------------------------------------------------------------
+
+
+@requires_ffmpeg
+def test_db_callbacks_stay_on_caller_thread(tmp_path):
+    """进度/控制回调必须只在调用线程执行，否则并发访问 Session 必崩。
+
+    线上事故：`ctx.progress` / `ctx.check_control` 被直接传给 4 个分段线程，
+    `run_ffmpeg` 每读一行 -progress 就调一次，导致多个线程并发
+    `db.commit()` / `db.refresh()`，抛
+    ``Could not refresh instance '<Task ...>'``；异常被包成
+    ``MEDIA_PROCESS_FAILED`` 后还会自动重试，补帧任务 100% 失败。
+    """
+    import threading
+
+    from app.services.media import probe
+
+    src = tmp_path / "src.mp4"
+    dst = tmp_path / "out.mp4"
+    _make_source(src, seconds=2.0, fps=30, with_audio=False)
+
+    owner = threading.get_ident()
+    seen: list[int] = []
+    seen_lock = threading.Lock()
+
+    def _guard(label: str) -> None:
+        tid = threading.get_ident()
+        with seen_lock:
+            seen.append(tid)
+        # 模拟 SQLAlchemy Session 的单线程约束：跨线程调用等同于并发 refresh
+        if tid != owner:
+            raise RuntimeError(f"{label} 在子线程执行（tid={tid}），会并发访问 Session")
+
+    run_segmented_interpolate(
+        src, dst,
+        target_fps=60.0,
+        duration=float(probe(src)["duration"]),
+        filter_opts={"mi_mode": "dup"},   # 只对齐帧率，跑得快
+        jobs=4,
+        ffmpeg_override=config.resolve_ffmpeg(),
+        crf=30,
+        preset="ultrafast",
+        has_audio=False,
+        on_progress=lambda pct: _guard("on_progress"),
+        check_control=lambda: _guard("check_control"),
+    )
+
+    assert dst.exists() and dst.stat().st_size > 0
+    assert seen, "进度/控制回调一次都没被调用"
+    assert all(tid == owner for tid in seen), "回调泄漏到了 ffmpeg 子线程"
+
+
+@requires_ffmpeg
+def test_cancel_propagates_instead_of_being_reported_as_failure(tmp_path):
+    """取消信号必须原样透传，不能被包成 MEDIA_PROCESS_FAILED 触发重试。"""
+    from app.services.media import probe
+    from app.tasks.runner import TaskCanceledError
+
+    src = tmp_path / "src.mp4"
+    dst = tmp_path / "out.mp4"
+    _make_source(src, seconds=3.0, fps=30, with_audio=False)
+
+    def cancel_immediately() -> None:
+        raise TaskCanceledError()
+
+    with pytest.raises(TaskCanceledError):
+        run_segmented_interpolate(
+            src, dst,
+            target_fps=60.0,
+            duration=float(probe(src)["duration"]),
+            filter_opts={"mi_mode": "dup"},
+            jobs=4,
+            ffmpeg_override=config.resolve_ffmpeg(),
+            crf=30,
+            preset="ultrafast",
+            has_audio=False,
+            check_control=cancel_immediately,
+        )
+
+    assert not dst.exists(), "取消后不应留下拼接产物"
