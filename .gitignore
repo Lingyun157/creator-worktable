@@ -17,7 +17,9 @@ backend/data/
 backend/.env
 
 # ---- 个人媒体与本地数据（禁止上传） ----
-download/
+# 必须锚定根目录：不带前导斜杠的 download/ 会连
+# frontend/src/components/download/ 里的源码一起忽略掉
+/download/
 备份目录/
 .workbuddy/
 

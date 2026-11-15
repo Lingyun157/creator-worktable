@@ -68,6 +68,9 @@ def _fetch_detail_via_playwright(
         {"name": k, "value": v, "domain": ".douyin.com", "path": "/"}
         for k, v in user_cookies.items()
     ]
+    # page.evaluate 没有超时参数，风控挂起时会无限等，必须在浏览器侧给
+    # fetch 一个硬期限；留出 3s 给浏览器启动与页面加载
+    fetch_timeout_ms = max(3000, int(timeout) * 1000 - 3000)
 
     # 构造在浏览器中执行的 JS（参数直接内联，避免 Playwright 参数传递问题）
     fetch_js = """
@@ -102,15 +105,23 @@ def _fetch_detail_via_playwright(
                 round_trip_time: '50',
             });
             const url = '%s' + '?' + params.toString();
-            const resp = await fetch(url, { credentials: 'include' });
+            const ctrl = new AbortController();
+            const timer = setTimeout(() => ctrl.abort(), %d);
+            let resp;
+            try {
+                resp = await fetch(url, { credentials: 'include', signal: ctrl.signal });
+            } finally {
+                clearTimeout(timer);
+            }
             const text = await resp.text();
             return { status: resp.status, body: text };
         } catch (e) {
             return { status: 0, body: e.message };
         }
     }
-    """ % (video_id, DETAIL_API)
+    """ % (video_id, DETAIL_API, fetch_timeout_ms)
 
+    browser = None
     try:
         with sync_playwright() as p:
             browser = p.chromium.launch(headless=True)
@@ -119,13 +130,23 @@ def _fetch_detail_via_playwright(
                 context.add_cookies(cookie_list)
 
             page = context.new_page()
+            page.set_default_timeout(timeout * 1000)
             page.goto("https://www.douyin.com/", wait_until="domcontentloaded", timeout=timeout * 1000)
-            page.wait_for_timeout(5000)
+            # 原来固定等 5s，每条抖音解析都先吃掉前端 10s 预算的一半；
+            # 只给页面 JS 初始化留 1s，domcontentloaded 后签名脚本通常已就绪
+            page.wait_for_timeout(1000)
 
             result = page.evaluate(fetch_js)
-            browser.close()
     except Exception as exc:  # noqa: BLE001
         raise DouyinApiError(f"Playwright 调用失败：{exc}") from exc
+    finally:
+        # 异常路径也必须关浏览器，否则残留 Chromium 进程持续吃内存/CPU，
+        # 后续解析会越来越慢
+        if browser is not None:
+            try:
+                browser.close()
+            except Exception:  # noqa: BLE001
+                pass
 
     status = result.get("status", 0)
     body = result.get("body", "")

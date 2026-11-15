@@ -5,7 +5,7 @@
  * 1. 注入 baseURL = /api/v1
  * 2. 拆解统一响应体 { code, message, data, request_id }，code !== 0 抛 ApiError 并提示
  * 3. 422 / 404 / 409 / 500 等 HTTP 错误的统一中文提示
- * 4. 默认 60s 超时，解析类接口 10s
+ * 4. 默认 60s 超时，解析类接口 30s
  */
 import axios, {
   AxiosError,
@@ -52,8 +52,8 @@ export interface RequestConfig extends AxiosRequestConfig {
   timeout?: number
 }
 
-/** 解析类接口超时（API.md 6.2：P95 ≤ 2s，超时抛 20006） */
-export const PARSE_TIMEOUT = 10_000
+/** 解析类接口超时：后端单条链路预算 20s，留 10s 给网络与序列化 */
+export const PARSE_TIMEOUT = 30_000
 /** 默认超时 60s */
 export const DEFAULT_TIMEOUT = 60_000
 

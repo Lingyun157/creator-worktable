@@ -16,7 +16,7 @@ export const parseApi = {
   /** GET /parse/platforms 平台与素材类型能力清单 */
   platforms: () => api.get<PlatformsResult>('/parse/platforms'),
 
-  /** POST /parse 解析单条链接（10s 超时） */
+  /** POST /parse 解析单条链接（30s 超时，后端单条预算 20s） */
   parse: (payload: ParsePayload) =>
     api.post<ParseResult>('/parse', { expand_collection: true, force_refresh: false, ...payload }, parseCfg),
 
@@ -25,8 +25,9 @@ export const parseApi = {
     api.post<ParseBatchResult>(
       '/parse/batch',
       { expand_collection: false, ...payload },
-      // 批量解析由调用方逐条展示 error.message，因此静默全局提示
-      { ...parseCfg, timeout: 30_000, silent: true },
+      // 批量接口由调用方逐条展示 error.message，因此静默全局提示；
+      // 后端整体预算 100s，这里留 20s 余量
+      { ...parseCfg, timeout: 120_000, silent: true },
     ),
 
   buildParams,

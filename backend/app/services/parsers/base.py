@@ -123,17 +123,22 @@ def normalize_url(url: str) -> str:
     return url.strip().replace("&amp;", "&")
 
 
-def resolve_short_url(url: str, timeout: int = 10) -> str:
-    """展开 b23.tv / v.douyin.com 短链。失败时返回原链接。"""
+def resolve_short_url(url: str, timeout: int = 5) -> str:
+    """展开 b23.tv / v.douyin.com 短链，失败时返回原链接。
+
+    只发一次 GET 并用 stream 拿最终 URL（不下载响应体），避免原来的
+    HEAD 失败再 GET 双请求把耗时叠到 20s。映射结果由 ParseService 缓存，
+    因此同一个短链只会付一次网络代价。
+    """
     short_hosts = ("b23.tv", "v.douyin.com", "v.kuaishou.com", "xhslink.com")
     if not any(h in url for h in short_hosts):
         return url
     try:
-        with httpx.Client(follow_redirects=True, timeout=timeout) as client:
-            resp = client.head(url)
-            if resp.status_code >= 400:
-                resp = client.get(url)
-            return str(resp.url)
+        with httpx.Client(
+            follow_redirects=True, timeout=httpx.Timeout(timeout, connect=2.0)
+        ) as client:
+            with client.stream("GET", url) as resp:
+                return str(resp.url)
     except Exception:  # noqa: BLE001 - 短链展开失败不阻断主流程
         return url
 

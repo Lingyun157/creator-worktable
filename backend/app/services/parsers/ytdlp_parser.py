@@ -36,12 +36,12 @@ def _merge_cookies(base: str | None, extra: dict[str, str]) -> str:
     return "; ".join(f"{k}={v}" for k, v in pairs.items())
 
 
-def _fetch_douyin_base_cookies() -> dict[str, str]:
+def _fetch_douyin_base_cookies(timeout: int = 5) -> dict[str, str]:
     """访问抖音首页获取 __ac_nonce 等基础 cookie（不含 JS 生成的 s_v_web_id）。"""
     try:
         with httpx.Client(
             follow_redirects=True,
-            timeout=10,
+            timeout=timeout,
             headers={
                 "User-Agent": (
                     "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
@@ -70,9 +70,11 @@ class YtDlpParser(BaseParser):
     def parse(self, url: str, *, expand_collection: bool = True) -> ParseResult:
         self._ensure_supported(url)
         cookies = self.cookies_setting
-        # 抖音需要 __ac_nonce 等基础 cookie，自动补充
+        # 抖音需要 __ac_nonce 等基础 cookie，自动补充；这一步也纳入预算，
+        # 否则固定 10s 会叠加在 yt-dlp 子进程之前把总耗时推过头
         if self.platform == Platform.DOUYIN:
-            cookies = _merge_cookies(cookies, _fetch_douyin_base_cookies())
+            cookie_timeout = max(1, min(5, self.timeout // 2))
+            cookies = _merge_cookies(cookies, _fetch_douyin_base_cookies(cookie_timeout))
         try:
             info = ytdlp.run_json(
                 url,

@@ -391,8 +391,19 @@ QUEUE_MAX_SIZE = 200
 BATCH_PARSE_MAX = 50
 BATCH_DOWNLOAD_MAX = 100
 BATCH_MATERIAL_MAX = 500
-PARSE_CACHE_TTL = 300  # 秒，解析结果缓存
-PARSE_TOKEN_TTL = 600  # 秒，解析凭证有效期
+# ---------------- 解析耗时预算 ----------------
+# 与 frontend/src/api/parse.ts 的请求超时对齐：前端 30s / 批量 120s，
+# 后端必须在这之前给出明确结论，否则 axios 先超时、后端线程还在跑，
+# 用户反复重试就会把线程池和 yt-dlp 子进程堆满（「有时候超时」的根因）。
+PARSE_TOTAL_BUDGET = 20       # 单条解析整条链路总预算（秒）
+PARSE_CHANNEL_BUDGET = 12     # 单个解析通道最多占用的预算（秒）
+PARSE_BATCH_BUDGET = 100      # 批量解析整体预算（秒）
+PARSE_MIN_CHANNEL_BUDGET = 2  # 剩余预算低于此值不再尝试新通道
+
+PARSE_CACHE_TTL = 300         # 秒，真实解析结果缓存
+PARSE_MOCK_CACHE_TTL = 15     # 秒，降级结果短缓存：避免一次失败让假数据驻留 5 分钟
+PARSE_SHORT_CACHE_TTL = 3600  # 秒，短链 → 长链映射缓存
+PARSE_TOKEN_TTL = 600         # 秒，解析凭证有效期
 
 ILLEGAL_FILENAME_CHARS = '\\/:*?"<>|\r\n\t'
 MAX_FILENAME_LENGTH = 200

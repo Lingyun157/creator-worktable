@@ -164,6 +164,12 @@ def run_json(
         f"--playlist-end={playlist_limit}",
         "--socket-timeout",
         str(timeout),
+        # 解析通道必须限制 yt-dlp 内部重试：默认值会一直重试到子进程被
+        # 硬超时杀掉（原实现 60s），把整条解析链路的预算吃光。
+        "--retries",
+        "2",
+        "--extractor-retries",
+        "1",
     ]
     if user_agent:
         cmd += ["--user-agent", user_agent]
@@ -183,7 +189,9 @@ def run_json(
             text=True,
             encoding="utf-8",
             errors="replace",
-            timeout=max(timeout * 2, 30),
+            # 硬超时与 socket-timeout 对齐，不再 max(timeout*2, 30)：
+            # 那会让单次解析最坏撑到 60s，前端 30s 必然先超时
+            timeout=max(1, timeout),
             check=False,
         )
     except subprocess.TimeoutExpired as exc:

@@ -22,6 +22,7 @@ from __future__ import annotations
 import logging
 import re
 import subprocess
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -116,7 +117,13 @@ class BilibiliApiError(RuntimeError):
 
 
 class BilibiliApiClient:
-    def __init__(self, *, cookies: str | None = None, timeout: int = 15) -> None:
+    def __init__(
+        self,
+        *,
+        cookies: str | None = None,
+        timeout: int = 15,
+        deadline: float | None = None,
+    ) -> None:
         headers = dict(BASE_HEADERS)
         # 归一化：用户可能粘 Netscape / JSON / Header 三种格式，统一成 Header 字符串，
         # 避免「粘错格式 → cookie 失效 → 拿到限免带水印档」
@@ -124,7 +131,22 @@ class BilibiliApiClient:
         if norm:
             headers["Cookie"] = norm
         self._cookies = norm
+        self._timeout = timeout
+        self._deadline = deadline
         self._client = httpx.Client(timeout=timeout, follow_redirects=True, headers=headers)
+
+    def _request_timeout(self) -> float:
+        """每次请求按整条链路的剩余预算收紧。
+
+        合集有多分P 时 playurl 是串行发的，只设单次 30s 超时挡不住
+        N × 30s 的总耗时；用 deadline 把总时长压在预算内。
+        """
+        if self._deadline is None:
+            return float(self._timeout)
+        left = self._deadline - time.monotonic()
+        if left <= 0:
+            raise BilibiliApiError("解析预算已耗尽")
+        return min(float(self._timeout), left)
 
     def close(self) -> None:
         self._client.close()
@@ -137,7 +159,7 @@ class BilibiliApiClient:
 
     def _get_json(self, url: str, params: dict[str, Any]) -> dict[str, Any]:
         try:
-            resp = self._client.get(url, params=params)
+            resp = self._client.get(url, params=params, timeout=self._request_timeout())
         except httpx.HTTPError as exc:
             raise BilibiliApiError(f"请求失败：{exc}") from exc
         if resp.status_code != 200:
@@ -214,9 +236,16 @@ class BilibiliApiParser(BaseParser):
         r"b23\.tv/([0-9A-Za-z]+)",
     )
 
-    def __init__(self, *, cookies: str | None = None, timeout: int = 15) -> None:
+    def __init__(
+        self,
+        *,
+        cookies: str | None = None,
+        timeout: int = 15,
+        deadline: float | None = None,
+    ) -> None:
         self.cookies = cookies
         self.timeout = timeout
+        self.deadline = deadline
 
     # ---------- 主入口 ----------
 
@@ -226,7 +255,9 @@ class BilibiliApiParser(BaseParser):
         if not bvid:
             raise BilibiliApiError("无法从链接中识别 BV 号")
 
-        with BilibiliApiClient(cookies=self.cookies, timeout=self.timeout) as client:
+        with BilibiliApiClient(
+            cookies=self.cookies, timeout=self.timeout, deadline=self.deadline
+        ) as client:
             try:
                 data = client.view(bvid)
             except AppError:
