@@ -45,6 +45,9 @@
   --accent-emerald: #159f7a;
   --accent-emerald-soft: rgba(21, 159, 122, 0.11);
 
+  /* 整站底图：一张图铺在 .shell 上，横跨侧栏与主区（见「三·A」） */
+  --art-app-bg: url('/art/app-bg.webp');
+
   /* 底色：带一丝粉的暖白，纯白会让粉色发灰 */
   --bg-body: #fbf8fc;
   --bg-surface: #ffffff;
@@ -62,11 +65,13 @@
   --border-strong: rgba(78, 55, 92, 0.24);
   --border-light: rgba(78, 55, 92, 0.07);
 
-  --sidebar-bg: linear-gradient(175deg, #fdfaff 0%, #f8f2fb 55%, #f5eef9 100%);
+  /* 侧栏只做半透明洗色，让 .shell 上的同一张底图透出来；
+   * 不另贴侧栏专用图，否则栏边会出现一道接缝。 */
+  --sidebar-bg: linear-gradient(90deg, rgba(255, 255, 255, 0.4) 0%, rgba(255, 255, 255, 0.16) 100%);
   --sidebar-text: rgba(43, 33, 53, 0.72);
   --sidebar-text-active: var(--brand-primary);
   --sidebar-active-bg: rgba(214, 68, 138, 0.09);
-  --topbar-bg: rgba(251, 248, 252, 0.82);
+  --topbar-bg: rgba(255, 255, 255, 0.56);
 
   --glass-bg: rgba(255, 255, 255, 0.7);
   --glass-bg-strong: rgba(255, 255, 255, 0.9);
@@ -130,7 +135,7 @@ html.dark {
   --border-strong: rgba(226, 214, 255, 0.24);
   --border-light: rgba(226, 214, 255, 0.07);
 
-  --sidebar-bg: linear-gradient(178deg, #0d0f1a 0%, #0a0c15 48%, #0b0d19 100%);
+  --sidebar-bg: linear-gradient(90deg, rgba(9, 10, 20, 0.46) 0%, rgba(9, 10, 20, 0.2) 100%);
   --sidebar-text: rgba(238, 234, 248, 0.6);
   --sidebar-text-active: #ffb3d6;
   --sidebar-active-bg: linear-gradient(
@@ -139,7 +144,7 @@ html.dark {
     rgba(185, 140, 255, 0.09) 62%,
     transparent 100%
   );
-  --topbar-bg: rgba(9, 10, 18, 0.76);
+  --topbar-bg: rgba(9, 10, 18, 0.6);
 
   --glass-bg: rgba(16, 19, 31, 0.68);
   --glass-bg-strong: rgba(22, 26, 41, 0.9);
@@ -157,6 +162,62 @@ html.dark {
   --grid-size: 56px;
   --notch-color: #e7c98f;
   color-scheme: dark;
+}
+
+/* ==========================================================================
+   三·A、整站底图：一张图横跨侧栏与主区
+   --------------------------------------------------------------------------
+   .shell 是 height:100vh 的满视口网格，本身就是「整体」。图铺在它上面，
+   侧栏与主区拿到的是同一张图的连续切片，栏边不会有接缝，也不需要再给
+   侧栏单独做一张背景图。侧栏只把 --sidebar-bg 换成半透明洗色，透出底图
+   的同时保住导航文字的对比度；顶栏同理放薄一点。
+
+   深浅色共用同一张 JPEG 转码的 WebP，深色靠一层深色 veil 压进夜色，
+   不再派生第二张图 —— 派生图在侧栏边缘一定会和主区错位。
+   body::before / body::after 是负 z-index 的旧氛围层，位于 .shell 之下，
+   半透明处会略微透出网格，属于原有层次，不额外清理。
+
+   重复类名 .shell.shell.shell 是为了压过 AppLayout.css 里 scoped 的
+   .shell[data-v-*]（0,2,0）；令牌改动则天然不受 scoped 影响。
+   ========================================================================== */
+.shell.shell.shell {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(255, 255, 255, 0.34) 0%,
+      rgba(255, 255, 255, 0.16) 38%,
+      rgba(255, 255, 255, 0.06) 100%
+    ),
+    var(--art-app-bg) center center / cover no-repeat;
+}
+
+/* 浅色原图很亮，深色界面必须把整张图压下去才有白字/深卡的对比度 */
+html.dark .shell.shell.shell {
+  background:
+    linear-gradient(
+      90deg,
+      rgba(8, 9, 18, 0.68) 0%,
+      rgba(8, 9, 18, 0.58) 42%,
+      rgba(8, 9, 18, 0.46) 100%
+    ),
+    var(--art-app-bg) center center / cover no-repeat;
+}
+
+/* 内容舞台做一层轻磨砂：壁纸在底下仍是整张连续的，只是把花瓣、丝带、
+   星芒这些高频细节揉开。否则设置页表单标签、记录页表格里的浅灰小字会
+   直接被花纹吞掉（实测浅色下几乎不可读）。侧栏不加磨砂 —— 那里没有
+   密集正文，保持壁纸清晰，也保住「整体底图」的观感。
+   这不是给组件加矩形底板：无边框、无圆角、不遮断图案，只做背景柔化。 */
+.stage.stage.stage {
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.14));
+  backdrop-filter: blur(7px) saturate(0.94);
+  -webkit-backdrop-filter: blur(7px) saturate(0.94);
+}
+
+html.dark .stage.stage.stage {
+  background: linear-gradient(180deg, rgba(8, 9, 18, 0.18), rgba(8, 9, 18, 0.1));
+  backdrop-filter: blur(5px) saturate(0.9);
+  -webkit-backdrop-filter: blur(5px) saturate(0.9);
 }
 
 /* ==========================================================================
