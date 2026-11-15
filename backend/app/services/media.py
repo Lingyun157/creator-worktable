@@ -5,6 +5,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 import re
@@ -220,6 +221,62 @@ def make_thumbnail(
         return proc.returncode == 0 and dst.exists()
     except (OSError, subprocess.SubprocessError):
         return False
+
+
+# --------------------------------------------------------------------------
+# 素材缩略图缓存
+# --------------------------------------------------------------------------
+
+#: 静态图片后缀：cover_path 命中这些时必须按 image 走 Pillow 缩放
+_IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp", ".bmp", ".gif"}
+
+
+def thumbnail_cache_file(material: Any, width: int, height: int) -> Path:
+    """缩略图缓存路径：绑定素材内容标识，而不只是 id + 尺寸。
+
+    素材删除后 SQLite 会复用自增 id，旧的 ``mat_{id}_{w}x{h}.jpg`` 只判断
+    "文件在不在"，新素材会直接命中上一批素材残留的缩略图（表现为几个不相干
+    的视频共用一张封面、卡片与详情尺寸不同时对不上）。这里把源文件路径、
+    大小、修改时间以及远程封面 URL 一起纳入指纹：源文件一变指纹就变，缓存
+    自动失效，永远不会跨素材串图。
+    """
+    parts = [
+        str(material.id),
+        material.file_path or "",
+        material.cover_path or "",
+        material.cover_url or "",
+    ]
+    for raw in (material.file_path, material.cover_path):
+        if raw:
+            try:
+                st = Path(raw).stat()
+                parts.append(f"{st.st_size}:{st.st_mtime_ns}")
+            except OSError:
+                parts.append("missing")
+    digest = hashlib.sha256("|".join(parts).encode("utf-8", "replace")).hexdigest()[:16]
+    return config.thumbnail_path / f"mat_{material.id}_{digest}_{width}x{height}.jpg"
+
+
+def thumbnail_source(material: Any) -> tuple[Path, str]:
+    """返回 (缩略图源文件, 媒体类型)。
+
+    ``cover_path`` 是下载完成时抽帧得到的一张静态图；旧实现仍按素材本身的
+    media_type=video 送进 ffmpeg 做 ``-ss 0.5`` 抽帧，对一张 jpg 语义不稳。
+    命中图片后缀时改走 Pillow 缩放。
+    """
+    cover = material.cover_path
+    if cover and Path(cover).suffix.lower() in _IMAGE_SUFFIXES and Path(cover).exists():
+        return Path(cover), "image"
+    return Path(material.file_path), material.media_type
+
+
+def purge_thumbnail_cache(material_id: int) -> None:
+    """删除该素材的全部缩略图缓存（含所有尺寸与历史指纹版本）。"""
+    for path in config.thumbnail_path.glob(f"mat_{material_id}_*.jpg"):
+        try:
+            path.unlink()
+        except OSError:
+            logger.debug("删除缩略图缓存失败：%s", path, exc_info=True)
 
 
 # --------------------------------------------------------------------------

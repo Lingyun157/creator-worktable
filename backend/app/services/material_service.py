@@ -376,6 +376,8 @@ class MaterialService:
         self.db.flush()
         TagService(self.db).refresh_usage_counts()
         self.db.commit()
+        # 缩略图缓存按 id 命名，id 会被后续素材复用；不清理会让旧封面串到新素材
+        media_service.purge_thumbnail_cache(material_id)
         return {"deleted": True, "file_deleted": file_deleted}
 
     def batch(self, payload: dict[str, Any]) -> dict[str, Any]:
@@ -425,6 +427,9 @@ class MaterialService:
         self.db.flush()
         TagService(self.db).refresh_usage_counts()
         self.db.commit()
+        if action == "delete":
+            for m in materials:
+                media_service.purge_thumbnail_cache(m.id)
         return {"affected": affected, "failed": failed}
 
     # ------------------------------------------------------------------

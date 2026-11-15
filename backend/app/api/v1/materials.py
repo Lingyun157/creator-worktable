@@ -50,6 +50,7 @@ _PLACEHOLDER_PNG = bytes.fromhex(
 )
 
 
+
 # ==========================================================================
 # 静态子路径（务必在 /{material_id} 之前）
 # ==========================================================================
@@ -334,11 +335,11 @@ def material_thumbnail(
             content_type = mimetypes.guess_type(path.name)[0] or "image/jpeg"
             return StreamingResponse(_file_iterator(path), media_type=content_type)
 
-    cache_file = config.thumbnail_path / f"mat_{material.id}_{w}x{h}.jpg"
+    cache_file = media_service.thumbnail_cache_file(material, w, h)
     if not cache_file.exists():
-        source = material.cover_path if material.cover_path and Path(material.cover_path).exists() else material.file_path
+        source, source_type = media_service.thumbnail_source(material)
         ok_flag = media_service.make_thumbnail(
-            source, cache_file, w, h, settings.ffmpeg_path(), material.media_type
+            source, cache_file, w, h, settings.ffmpeg_path(), source_type
         )
         if not ok_flag and material.cover_url:
             _fetch_cover(material.cover_url, cache_file)
