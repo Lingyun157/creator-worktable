@@ -131,15 +131,15 @@ class RequestContextMiddleware:
             if message["type"] == "http.response.start":
                 status_code = message.get("status", 500)
                 headers = list(message.get("headers", []))
-                # 替换而非重复追加：保持「最终 cache-control=no-store / x-request-id」语义
-                headers = [
-                    (k, v) for (k, v) in headers
-                    if k.lower() not in (b"x-request-id", b"cache-control")
-                ]
+                # x-request-id 由中间件统一注入，先剥掉响应里可能已有的同名头；
+                # cache-control 则保留端点自己设置的值（如 index.html 的 no-cache），
+                # 只有端点没设置时才按路径补默认值，避免把入口 HTML 的禁缓存头删掉。
+                headers = [(k, v) for (k, v) in headers if k.lower() != b"x-request-id"]
+                has_cache_control = any(k.lower() == b"cache-control" for k, _ in headers)
                 headers.append((b"x-request-id", request_id.encode()))
                 # API 响应禁止浏览器缓存：设置（如主题）变更后必须立即对后续请求生效，
                 # 否则页面刷新可能读到启发式缓存的旧值
-                if path.startswith("/api/"):
+                if path.startswith("/api/") and not has_cache_control:
                     headers.append((b"cache-control", b"no-store"))
                 message["headers"] = headers
             await send(message)
@@ -203,9 +203,22 @@ if _dist.exists():
         # `RuntimeError: Response content longer than Content-Length`（浏览器每次开页都会触发）。
         return Response(status_code=204)
 
+    def _index_response() -> FileResponse:
+        """index.html 必须禁缓存：它是前端 chunk 引用的入口。
+
+        浏览器（尤其 Chrome）对没有缓存头的 HTML 做启发式缓存，重新打开或普通
+        刷新时可能继续用旧的 index.html、引用旧 hash 的 JS/CSS —— 表现就是
+        「代码明明改了、dist 也是新的，但页面还是旧样子」。带 hash 的 /assets/*
+        仍由 StaticFiles 长缓存，只有入口 HTML 每次回源校验。
+        """
+        return FileResponse(
+            _dist / "index.html",
+            headers={"Cache-Control": "no-cache, no-store, must-revalidate"},
+        )
+
     @app.get("/", include_in_schema=False)
     async def index():
-        return FileResponse(_dist / "index.html")
+        return _index_response()
 
     @app.get("/{full_path:path}", include_in_schema=False)
     async def spa_fallback(full_path: str):
@@ -215,7 +228,7 @@ if _dist.exists():
         candidate = _dist / full_path
         if candidate.is_file():
             return FileResponse(candidate)
-        return FileResponse(_dist / "index.html")
+        return _index_response()
 else:
     @app.get("/", include_in_schema=False)
     async def index_placeholder() -> dict:

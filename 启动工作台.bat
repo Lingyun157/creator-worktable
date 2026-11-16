@@ -71,7 +71,7 @@ if not exist "%~dp0frontend\dist\index.html" (
 REM ---- Start backend ----
 REM 走 launcher：自带端口避让（默认 8788，被占用自动顺延）、单实例检测、自动开浏览器。
 REM 不要改成 `python -m app.main`：那样会绕开端口避让，遇到端口被占用只会抛 WinError。
-echo [START] 正在启动，实际访问地址以终端打印为准（默认端口 8788）
+echo [START] Starting. Actual URL is printed below ^(default port 8788^)
 echo [EXIT]  Press Ctrl+C to stop.
 echo.
 
