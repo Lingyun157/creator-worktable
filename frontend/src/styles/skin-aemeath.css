@@ -225,7 +225,11 @@ html.dark .shell.shell.shell {
   left: var(--sidebar-width);
   right: 0;
   bottom: 0;
-  z-index: 0;
+  /* 必须压到内容下面：z-index:0 的伪元素会和舞台正文处在同一绘制层，
+     backdrop-filter 把正文也当成 backdrop 一起模糊，整页文字发虚。
+     .main 本身是层叠上下文（position:relative + z-index:1），负层级只会
+     落在 .main 背景之上、所有内容之下，磨砂仍生效且正文保持清晰。 */
+  z-index: -1;
   pointer-events: none;
   backdrop-filter: blur(7px) saturate(0.94);
   -webkit-backdrop-filter: blur(7px) saturate(0.94);
