@@ -136,6 +136,15 @@ class ToolService:
                 "requires": ["ffmpeg"],
                 "endpoint": "/api/v1/tools/interpolate",
             },
+            {
+                "key": "frame_studio",
+                "name": "帧工坊 · 逐帧编辑",
+                "description": "拖入视频即拆成帧序列，可替换 / 插入 / ×2 补帧后重新合成 MP4、GIF 或导出帧包",
+                "icon": "frames",
+                "group": "frame",
+                "requires": ["ffmpeg", "ffprobe"],
+                "endpoint": "/api/v1/frames",
+            },
         ]
 
         tools = []

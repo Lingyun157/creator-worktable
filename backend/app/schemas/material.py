@@ -161,6 +161,22 @@ class MaterialImportIn(SchemaBase):
     skip_duplicate: bool = True
 
 
+class MaterialUploadImportIn(SchemaBase):
+    """POST /api/v1/materials/import-uploads 请求体。
+
+    文件先经统一拖放上传通道落到暂存区，再由这里登记进素材库。
+    ``wait=true`` 时同步入库并直接返回 material_ids，供工具素材选择器
+    「拖入即选中」使用；默认仍走后台任务，保持与目录导入一致的进度体验。
+    """
+
+    upload_ids: list[str] = Field(min_length=1, max_length=200)
+    mode: Literal["copy", "move"] = "copy"
+    category_id: int | None = None
+    tags: list[str] = Field(default_factory=list)
+    skip_duplicate: bool = True
+    wait: bool = False
+
+
 class MaterialImportSubmittedOut(SchemaBase):
     """9.6 响应 data（异步任务）。"""
 

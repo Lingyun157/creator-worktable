@@ -27,6 +27,8 @@ TOOL_KEYS = {
     # 画质增强（13.10 / 13.11）
     "upscale",
     "interpolate",
+    # 逐帧工作台（由 D:\拆帧 移植）
+    "frame_studio",
 }
 
 

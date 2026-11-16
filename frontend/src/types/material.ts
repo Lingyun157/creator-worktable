@@ -143,6 +143,26 @@ export interface MaterialImportResult {
   message: string
 }
 
+/** 统一拖放上传通道的暂存文件入库 */
+export interface MaterialUploadImportPayload {
+  upload_ids: string[]
+  mode?: 'copy' | 'move'
+  category_id?: number | null
+  tags?: string[]
+  skip_duplicate?: boolean
+  /** true 时同步入库并直接返回 material_ids（工具素材选择器用） */
+  wait?: boolean
+}
+
+export interface MaterialUploadImportResult {
+  task_ids: string[]
+  scanned?: number
+  message: string
+  material_ids?: number[]
+  imported?: number
+  skipped?: number
+}
+
 /** 预扫描 */
 export interface ScanDirPayload {
   path: string

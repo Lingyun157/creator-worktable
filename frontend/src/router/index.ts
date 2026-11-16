@@ -44,6 +44,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '创作工具', icon: 'MagicStick', order: 4, nav: true },
   },
   {
+    path: '/tools/frames',
+    name: 'frame-studio',
+    component: () => import('@/views/FrameStudioView.vue'),
+    meta: { title: '帧工坊', icon: 'Film', order: 4.1, nav: false },
+  },
+  {
     path: '/agent',
     name: 'agent',
     component: () => import('@/views/AgentView.vue'),

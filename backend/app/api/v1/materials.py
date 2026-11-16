@@ -31,9 +31,10 @@ from app.schemas.material import (
     MaterialImportIn,
     MaterialScanIn,
     MaterialUpdateIn,
+    MaterialUploadImportIn,
     MaterialVerifyIn,
 )
-from app.services import media as media_service
+from app.services import media as media_service, upload_service
 from app.services.dedup_service import DedupService
 from app.services.material_service import MaterialService
 from app.services.settings_service import SettingsService
@@ -129,6 +130,67 @@ def import_materials(payload: MaterialImportIn, request: Request, db: Session = 
     task = TaskService(db).create_and_enqueue(
         type_=TaskType.IMPORT,
         title=f"导入本地素材（{len(payload.paths)} 个路径）",
+        params=params,
+        max_retries=0,
+    )
+    return ok(
+        {"task_ids": [task.id], "scanned": 0, "message": "已提交后台导入任务，进度请订阅 ws/tasks"},
+        request=request,
+    )
+
+
+@router.post("/materials/import-uploads", status_code=202, summary="导入拖放上传的暂存文件（9.6b）")
+def import_uploaded(payload: MaterialUploadImportIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """把统一上传通道里的暂存文件登记进素材库。
+
+    浏览器拖入的文件拿不到本机绝对路径，因此这里不使用 scan-dir，
+    而是直接以暂存文件路径为源；导入任务结束后会回收对应暂存文件。
+    """
+    materials = MaterialService(db)
+    paths = [str(upload_service.resolve(uid)) for uid in payload.upload_ids]
+    category = payload.category_id or materials.default_category_for(Platform.LOCAL, None)
+    params = {
+        "paths": paths,
+        "recursive": False,
+        "mode": payload.mode,
+        "category_id": category,
+        "tags": payload.tags,
+        "skip_duplicate": payload.skip_duplicate,
+        "upload_ids": payload.upload_ids,
+    }
+
+    if payload.wait:
+        # 「拖入即选中」场景：同步入库，直接拿到 material_ids，无需订阅任务
+        target_dir = materials.resolve_target_dir(category_id=category, platform=Platform.LOCAL)
+        created: list[int] = []
+        skipped = 0
+        for raw in paths:
+            try:
+                material = materials.import_one(
+                    Path(raw), mode="copy", category_id=category, tags=payload.tags,
+                    skip_duplicate=payload.skip_duplicate, target_dir=target_dir,
+                )
+            except AppError as exc:
+                logger.warning("暂存文件导入失败：%s（%s）", raw, exc.message)
+                skipped += 1
+                continue
+            if material is None:
+                skipped += 1
+            else:
+                db.flush()
+                created.append(material.id)
+        db.commit()
+        for uid in payload.upload_ids:
+            upload_service.delete(uid)
+        return ok({
+            "task_ids": [], "material_ids": created,
+            "imported": len(created), "skipped": skipped,
+            "message": f"已导入 {len(created)} 个素材",
+        }, request=request)
+
+    task = TaskService(db).create_and_enqueue(
+        type_=TaskType.IMPORT,
+        title=f"导入拖放素材（{len(paths)} 个文件）",
         params=params,
         max_retries=0,
     )

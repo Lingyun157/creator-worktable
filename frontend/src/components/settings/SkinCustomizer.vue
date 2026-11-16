@@ -18,6 +18,9 @@ import {
   type SkinSlotSpec,
 } from '@/skins'
 import { notifyWarning } from '@/api/http'
+import FileDropZone from '@/components/FileDropZone.vue'
+import { collectDroppedFiles } from '@/utils/upload'
+import type { DropUploader, UploadedFile } from '@/utils/upload'
 
 const {
   skin,
@@ -39,10 +42,11 @@ const grouped = computed(() =>
   })),
 )
 
-const fileInput = ref<HTMLInputElement | null>(null)
 const activeSlot = ref<SkinSlotId | null>(null)
+const dialogVisible = ref(false)
 const uploading = ref<SkinSlotId | null>(null)
 const removing = ref<SkinSlotId | null>(null)
+const rowDragging = ref<SkinSlotId | null>(null)
 
 function assetFor(slot: SkinSlotId) {
   return customAssets.value[slot]
@@ -57,20 +61,13 @@ function actualSize(slot: SkinSlotId): string {
   return asset?.width && asset.height ? `${asset.width}×${asset.height}` : ''
 }
 
-function pick(slot: SkinSlotId): void {
-  activeSlot.value = slot
-  fileInput.value?.click()
-}
-
-async function onFileChange(ev: Event): Promise<void> {
-  const input = ev.target as HTMLInputElement
-  const file = input.files?.[0]
-  const slot = activeSlot.value
-  input.value = '' // 允许连续上传同一个文件
-  if (!file || !slot) return
+/** 所有槽位共用同一个「拖入 + 点击」上传通道 */
+async function uploadToSlot(slot: SkinSlotId, file: File, onProgress?: (r: number) => void): Promise<UploadedFile> {
   uploading.value = slot
   try {
+    onProgress?.(0.35)
     const info = await uploadAsset(slot, file)
+    onProgress?.(1)
     const spec = SLOT_SPECS.find((s) => s.id === slot)
     if (info?.width && info.height && spec && (info.width !== spec.width || info.height !== spec.height)) {
       notifyWarning(
@@ -79,11 +76,55 @@ async function onFileChange(ev: Event): Promise<void> {
     } else {
       ElMessage({ message: `已替换「${spec?.label ?? slot}」`, type: 'success', duration: 1800 })
     }
+    await refreshCustomAssets()
+    return {
+      upload_id: '', name: file.name, size: file.size,
+      ext: file.name.slice(file.name.lastIndexOf('.')),
+      media_type: 'image', supported: true, probe: null,
+      probe_error: null, created_at: '',
+    }
   } catch (e) {
     ElMessage({ message: (e as Error).message || '上传失败', type: 'error', duration: 2800 })
+    throw e
   } finally {
     uploading.value = null
-    activeSlot.value = null
+  }
+}
+
+function pick(slot: SkinSlotId): void {
+  activeSlot.value = slot
+  dialogVisible.value = true
+}
+
+const slotUploader: DropUploader = (file, onProgress) =>
+  uploadToSlot(activeSlot.value as SkinSlotId, file, onProgress)
+
+function onRowDragOver(e: DragEvent, slot: SkinSlotId) {
+  e.preventDefault()
+  e.stopPropagation()
+  rowDragging.value = slot
+}
+
+function onRowDragLeave(e: DragEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  rowDragging.value = null
+}
+
+async function onRowDrop(e: DragEvent, slot: SkinSlotId) {
+  e.preventDefault()
+  e.stopPropagation()
+  rowDragging.value = null
+  const files = await collectDroppedFiles(e, 1)
+  const image = files.find((f) => f.type.startsWith('image/'))
+  if (!image) {
+    ElMessage({ message: '皮肤素材只支持图片文件', type: 'warning' })
+    return
+  }
+  try {
+    await uploadToSlot(slot, image)
+  } catch {
+    /* 错误已在 uploadToSlot 内提示 */
   }
 }
 
@@ -132,17 +173,40 @@ onMounted(() => {
       </div>
     </header>
 
-    <input
-      ref="fileInput"
-      class="skin-cust__file"
-      type="file"
-      accept="image/png,image/webp,image/jpeg"
-      @change="onFileChange"
-    />
+    <el-dialog v-model="dialogVisible" title="上传自定义皮肤素材" width="520px" destroy-on-close>
+      <p class="skin-cust__drop-hint">
+        {{ SLOT_SPECS.find((s) => s.id === activeSlot)?.label }} · 建议
+        {{ SLOT_SPECS.find((s) => s.id === activeSlot)?.width }} ×
+        {{ SLOT_SPECS.find((s) => s.id === activeSlot)?.height }} px，透明底 PNG 优先
+      </p>
+      <FileDropZone
+        title="拖拽图片到这里，或点击选择"
+        subtitle="也可以直接把图片拖到下方对应的素材行上"
+        accept="image/png,image/webp,image/jpeg"
+        :multiple="false"
+        :directory="false"
+        :max-size-mb="12"
+        :show-probe="false"
+        :show-list="false"
+        compact
+        :uploader="slotUploader"
+        hide-storage-hint
+        @uploaded="dialogVisible = false"
+      />
+    </el-dialog>
 
     <section v-for="block in grouped" :key="block.group" class="skin-cust__group">
       <div class="skin-cust__group-title">{{ block.group }}</div>
-      <div v-for="spec in block.items" :key="spec.id" class="skin-cust__row">
+      <div
+        v-for="spec in block.items"
+        :key="spec.id"
+        class="skin-cust__row"
+        :class="{ 'is-dropping': rowDragging === spec.id }"
+        data-dropzone
+        @dragover="onRowDragOver($event, spec.id)"
+        @dragleave="onRowDragLeave"
+        @drop="onRowDrop($event, spec.id)"
+      >
         <div class="skin-cust__thumb">
           <img :src="previewSrc(spec)" :alt="spec.label" />
         </div>
@@ -260,6 +324,18 @@ onMounted(() => {
 
 .skin-cust__file {
   display: none;
+}
+
+.skin-cust__drop-hint {
+  margin: 0 0 var(--sp-3);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.skin-cust__row.is-dropping {
+  background: var(--brand-primary-soft);
+  outline: 1.5px dashed var(--brand-primary);
+  outline-offset: 4px;
 }
 
 .skin-cust__group-title {

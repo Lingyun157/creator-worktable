@@ -2,15 +2,24 @@
 /**
  * 应用根组件：初始化设置 / 健康探测 / WebSocket，渲染整体布局
  */
-import { onMounted, onUnmounted } from 'vue'
+import { computed, onMounted, onUnmounted } from 'vue'
 import AppLayout from '@/layouts/AppLayout.vue'
 import DisclaimerDialog from '@/components/DisclaimerDialog.vue'
-import { useSettingStore, useTaskStore } from '@/stores'
+import GlobalDropLayer from '@/components/GlobalDropLayer.vue'
+import ImportDrawer from '@/components/ImportDrawer.vue'
+import { useImportStore, useSettingStore, useTaskStore } from '@/stores'
 import { useSkin } from '@/skins'
 
 const settingStore = useSettingStore()
 const taskStore = useTaskStore()
+const importStore = useImportStore()
 const { refreshCustomAssets } = useSkin()
+
+/** 全局导入抽屉：任意页面拖入文件 / 素材库点击「导入」都会打开同一个实例 */
+const importVisible = computed({
+  get: () => importStore.visible,
+  set: (open: boolean) => (open ? importStore.open() : importStore.close()),
+})
 
 let healthTimer: ReturnType<typeof setInterval> | null = null
 
@@ -52,5 +61,7 @@ onUnmounted(() => {
     </router-view>
   </AppLayout>
 
+  <ImportDrawer v-model="importVisible" />
+  <GlobalDropLayer />
   <DisclaimerDialog />
 </template>

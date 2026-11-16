@@ -32,6 +32,7 @@ const GROUP_LABELS: Record<string, string> = {
   media: '媒体处理',
   efficiency: '创作效率',
   enhance: '画质增强',
+  frame: '逐帧工作台',
 }
 
 const tools = ref<ToolInfo[]>([])
@@ -107,6 +108,11 @@ function openTool(tool: ToolInfo) {
       })
     return
   }
+  // 帧工坊是连续会话式工作台，单独占一个页面，不套用表单弹窗
+  if (tool.key === 'frame_studio') {
+    void router.push('/tools/frames')
+    return
+  }
   activeTool.value = tool
   dialogVisible.value = true
 }
@@ -169,7 +175,7 @@ onMounted(() => {
     <PageHeader
       eyebrow="04 — STUDIO"
       title="创作工具"
-      description="格式转换、片段截取、音视频分离、画质压缩、时长统计、字幕提取与封面裁剪。"
+      description="格式转换、片段截取、音视频分离、画质压缩、时长统计、字幕提取、封面裁剪与逐帧编辑；素材可直接拖入。"
     >
       <template #actions>
         <el-button :loading="loading" @click="loadTools">

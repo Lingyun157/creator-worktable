@@ -66,6 +66,7 @@ function handleDrop(e: DragEvent) {
 <template>
   <div
     class="path-input"
+    data-dropzone
     :class="{ 'is-dragging': isDragging, 'is-disabled': disabled }"
     @dragover="handleDragOver"
     @dragleave="handleDragLeave"

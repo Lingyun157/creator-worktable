@@ -12,6 +12,7 @@ from app.api.v1 import (
     backups,
     categories,
     downloads,
+    frames,
     materials,
     music,
     parse,
@@ -22,6 +23,7 @@ from app.api.v1 import (
     tags,
     tasks,
     tools,
+    uploads,
     ws,
 )
 
@@ -40,8 +42,11 @@ api_router.include_router(materials.router)
 # 分类 / 标签
 api_router.include_router(categories.router)
 api_router.include_router(tags.router)
-# 创作工具
+# 创作工具（含帧工坊）
 api_router.include_router(tools.router)
+api_router.include_router(frames.router)
+# 统一拖放上传暂存区
+api_router.include_router(uploads.router)
 # AI 智能成片
 api_router.include_router(agent.router)
 # 备份

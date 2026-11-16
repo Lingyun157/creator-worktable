@@ -540,6 +540,15 @@ def handle_import(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
         ctx.step(index, total, title=f"导入中（{index}/{total}）：{source.name}")
 
     db.commit()
+
+    # 拖放上传的暂存文件在登记完成后即可回收；目录导入没有 upload_ids，跳过。
+    # 失败 / 取消的任务不会走到这里，暂存文件保留以便重新提交。
+    if params.get("upload_ids"):
+        from app.services import upload_service
+
+        for uid in params["upload_ids"]:
+            upload_service.delete(str(uid))
+
     return {
         "material_ids": created,
         "output_paths": [],

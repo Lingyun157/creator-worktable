@@ -8,9 +8,8 @@ import { useRoute, useRouter } from 'vue-router'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { materialApi } from '@/api'
 import { notifySuccess } from '@/api/http'
-import { useLibraryStore } from '@/stores'
+import { useImportStore, useLibraryStore } from '@/stores'
 import PageHeader from '@/components/PageHeader.vue'
-import ImportDrawer from '@/components/ImportDrawer.vue'
 import DuplicatePanel from '@/components/DuplicatePanel.vue'
 import LibraryBrowser from '@/components/library/LibraryBrowser.vue'
 import { useDetailPanel, openDetail } from '@/composables/useDetailPanel'
@@ -19,6 +18,7 @@ import type { EditorTarget, Material, MaterialStatus } from '@/types'
 const route = useRoute()
 const router = useRouter()
 const libraryStore = useLibraryStore()
+const importStore = useImportStore()
 const detail = useDetailPanel()
 
 const activeTab = ref<'materials' | 'dedup'>('materials')
@@ -27,8 +27,6 @@ const loading = ref(false)
 const loadError = ref(false)
 const facets = ref<{ total_size: number } | null>(null)
 const selectMode = ref(false)
-
-const importVisible = ref(false)
 
 const dedupRef = ref<InstanceType<typeof DuplicatePanel>>()
 
@@ -61,6 +59,14 @@ async function refreshAll() {
   if (activeTab.value === 'dedup') dedupRef.value?.refresh()
 }
 
+/** 全局导入抽屉完成导入后刷新列表（抽屉挂在 App.vue，跨页面可用） */
+watch(
+  () => importStore.importedTick,
+  (tick) => {
+    if (tick) void refreshAll()
+  },
+)
+
 onMounted(async () => {
   libraryStore.restoreViewMode()
   applyRouteQuery()
@@ -73,7 +79,7 @@ onMounted(async () => {
 function applyRouteQuery() {
   const q = route.query
   if (q.tab === 'dedup') activeTab.value = 'dedup'
-  if (q.import === '1') importVisible.value = true
+  if (q.import === '1') importStore.open()
   if (q.only_duplicate === 'true') libraryStore.onlyDuplicate = true
   if (typeof q.status === 'string' && ['ready', 'missing', 'corrupted'].includes(q.status)) {
     libraryStore.statusFilter = q.status as MaterialStatus
@@ -236,7 +242,7 @@ onBeforeUnmount(() => {
       description="统一管理下载与本地导入的视频、音频、图片素材，支持分类、标签、检索、预览与查重。"
     >
       <template #actions>
-        <el-button :disabled="selectMode" @click="importVisible = true">
+        <el-button :disabled="selectMode" @click="importStore.open()">
           导入本地素材
         </el-button>
         <el-button :type="selectMode ? 'primary' : 'default'" @click="toggleSelectMode">
@@ -293,14 +299,13 @@ onBeforeUnmount(() => {
       @filter-tag="filterByTag"
       @batch-done="onBatchDone"
       @exit-select="exitSelectMode"
-      @go-import="importVisible = true"
+      @go-import="importStore.open()"
     />
 
     <!-- ============ 查重 ============ -->
     <DuplicatePanel v-else ref="dedupRef" @changed="libraryStore.loadCategories(true)" />
 
-    <!-- ============ 导入抽屉 ============ -->
-    <ImportDrawer v-model="importVisible" @imported="refreshAll" />
+    <!-- 导入抽屉由 App.vue 全局挂载：任意页面拖入文件都会打开同一个实例 -->
   </div>
 </template>
 

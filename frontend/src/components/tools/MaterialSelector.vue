@@ -4,9 +4,12 @@
  * 供各工具表单挑选待处理的素材（支持单选 / 多选 / 类型限定）
  * 同时支持从本地电脑直接选择文件导入后加入待处理列表
  */
-import { computed, ref } from 'vue'
+import { computed, nextTick, ref } from 'vue'
 import { ElMessage } from 'element-plus'
 import MaterialPickerDrawer from '@/components/MaterialPickerDrawer.vue'
+import FileDropZone from '@/components/FileDropZone.vue'
+import { collectDroppedFiles } from '@/utils/upload'
+import type { UploadedFile } from '@/utils/upload'
 import { systemApi, materialApi, taskApi } from '@/api'
 import { MEDIA_TYPE_LABELS } from '@/types/common'
 import type { Material, MediaType } from '@/types'
@@ -33,6 +36,11 @@ const emit = defineEmits<{
 
 const pickerVisible = ref(false)
 const importing = ref(false)
+const dropVisible = ref(false)
+const dropFiles = ref<UploadedFile[]>([])
+const dropzone = ref<InstanceType<typeof FileDropZone> | null>(null)
+const dragging = ref(false)
+const importingUploads = ref(false)
 
 const selected = computed<Material[]>(() => props.modelValue ?? [])
 
@@ -60,7 +68,69 @@ function clearAll() {
   emit('update:modelValue', [])
 }
 
-/** 从本地电脑选择文件，导入后加入待处理列表 */
+/** 打开统一「拖入 + 点击」上传通道；带文件时直接开始上传 */
+async function openDrop(files: File[] = []) {
+  dropVisible.value = true
+  if (!files.length) return
+  await nextTick()
+  await nextTick()
+  void dropzone.value?.addFiles(files)
+}
+
+function onDragOver(e: DragEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  dragging.value = true
+}
+
+function onDragLeave(e: DragEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  dragging.value = false
+}
+
+async function onDrop(e: DragEvent) {
+  e.preventDefault()
+  e.stopPropagation()
+  dragging.value = false
+  const files = await collectDroppedFiles(e, props.max)
+  if (files.length) await openDrop(files)
+}
+
+/** 拖入的文件同步入库并追加到待处理列表 */
+async function confirmDrop() {
+  const ids = dropFiles.value.filter((f) => f.supported && f.upload_id).map((f) => f.upload_id)
+  if (!ids.length) {
+    ElMessage.warning('请先拖入或选择可导入的媒体文件')
+    return
+  }
+  importingUploads.value = true
+  try {
+    const res = await materialApi.importUploads({
+      upload_ids: ids, mode: 'copy', wait: true, skip_duplicate: true,
+    })
+    const materialIds = res.material_ids ?? []
+    if (!materialIds.length) {
+      ElMessage.warning('未成功导入任何文件（可能已存在或格式不支持）')
+      return
+    }
+    const details = await Promise.all(materialIds.map((id) => materialApi.detail(id)))
+    const existing = new Set(selected.value.map((m) => m.id))
+    const merged = [...selected.value]
+    for (const m of details) if (!existing.has(m.id)) merged.push(m)
+    emit('update:modelValue', props.multiple ? merged.slice(0, props.max) : [details[0]])
+    ElMessage.success(`已导入并选中 ${materialIds.length} 个素材`)
+    dropVisible.value = false
+    dropFiles.value = []
+    dropzone.value?.clear()
+  } catch (err) {
+    ElMessage.error((err as Error).message || '导入失败')
+  } finally {
+    importingUploads.value = false
+  }
+}
+
+/** 次要通道：直接浏览本机路径（无需上传，适合超大目录） */
 async function pickFromComputer() {
   if (importing.value) return
   importing.value = true
@@ -130,13 +200,21 @@ async function pickFromComputer() {
 </script>
 
 <template>
-  <div class="mat-select">
+  <div
+    class="mat-select"
+    :class="{ 'is-dropping': dragging }"
+    data-dropzone
+    @dragover="onDragOver"
+    @dragleave="onDragLeave"
+    @drop="onDrop"
+  >
     <div class="mat-select__bar">
       <el-button size="small" @click="open">
         {{ selected.length ? '重新选择' : '从素材库选择' }}
       </el-button>
+      <el-button size="small" type="primary" @click="openDrop()">拖入 / 选择文件</el-button>
       <el-button size="small" :loading="importing" @click="pickFromComputer">
-        从电脑选择
+        浏览本机路径
       </el-button>
       <span class="text-xs text-muted">
         已选 <strong class="text-primary-brand">{{ selected.length }}</strong>
@@ -161,7 +239,7 @@ async function pickFromComputer() {
       </el-tag>
     </div>
     <p v-else class="mat-select__empty text-xs text-muted">
-      尚未选择素材，可从素材库挑选，或直接从电脑选择文件导入
+      尚未选择素材，可直接把文件拖到这里，或从素材库 / 本机挑选
     </p>
 
     <MaterialPickerDrawer
@@ -173,6 +251,24 @@ async function pickFromComputer() {
       :title="title"
       @confirm="onConfirm"
     />
+
+    <el-dialog v-model="dropVisible" title="拖入素材并加入待处理列表" width="620px" destroy-on-close>
+      <FileDropZone
+        ref="dropzone"
+        v-model="dropFiles"
+        title="拖拽文件或文件夹到这里，或点击选择"
+        subtitle="上传后立即解析媒体信息，确认后同步入库并自动选中"
+        accept="video/*,audio/*,image/*,.mkv,.mov,.webm"
+        :max-files="max"
+        :show-list="true"
+      />
+      <template #footer>
+        <el-button @click="dropVisible = false">取消</el-button>
+        <el-button type="primary" :loading="importingUploads" @click="confirmDrop">
+          导入并选中 {{ dropFiles.filter((f) => f.supported).length }} 个文件
+        </el-button>
+      </template>
+    </el-dialog>
   </div>
 </template>
 
@@ -181,6 +277,15 @@ async function pickFromComputer() {
   display: flex;
   flex-direction: column;
   gap: var(--sp-2);
+  padding: 2px;
+  border-radius: var(--r-md);
+  transition: background var(--dur-fast);
+}
+
+.mat-select.is-dropping {
+  background: var(--brand-primary-soft);
+  outline: 1.5px dashed var(--brand-primary);
+  outline-offset: 4px;
 }
 
 .mat-select__bar {

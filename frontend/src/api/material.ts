@@ -23,6 +23,8 @@ import type {
   MaterialListResult,
   MaterialPatch,
   MaterialPathInfo,
+  MaterialUploadImportPayload,
+  MaterialUploadImportResult,
   MaterialStats,
   OpenFolderResult,
   ScanDirPayload,
@@ -54,6 +56,12 @@ export const materialApi = {
   /** POST /materials/import 导入本地素材（异步任务） */
   import: (payload: MaterialImportPayload) =>
     api.post<MaterialImportResult>('/materials/import', payload),
+
+  /** POST /materials/import-uploads 导入拖放上传的暂存文件 */
+  importUploads: (payload: MaterialUploadImportPayload) =>
+    api.post<MaterialUploadImportResult>('/materials/import-uploads', payload, {
+      timeout: 300_000,
+    }),
 
   /** POST /materials/scan-dir 导入前预扫描（不写库） */
   scanDir: (payload: ScanDirPayload) =>
