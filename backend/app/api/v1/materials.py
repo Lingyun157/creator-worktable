@@ -15,13 +15,11 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
-from app.core.config import config
 from app.core.constants import MediaType, Platform, TaskType
-from app.core.errors import AppError, ErrorCode, file_missing, invalid_path
+from app.core.errors import AppError, ErrorCode, file_missing
 from app.core.response import build_page, ok
-from app.core.utils import copy_to_clipboard, fmt_dt, open_in_explorer, validate_target_dir
+from app.core.utils import copy_to_clipboard, open_in_explorer, validate_target_dir
 from app.db.session import get_db
-from app.schemas.common import DeleteResultIn
 from app.schemas.material import (
     DedupCleanIn,
     DuplicateMergeIn,

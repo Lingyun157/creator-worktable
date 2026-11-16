@@ -12,7 +12,7 @@ from __future__ import annotations
 import hashlib
 from datetime import datetime
 
-from app.core.constants import ContentType, MediaType, Platform, QualityCode
+from app.core.constants import ContentType, MediaType, QualityCode
 from app.services.parsers.base import BaseParser, ParseItem, ParseQuality, ParseResult
 
 _MOCK_TITLES = [

@@ -14,32 +14,14 @@ export function debounce<T extends (...args: never[]) => void>(fn: T, wait = 300
   return wrapped
 }
 
-/** 节流（首次立即执行） */
-export function throttle<T extends (...args: never[]) => void>(fn: T, wait = 500) {
-  let last = 0
-  let timer: ReturnType<typeof setTimeout> | null = null
-  return (...args: Parameters<T>) => {
-    const now = Date.now()
-    const remaining = wait - (now - last)
-    if (remaining <= 0) {
-      last = now
-      fn(...args)
-    } else if (!timer) {
-      timer = setTimeout(() => {
-        last = Date.now()
-        timer = null
-        fn(...args)
-      }, remaining)
-    }
-  }
-}
-
 /** 滑动窗口限流：并发上限控制 */
 export async function mapLimit<T, R>(
   items: T[],
   limit: number,
   worker: (item: T, index: number) => Promise<R>,
 ): Promise<R[]> {
+  // cursor 是所有 runner 共享的游标：每个 worker 领走一个下标再 await，
+  // 因此同时最多只有 limit 个任务在飞；结果按原下标写回，顺序与入参一致。
   const results: R[] = new Array(items.length)
   let cursor = 0
   const runners = Array.from({ length: Math.min(limit, items.length) }, async () => {
@@ -56,18 +38,6 @@ export async function mapLimit<T, R>(
 export function makeIdempotencyKey(prefix = 'wt'): string {
   const rand = Math.random().toString(16).slice(2, 10)
   return `${prefix}-${Date.now().toString(36)}-${rand}`
-}
-
-/** 深拷贝（结构简单场景） */
-export function deepClone<T>(value: T): T {
-  if (typeof structuredClone === 'function') {
-    try {
-      return structuredClone(value)
-    } catch {
-      /* 含不可克隆对象时回退 */
-    }
-  }
-  return JSON.parse(JSON.stringify(value)) as T
 }
 
 /** 从多行文本中提取链接（去重、去空行） */
@@ -92,37 +62,11 @@ export function parseTimeToSeconds(input: string | number | null | undefined): n
     : nums[0] * 60 + nums[1]
 }
 
-/** 秒 → "mm:ss" 或 "hh:mm:ss"，供时间输入框回填 */
-export function secondsToTimeText(seconds: number | null | undefined): string {
-  if (seconds === null || seconds === undefined || Number.isNaN(seconds) || seconds < 0) return ''
-  const total = Math.floor(seconds)
-  const h = Math.floor(total / 3600)
-  const m = Math.floor((total % 3600) / 60)
-  const s = total % 60
-  const pad = (n: number) => String(n).padStart(2, '0')
-  return h > 0 ? `${pad(h)}:${pad(m)}:${pad(s)}` : `${pad(m)}:${pad(s)}`
-}
-
 /** 生成唯一本地 id（用于列表 key、临时项） */
 let uidSeq = 0
 export function uid(prefix = 'u'): string {
   uidSeq += 1
   return `${prefix}_${Date.now().toString(36)}_${uidSeq}`
-}
-
-/** 安全执行异步任务，捕获异常返回 [err, data] */
-export async function safeAsync<T>(fn: () => Promise<T>): Promise<[Error | null, T | null]> {
-  try {
-    return [null, await fn()]
-  } catch (e) {
-    return [e as Error, null]
-  }
-}
-
-/** 计算百分比，避免除零 */
-export function percentOf(part: number, total: number, digits = 1): number {
-  if (!total) return 0
-  return Number(((part / total) * 100).toFixed(digits))
 }
 
 /**

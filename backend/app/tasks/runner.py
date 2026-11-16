@@ -11,12 +11,11 @@ from __future__ import annotations
 import logging
 import threading
 import time
-from datetime import datetime
 from typing import Any
 
 from sqlalchemy.orm import Session
 
-from app.core.constants import ErrorCode, TaskStatus, TaskType
+from app.core.constants import ErrorCode, TaskStatus
 from app.core.errors import AppError
 from app.db.session import SessionLocal
 from app.db.models import Task

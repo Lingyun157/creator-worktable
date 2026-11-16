@@ -4,11 +4,10 @@ from __future__ import annotations
 
 import logging
 import shutil
-from datetime import datetime, timedelta
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import delete as sa_delete
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -23,7 +22,7 @@ from app.core.constants import (
 )
 from app.core.errors import AppError, invalid_path, material_not_found, validation_error
 from app.core.utils import ensure_dir, fmt_dt, safe_stat_size, unique_path
-from app.db.models import Category, DownloadRecord, Material, Tag, material_tags
+from app.db.models import Category, Material, Tag, material_tags
 from app.services import media as media_service
 from app.services.fingerprint import compute_fingerprint
 from app.services.settings_service import SettingsService

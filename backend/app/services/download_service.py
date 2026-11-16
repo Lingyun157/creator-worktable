@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import json
 import logging
-import math
 from pathlib import Path
 from typing import Any
 
@@ -21,9 +20,9 @@ from app.core.constants import (
     TaskStatus,
     TaskType,
 )
-from app.core.errors import AppError, not_found, path_not_writable
+from app.core.errors import AppError, not_found
 from app.core.utils import fmt_dt, open_in_explorer, validate_target_dir
-from app.db.models import DownloadRecord, Material
+from app.db.models import DownloadRecord
 from app.services.material_service import MaterialService
 from app.services.parse_service import ParseService
 from app.services.parsers.base import ParseItem, ParseResult

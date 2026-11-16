@@ -21,8 +21,7 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
-from app.core.constants import ContentType, ErrorCode, MediaType, Platform, QualityCode
-from app.core.errors import AppError
+from app.core.constants import ContentType, MediaType, Platform, QualityCode
 from app.services.parsers.base import (
     BaseParser,
     ParseItem,

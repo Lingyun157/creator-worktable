@@ -23,6 +23,7 @@ from app.core.errors import AppError, file_missing, invalid_path, path_not_writa
 
 
 def human_size(num: int | float | None) -> str:
+    """按 1024 进制把字节数格式化为带单位的文本；None/负数按 0 B 处理。"""
     if num is None:
         return "0 B"
     n = float(num)
@@ -35,18 +36,8 @@ def human_size(num: int | float | None) -> str:
     return f"{n:.1f} TB"
 
 
-def human_duration(seconds: float | None) -> str:
-    if not seconds or seconds <= 0:
-        return "00:00"
-    total = int(round(seconds))
-    h, rem = divmod(total, 3600)
-    m, s = divmod(rem, 60)
-    if h:
-        return f"{h:02d}:{m:02d}:{s:02d}"
-    return f"{m:02d}:{s:02d}"
-
-
 def fmt_dt(dt: datetime | None) -> str | None:
+    """把 datetime 序列化为 API 统一使用的本地时间字符串；None 原样返回。"""
     return dt.strftime("%Y-%m-%dT%H:%M:%S") if dt else None
 
 
@@ -136,6 +127,7 @@ def unique_path(path: Path) -> Path:
 # ---------------- 路径校验 ----------------
 
 def ensure_dir(path: Path) -> Path:
+    """递归创建目录，并把系统级 OSError 统一转成 path_not_writable 业务错误。"""
     try:
         path.mkdir(parents=True, exist_ok=True)
     except OSError as exc:
@@ -166,31 +158,8 @@ def validate_target_dir(raw: str, *, create: bool = False) -> Path:
     return path
 
 
-def path_writable_info(raw: str) -> dict:
-    path = Path(raw).expanduser()
-    info: dict = {
-        "path": str(path),
-        "exists": path.exists(),
-        "created": False,
-        "writable": False,
-        "is_dir": path.is_dir() if path.exists() else True,
-        "free_space": None,
-        "error": None,
-    }
-    try:
-        if not path.exists():
-            path.mkdir(parents=True, exist_ok=True)
-            info["created"] = True
-            info["exists"] = True
-        info["writable"] = os.access(path, os.W_OK)
-        usage = shutil.disk_usage(str(path))
-        info["free_space"] = usage.free
-    except OSError as exc:
-        info["error"] = str(exc)
-    return info
-
-
 def disk_usage_info(path: str | Path) -> dict:
+    """返回磁盘容量信息；路径不存在时向上找到最近的存在目录再统计。"""
     p = Path(path)
     while not p.exists() and p.parent != p:
         p = p.parent
@@ -206,19 +175,6 @@ def disk_usage_info(path: str | Path) -> dict:
         "free": usage.free,
         "usage_percent": percent,
     }
-
-
-def check_disk_space(target_dir: Path, required_bytes: int) -> None:
-    """磁盘空间不足时抛 DISK_FULL。"""
-    try:
-        usage = shutil.disk_usage(str(target_dir if target_dir.exists() else target_dir.parent))
-    except OSError:
-        return
-    if usage.free < required_bytes:
-        raise AppError(
-            ErrorCode.DISK_FULL,
-            f"磁盘空间不足：需要 {human_size(required_bytes)}，可用 {human_size(usage.free)}",
-        )
 
 
 # ---------------- 系统集成 ----------------
@@ -279,6 +235,7 @@ def copy_to_clipboard(text: str) -> bool:
 
 
 def safe_stat_size(path: str | Path) -> int:
+    """读取文件大小；路径不可读时按 0 处理，避免素材列表接口中断。"""
     try:
         return Path(path).stat().st_size
     except OSError:

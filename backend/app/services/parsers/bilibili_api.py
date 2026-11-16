@@ -37,7 +37,6 @@ from app.services.parsers.base import (
     ParseItem,
     ParseQuality,
     ParseResult,
-    format_qualities_from_formats,
 )
 from app.services.parsers.cookie_utils import normalize_cookie_to_header
 

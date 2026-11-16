@@ -22,7 +22,6 @@ from sqlalchemy import select
 
 from app.core.config import config
 from app.core.constants import (
-    MEDIA_TYPE_NAMES,
     PLATFORM_NAMES,
     ErrorCode,
     MediaType,
@@ -32,7 +31,6 @@ from app.core.constants import (
 )
 from app.core.errors import AppError, tool_unavailable, validation_error
 from app.core.utils import (
-    disk_usage_info,
     ensure_dir,
     human_size,
     render_naming_template,
