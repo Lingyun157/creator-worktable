@@ -210,12 +210,32 @@ html.dark .shell.shell.shell {
    这不是给组件加矩形底板：无边框、无圆角、不遮断图案，只做背景柔化。 */
 .stage.stage.stage {
   background: linear-gradient(180deg, rgba(255, 255, 255, 0.24), rgba(255, 255, 255, 0.14));
+}
+
+/* 磨砂单独挂在 fixed 伪元素上，不能留在可滚动的 .stage 本体：
+   backdrop-filter 会创建包含块，若挂在舞台上，弹窗（Element Plus 默认不
+   append-to-body）的 position:fixed 遮罩会参照舞台而非视口——页面一下滚，
+   遮罩 top 就变成负的滚动量，弹窗被顶出可视区、标题和素材区全被裁掉。
+   伪元素是弹窗的兄弟、不是祖先，舞台不再创建包含块，遮罩重新相对视口居中；
+   同时 fixed 层不随舞台滚动，磨砂区域始终贴合内容区，侧栏依旧清晰。 */
+.stage.stage.stage::before {
+  content: '';
+  position: fixed;
+  top: var(--topbar-height);
+  left: var(--sidebar-width);
+  right: 0;
+  bottom: 0;
+  z-index: 0;
+  pointer-events: none;
   backdrop-filter: blur(7px) saturate(0.94);
   -webkit-backdrop-filter: blur(7px) saturate(0.94);
 }
 
 html.dark .stage.stage.stage {
   background: linear-gradient(180deg, rgba(8, 9, 18, 0.18), rgba(8, 9, 18, 0.1));
+}
+
+html.dark .stage.stage.stage::before {
   backdrop-filter: blur(5px) saturate(0.9);
   -webkit-backdrop-filter: blur(5px) saturate(0.9);
 }
