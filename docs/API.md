@@ -1498,6 +1498,25 @@
 
 > 两个工具均新增任务类型 `upscale` / `interpolate`，产出任务 `result` 结构与其他工具一致（`material_ids` / `output_paths` / `file_size`）。`GET /tools` 的响应新增 `enhance_engines` 字段：`{ "ffmpeg": true, "upscale_ai": false, "interpolate_ai": false }`，用于前端提示走的是 AI 还是 ffmpeg 通道。
 
+### 13.12 `POST /api/v1/tools/anime-denoise`
+
+GPT 二次元图去噪：调用本机 `D:\gpt洗图` 的独立 venv 与原项目 CLI，去除 GPT 生图的鱼鳞纹与碎片化噪点。异步任务，返回 `task_ids`。工作台不安装 torch、不复制模型；运行时由设置项 `tools.anime_denoise_home`（默认 `D:/gpt洗图`）与 `tools.anime_denoise_python`（留空则自动用 `<home>/.venv/Scripts/python.exe`）定位。
+
+请求体：
+
+| 字段 | 类型 | 必填 | 默认 | 说明 |
+|---|---|---|---|---|
+| `material_ids` | int[] | 是 | — | 1~20 条，仅支持图片素材 |
+| `method` | enum | 否 | `esrgan60_l0` | `esrgan60_l0` / `esrgan60` / `cugan60_l0` / `cugan60` / `apisr` / `l0_0.001` / `l0_0.0005` / `all` |
+| `l0` | float | 否 | `0.001` | 0~0.05，仅对 `*_l0` 与 `all` 生效；纹理残留调大，腮红/淡阴影被抹平调小 |
+| `device` | enum | 否 | `auto` | `auto` 优先 NVIDIA GPU，也支持 `cuda` / `cpu` / `mps` |
+| `output_dir` | string | 否 | 设置项 | 留空用「设置 → 工具产出目录」 |
+| `add_to_library` | bool | 否 | `true` | 结果登记到「工具产出」分类 |
+
+响应 `data`：`{ "task_ids": ["tsk_..."], "total": 1, "queue_position": 1 }`。
+
+> `method=all` 会生成 7 种候选与一张原尺寸对比图；登记的是对比图，候选 PNG 放在同目录的「<素材名>_去噪候选」子文件夹。输出尺寸与输入一致。外部项目缺失时工具卡片显示不可用，提交返回 `50001`。任务类型 `anime_denoise` 支持暂停/取消与进度上报。
+
 ---
 
 ## 十四、备份 Backups

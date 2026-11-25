@@ -15,6 +15,7 @@ from app.core.constants import ErrorCode, MediaType, TaskType
 from app.core.errors import AppError, material_not_found, validation_error
 from app.db.models import Material
 from app.services import media as media_service
+from app.services.anime_denoise_service import AnimeDenoiseService
 from app.services.material_service import MaterialService
 from app.services.settings_service import SettingsService
 from app.services.task_service import TaskService
@@ -50,6 +51,7 @@ class ToolService:
             "ffprobe": media_service.ffprobe_path(ffmpeg_path) is not None,
             "Pillow": _has_module("PIL"),
             "faster-whisper": _has_module("faster_whisper"),
+            "anime_denoise": AnimeDenoiseService(self.db).resolve() is not None,
         }
 
     def list_tools(self) -> dict[str, Any]:
@@ -135,6 +137,15 @@ class ToolService:
                 "group": "enhance",
                 "requires": ["ffmpeg"],
                 "endpoint": "/api/v1/tools/interpolate",
+            },
+            {
+                "key": "anime_denoise",
+                "name": "GPT 图去噪",
+                "description": "去除 GPT 生图在二次元画面上的鱼鳞纹与碎片化噪点，保留原有画风",
+                "icon": "sparkles",
+                "group": "enhance",
+                "requires": ["anime_denoise"],
+                "endpoint": "/api/v1/tools/anime-denoise",
             },
             {
                 "key": "frame_studio",

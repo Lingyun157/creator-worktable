@@ -105,6 +105,7 @@ class TaskType(StrEnum):
     CROP_COVER = "crop_cover"
     UPSCALE = "upscale"
     INTERPOLATE = "interpolate"
+    ANIME_DENOISE = "anime_denoise"
     AGENT_VIDEO = "agent_video"
     AGENT_EDIT = "agent_edit"
     BACKUP = "backup"
@@ -122,6 +123,7 @@ TASK_TYPE_NAMES: dict[str, str] = {
     TaskType.CROP_COVER: "封面裁剪",
     TaskType.UPSCALE: "视频超分",
     TaskType.INTERPOLATE: "视频补帧",
+    TaskType.ANIME_DENOISE: "GPT 图去噪",
     TaskType.AGENT_VIDEO: "AI 智能成片",
     TaskType.AGENT_EDIT: "AI 自动剪辑",
     TaskType.BACKUP: "素材备份",

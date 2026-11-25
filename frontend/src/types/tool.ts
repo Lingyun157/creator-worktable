@@ -171,6 +171,27 @@ export interface UpscalePayload {
   add_to_library?: boolean
 }
 
+/* ---------------- GPT 二次元图去噪（13.12） ---------------- */
+export type AnimeDenoiseMethod =
+  | 'esrgan60_l0'
+  | 'esrgan60'
+  | 'cugan60_l0'
+  | 'cugan60'
+  | 'apisr'
+  | 'l0_0.001'
+  | 'l0_0.0005'
+  | 'all'
+
+export interface AnimeDenoisePayload {
+  material_ids: number[]
+  method?: AnimeDenoiseMethod
+  /** L0 强度，仅对 *_l0 方案生效；纹理残留调大，淡阴影被抹平调小 */
+  l0?: number
+  device?: 'auto' | 'cuda' | 'cpu' | 'mps'
+  output_dir?: string
+  add_to_library?: boolean
+}
+
 /* ---------------- 视频补帧（13.11） ---------------- */
 export type InterpolateMode = 'multiplier' | 'target_fps'
 export type InterpolateMiMode = 'mci' | 'blend' | 'dup'

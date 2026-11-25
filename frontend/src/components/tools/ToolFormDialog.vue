@@ -17,6 +17,7 @@ import SubtitleForm from './SubtitleForm.vue'
 import CropCoverForm from './CropCoverForm.vue'
 import UpscaleForm from './UpscaleForm.vue'
 import InterpolateForm from './InterpolateForm.vue'
+import AnimeDenoiseForm from './AnimeDenoiseForm.vue'
 
 const props = defineProps<{
   modelValue: boolean
@@ -40,6 +41,7 @@ const FORM_MAP: Record<string, Component> = {
   crop_cover: CropCoverForm,
   upscale: UpscaleForm,
   interpolate: InterpolateForm,
+  anime_denoise: AnimeDenoiseForm,
 }
 
 const visible = computed({

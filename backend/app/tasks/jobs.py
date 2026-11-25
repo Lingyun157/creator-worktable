@@ -12,6 +12,8 @@ import logging
 import os
 import shutil
 import subprocess
+import tempfile
+import time
 import zipfile
 from datetime import datetime
 from pathlib import Path
@@ -747,6 +749,139 @@ def _interpolate_one(ctx, params, material, settings, materials, output_dir, ind
         add_to_library=params.get("add_to_library", True),
     )
     return ([mid] if mid else []), str(out_path), size
+
+
+# ==========================================================================
+# GPT 二次元图去噪（调用 D:\gpt洗图 的独立 venv）
+# ==========================================================================
+
+
+def handle_anime_denoise(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
+    """逐张去除 GPT 生图的鱼鳞纹；原项目与模型保持不变，只调用其 CLI。"""
+    return _run_per_material(ctx, params, _anime_denoise_one)
+
+
+def _anime_denoise_one(
+    ctx: TaskContext,
+    params: dict[str, Any],
+    material: Material,
+    settings: SettingsService,
+    materials: MaterialService,
+    output_dir: str | None,
+    index: int,
+    total: int,
+):
+    """单张图片去噪：临时目录执行 → 拷贝结果 → 登记为图片素材。
+
+    CLI 的 stdout 写到日志文件而不是管道，这样轮询循环可以持续调用
+    ``ctx.check_control()``，取消任务时不必等 ffmpeg/torch 自己退出。
+    """
+    from app.services.anime_denoise_service import AnimeDenoiseService
+
+    runtime = AnimeDenoiseService(ctx.db).resolve()
+    if not runtime:
+        raise tool_unavailable(["anime_denoise"])
+
+    source = Path(material.file_path)
+    if not source.exists():
+        raise AppError(ErrorCode.FILE_MISSING, f"素材文件已丢失：{material.title}")
+
+    method = str(params.get("method") or "esrgan60_l0")
+    all_methods = method == "all"
+    work = Path(tempfile.mkdtemp(prefix="anime_denoise_", dir=str(settings.temp_dir())))
+    log_path = work / "denoise.log"
+
+    base = (index - 1) / total * 100
+    span = 100 / total
+    ctx.progress(base + 1)
+
+    try:
+        # 外部 CLI 对中文文件名/路径不敏感，统一用 ASCII 名跑，输出后再改回素材名。
+        src_copy = work / ("input" + (source.suffix.lower() or ".png"))
+        shutil.copy2(source, src_copy)
+        temp_out = ensure_dir(work / "out")
+
+        cmd = [
+            runtime["python"], runtime["script"], str(src_copy),
+            "--out", str(temp_out),
+            "--l0", str(float(params.get("l0", 0.001))),
+        ]
+        cmd += ["--all"] if all_methods else ["--method", method]
+        device = str(params.get("device") or "auto")
+        if device != "auto":
+            cmd += ["--device", device]
+
+        env = AnimeDenoiseService(ctx.db).runtime_env(runtime)
+        popen_kwargs: dict[str, Any] = {}
+        if os.name == "nt":
+            popen_kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+
+        started = time.monotonic()
+        deadline = started + 7200  # 单张 2 小时上限，防止大模型在 CPU 上无限跑
+        offset = 0
+        with log_path.open("wb") as log_file:
+            proc = subprocess.Popen(
+                cmd, cwd=runtime["home"], stdout=log_file, stderr=subprocess.STDOUT,
+                env=env, **popen_kwargs,
+            )
+            try:
+                while proc.poll() is None:
+                    ctx.check_control()
+                    time.sleep(0.4)
+                    elapsed = time.monotonic() - started
+                    if elapsed > deadline - started:
+                        proc.kill()
+                        raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, "去噪超过 2 小时，已自动终止")
+                    with log_path.open("rb") as reader:
+                        reader.seek(offset)
+                        chunk = reader.read()
+                        offset = reader.tell()
+                    for line in chunk.decode("utf-8", "replace").splitlines():
+                        if line.strip():
+                            ctx.log(f"[去噪] {line[:300]}")
+                    expected = temp_out / ("input_sheet.png" if all_methods else f"input_{method}.png")
+                    phase = 0.9 if expected.exists() else min(0.85, elapsed / 90)
+                    ctx.progress(base + span * phase)
+            except TaskCanceledError:
+                proc.terminate()
+                try:
+                    proc.wait(timeout=10)
+                except subprocess.TimeoutExpired:
+                    proc.kill()
+                raise
+
+        if proc.returncode != 0:
+            tail = log_path.read_text(encoding="utf-8", errors="replace")[-1200:]
+            raise AppError(
+                ErrorCode.MEDIA_PROCESS_FAILED,
+                f"去噪失败（exit {proc.returncode}）：{tail.strip() or '无错误输出'}",
+            )
+
+        primary_name = "input_sheet.png" if all_methods else f"input_{method}.png"
+        primary = temp_out / primary_name
+        if not primary.is_file():
+            raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, f"去噪未生成结果文件：{primary_name}")
+
+        out_dir = _out_dir_for(settings, material, output_dir)
+        out_path = unique_path(out_dir / f"{material.title}_去噪{'对比' if all_methods else ''}.png")
+        shutil.copy2(primary, out_path)
+
+        if all_methods:
+            # 候选图一并留在「去噪候选」子目录，方便用户对比后挑选。
+            candidate_dir = ensure_dir(unique_path(out_dir / f"{material.title}_去噪候选"))
+            for candidate in sorted(temp_out.glob("input_*.png")):
+                shutil.copy2(candidate, candidate_dir / candidate.name.replace("input_", "", 1))
+
+        size = out_path.stat().st_size
+        mid = _register_output(
+            ctx, materials, material, out_path,
+            title_suffix="（去噪方案对比）" if all_methods else f"（去噪 {method}）",
+            media_type=MediaType.IMAGE,
+            add_to_library=params.get("add_to_library", True),
+        )
+        return ([mid] if mid else []), str(out_path), size
+    finally:
+        shutil.rmtree(work, ignore_errors=True)
 
 
 def handle_crop_cover(ctx: TaskContext, params: dict[str, Any]) -> dict[str, Any]:
@@ -1597,6 +1732,7 @@ HANDLERS: dict[str, Any] = {
     "crop_cover": handle_crop_cover,
     "upscale": handle_upscale,
     "interpolate": handle_interpolate,
+    "anime_denoise": handle_anime_denoise,
     "agent_video": handle_agent_video,
     "agent_edit": handle_agent_edit,
     "backup": handle_backup,

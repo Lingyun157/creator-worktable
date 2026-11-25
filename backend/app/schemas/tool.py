@@ -11,6 +11,7 @@
 - 13.9 GET  /tools/tasks/{id}/output-> ToolOutputOut
 - 13.10 POST /tools/upscale        -> UpscaleIn（视频超分辨率）
 - 13.11 POST /tools/interpolate    -> InterpolateIn（视频补帧）
+- 13.12 POST /tools/anime-denoise  -> AnimeDenoiseIn（GPT 二次元图去噪）
 - 各提交类接口统一响应 -> ToolSubmitOut
 """
 
@@ -36,6 +37,7 @@ __all__ = [
     "CropCoverIn",
     "UpscaleIn",
     "InterpolateIn",
+    "AnimeDenoiseIn",
     "ToolSubmitOut",
     "ToolOutputOut",
 ]
@@ -254,6 +256,24 @@ class InterpolateIn(SchemaBase):
         if self.mode == "target_fps" and not self.target_fps:
             raise ValueError("mode=target_fps 时必须提供 target_fps")
         return self
+
+
+class AnimeDenoiseIn(SchemaBase):
+    """13.12 POST /tools/anime-denoise 请求体：GPT 二次元图去噪。
+
+    `method=all` 生成 7 种候选及原尺寸对比图，登记为一张对比素材。
+    `l0` 只作用于带 ``_l0`` 的方法：纹理残留调大，腮红/淡阴影被抹平调小。
+    """
+
+    material_ids: list[int] = Field(min_length=1, max_length=20)
+    method: Literal[
+        "esrgan60_l0", "esrgan60", "cugan60_l0", "cugan60", "apisr",
+        "l0_0.001", "l0_0.0005", "all",
+    ] = Field(default="esrgan60_l0", description="去噪方案；all=7 种候选 + 对比图")
+    l0: float = Field(default=0.001, ge=0, le=0.05)
+    device: Literal["auto", "cuda", "cpu", "mps"] = "auto"
+    output_dir: str | None = None
+    add_to_library: bool = True
 
 
 class ToolOutputOut(SchemaBase):

@@ -64,6 +64,9 @@ SETTING_DEFAULTS: dict[str, Any] = {
     "tools.interpolate_bin": None,
     "tools.interpolate_args": "-i {input} -o {output} -m {model}",
     "tools.enhance_model": "balanced",
+    # GPT 二次元图去噪：默认使用 D:/gpt洗图 的独立 venv 与模型，不复制重依赖
+    "tools.anime_denoise_home": "D:/gpt洗图",
+    "tools.anime_denoise_python": None,
     #: 本地 Whisper 模型目录（CTranslate2 格式）。配置后字幕提取完全离线，
     #: 不再尝试联网下载模型；留空则使用缓存目录或按需下载。
     "tools.subtitle_model_dir": None,
@@ -123,6 +126,8 @@ EXISTING_PATH_KEYS = {
     "tools.yt_dlp_path",
     "tools.upscale_bin",
     "tools.interpolate_bin",
+    "tools.anime_denoise_home",
+    "tools.anime_denoise_python",
     "tools.subtitle_model_dir",
     "agent.node_path",
     "agent.npm_path",

@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 from app.core.response import ok
 from app.db.session import get_db
 from app.schemas.tool import (
+    AnimeDenoiseIn,
     CompressIn,
     ConvertIn,
     CropCoverIn,
@@ -18,6 +19,7 @@ from app.schemas.tool import (
     TrimIn,
     UpscaleIn,
 )
+from app.services.anime_denoise_service import AnimeDenoiseService
 from app.services.enhance_service import EnhanceService
 from app.services.tool_service import ToolService
 
@@ -74,6 +76,12 @@ def upscale(payload: UpscaleIn, request: Request, db: Session = Depends(get_db))
 def interpolate(payload: InterpolateIn, request: Request, db: Session = Depends(get_db)) -> dict:
     """运动补偿插帧提升帧率（如 30fps → 60fps）。"""
     return ok(EnhanceService(db).submit_interpolate(payload.model_dump()), request=request)
+
+
+@router.post("/tools/anime-denoise", status_code=202, summary="GPT 二次元图去噪（13.12）")
+def anime_denoise(payload: AnimeDenoiseIn, request: Request, db: Session = Depends(get_db)) -> dict:
+    """调用本机 gpt-anime-denoise 去除 GPT 生图的鱼鳞纹，产出登记为图片素材。"""
+    return ok(AnimeDenoiseService(db).submit(payload.model_dump()), request=request)
 
 
 @router.get("/tools/tasks/{task_id}/output", summary="工具产出信息（13.9）")

@@ -27,6 +27,8 @@ TOOL_KEYS = {
     # 画质增强（13.10 / 13.11）
     "upscale",
     "interpolate",
+    # GPT 二次元图去噪（由 D:\gpt洗图 移植）
+    "anime_denoise",
     # 逐帧工作台（由 D:\拆帧 移植）
     "frame_studio",
 }

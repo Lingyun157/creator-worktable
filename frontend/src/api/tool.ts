@@ -3,6 +3,7 @@
  */
 import { api } from './http'
 import type {
+  AnimeDenoisePayload,
   CompressPayload,
   ConvertPayload,
   CropCoverPayload,
@@ -63,6 +64,10 @@ export const toolApi = {
   /** POST /tools/interpolate 视频补帧（13.11） */
   interpolate: (payload: InterpolatePayload, key?: string) =>
     api.post<ToolSubmitResult>('/tools/interpolate', payload, idem(key)),
+
+  /** POST /tools/anime-denoise GPT 二次元图去噪（13.12） */
+  animeDenoise: (payload: AnimeDenoisePayload, key?: string) =>
+    api.post<ToolSubmitResult>('/tools/anime-denoise', payload, idem(key)),
 
   /** GET /tools/tasks/{task_id}/output 工具产出信息 */
   output: (taskId: string) => api.get<ToolOutputResult>(`/tools/tasks/${taskId}/output`),
