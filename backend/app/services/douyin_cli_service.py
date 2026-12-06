@@ -28,8 +28,8 @@ _QR_TTL = 600
 #: 能力检测结果缓存（秒）。help/version 不联网但每次都要起子进程，无需频繁探测。
 _CAPABILITY_TTL = 3600
 
-#: 要探测的写命令：能力名 -> (命令组, 子命令)。官方规划有这些命令，
-#: 但 Windows v1.0.12 的二进制尚未编译进来，所以必须按实际安装包的 help 判断。
+#: 要探测的写命令：能力名 -> (命令组, 子命令)。官方 v1.0.6 包含这些命令，
+#: 而 v1.0.12 是缩减版；能力以实际安装包的 help 为准，不按版本号猜测。
 _WRITE_COMMANDS: dict[str, tuple[str, str]] = {
     "video_publish": ("video", "publish"),
     "video_upload": ("video", "upload"),
@@ -45,7 +45,7 @@ _cap_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 class DouyinCliService:
-    """只读接入抖音开放 CLI（授权、作品与收藏查询）。"""
+    """接入抖音开放 CLI（授权、查询、投稿与评论互动）。"""
 
     def __init__(self, db) -> None:
         self.settings = SettingsService(db)
@@ -172,8 +172,8 @@ class DouyinCliService:
         """检测本机 CLI 真实命令树，判断是否已开放投稿/评论等写能力。
 
         只执行 `--version` 与 `--help`，不登录、不访问抖音接口、不改变授权状态。
-        官方 Skill 文档中描述的写命令尚未编译进 Windows v1.0.12 的二进制，
-        因此这里以实际安装包的 help 为准，避免文档超前导致误判。
+        官方不同版本的命令树差异很大（v1.0.6 有投稿/评论，v1.0.12 缩减为只读），
+        因此这里以实际安装包的 help 为准，避免按版本号猜测能力。
         """
         exe = str(self.resolve())
         with _cap_lock:
@@ -316,3 +316,202 @@ class DouyinCliService:
         if max_time > 0:
             args += ["--max-time", str(max_time)]
         return self._stringify_large_ints(self._ok_data(self._run(*args, timeout=180)))
+
+    # ------------------------------------------------------------------
+    # 投稿与评论：预览只加 --dry-run；只有用户确认后才传 --yes。
+    # ------------------------------------------------------------------
+
+    _VIDEO_EXTS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".webm"}
+    _IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".webp", ".bmp"}
+    _MAX_VIDEO_BYTES = 2 * 1024**3
+    _MAX_IMAGE_BYTES = 300 * 1024**2
+
+    @classmethod
+    def _local_file(cls, raw: str, kind: str) -> tuple[str, int]:
+        """校验投稿素材：必须是存在的普通文件，类型与大小在允许范围内。"""
+        path = Path(raw).expanduser()
+        if not path.is_absolute():
+            raise AppError(ErrorCode.VALIDATION_ERROR, "素材路径必须是绝对路径")
+        path = path.resolve()
+        if not path.is_file():
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"素材文件不存在：{path.name}")
+        exts = cls._VIDEO_EXTS if kind == "video" else cls._IMAGE_EXTS
+        if path.suffix.lower() not in exts:
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"不支持的素材格式：{path.suffix or '无扩展名'}")
+        size = path.stat().st_size
+        limit = cls._MAX_VIDEO_BYTES if kind == "video" else cls._MAX_IMAGE_BYTES
+        if size == 0 or size > limit:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "素材文件为空或超过大小限制")
+        return str(path), size
+
+    @staticmethod
+    def _numeric_id(raw: str, label: str) -> str:
+        value = str(raw).strip()
+        if not value.isdigit():
+            raise AppError(ErrorCode.VALIDATION_ERROR, f"{label}必须是数字")
+        return value
+
+    @staticmethod
+    def _find_id(data: Any, keys: tuple[str, ...]) -> str:
+        """递归查找 CLI 返回的媒体 / 图片 ID；字段名大小写与嵌套层级不固定。"""
+        if isinstance(data, dict):
+            for key, value in data.items():
+                if any(key.lower() == candidate.lower() for candidate in keys):
+                    if isinstance(value, (str, int)) and not isinstance(value, bool) and str(value).strip():
+                        return str(value).strip()
+            for value in data.values():
+                found = DouyinCliService._find_id(value, keys)
+                if found:
+                    return found
+        elif isinstance(data, list):
+            for item in data:
+                found = DouyinCliService._find_id(item, keys)
+                if found:
+                    return found
+        return ""
+
+    def _require_command(self, group: str, sub: str, label: str) -> None:
+        """执行写命令前确认本机 CLI 真的支持，避免版本回退后误调用。"""
+        caps = self.capabilities()
+        if sub not in caps.get("commands", {}).get(group, []):
+            raise AppError(
+                ErrorCode.TOOL_UNAVAILABLE,
+                f"当前抖音CLI（{caps.get('version', 'unknown')}）不支持{label}，请检查安装版本",
+            )
+
+    def _run_write(self, args: list[str], confirm: bool, timeout: int = 300) -> dict[str, Any]:
+        flags = [*args, "--yes" if confirm else "--dry-run"]
+        return self._stringify_large_ints(self._ok_data(self._run(*flags, timeout=timeout)))
+
+    def video_upload(self, file: str, confirm: bool = False) -> dict[str, Any]:
+        """上传本地视频换取投稿用的加密媒体 ID。"""
+        self._require_command("video", "upload", "视频上传")
+        path, size = self._local_file(file, "video")
+        data = self._run_write(["video", "upload", "--file", path], confirm, timeout=600)
+        data["_preview"] = {"file": path, "size_bytes": size, "confirmed": confirm}
+        return data
+
+    def video_publish(
+        self,
+        *,
+        file: str | None,
+        video_id: str | None,
+        title: str,
+        cover_image: str | None = None,
+        cover_tsp: float | None = None,
+        private_status: int = 0,
+        download_type: int | None = None,
+        confirm: bool = False,
+    ) -> dict[str, Any]:
+        """投稿发布。预览模式不写远端；确认模式逐步上传并在每步失败时停下。"""
+        self._require_command("video", "publish", "投稿发布")
+        clean_title = title.strip()
+        if not clean_title:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "投稿标题不能为空")
+        if not file and not video_id:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "请选择本地视频或填写已上传的媒体 ID")
+        video_path = self._local_file(file, "video")[0] if file else ""
+        cover_path = self._local_file(cover_image, "image")[0] if cover_image else ""
+        if cover_path and cover_tsp is not None:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "自定义封面图片与封面时间点只能选一个")
+
+        preview: dict[str, Any] = {
+            "file": video_path or None,
+            "video_id": str(video_id).strip() if video_id else None,
+            "title": clean_title,
+            "cover_image": cover_path or None,
+            "cover_tsp": cover_tsp,
+            "private_status": private_status,
+            "download_type": download_type,
+            "confirmed": confirm,
+        }
+        if not confirm:
+            args = ["video", "publish", "--dry-run"]
+            if video_path:
+                args += ["--file", video_path]
+            else:
+                args += ["--video-id", preview["video_id"]]
+            args += ["--title", clean_title]
+            data = self._ok_data(self._run(*args, timeout=60))
+            data["_preview"] = preview
+            return data
+
+        # 上传视频与封面都是独立写操作；任一步结果不确定就停止，不自动重试。
+        media_id = str(video_id).strip() if video_id else ""
+        if not media_id:
+            upload = self._ok_data(self._run("video", "upload", "--file", video_path, "--yes", timeout=600))
+            media_id = self._find_id(upload, ("video_id", "VideoId", "media_id", "MediaId"))
+            if not media_id:
+                return {
+                    "ok": False, "stage": "upload", "_preview": preview,
+                    "message": "视频已上传但未返回媒体 ID，请先核对作品列表，不要重复投稿", "data": upload,
+                }
+
+        payload: dict[str, Any] = {
+            "video_id": media_id,
+            "text": clean_title,
+            "private_status": private_status,
+        }
+        if cover_path:
+            cover = self._ok_data(self._run("video", "upload-image", "--file", cover_path, "--yes", timeout=300))
+            image_id = self._find_id(cover, ("image_id", "ImageId"))
+            if not image_id:
+                return {
+                    "ok": False, "stage": "cover", "_preview": preview,
+                    "message": "封面已上传但未返回 image_id，请核对后再投稿", "data": cover,
+                }
+            payload["custom_cover_image_url"] = image_id
+        if cover_tsp is not None:
+            payload["cover_tsp"] = cover_tsp
+        if download_type is not None:
+            payload["download_type"] = download_type
+
+        data = self._ok_data(self._run(
+            "video", "publish", "--data", json.dumps(payload, ensure_ascii=False), "--yes", timeout=300,
+        ))
+        data["_preview"] = preview
+        return self._stringify_large_ints(data)
+
+    def comment_list(
+        self,
+        video_id: str,
+        comment_id: str | None = None,
+        page_size: int = 20,
+        page_token: str = "0",
+    ) -> dict[str, Any]:
+        """查询作品评论；传 comment_id 时查询该评论的回复。"""
+        sub = "reply-list" if comment_id else "list"
+        self._require_command("comment", sub, "评论查询")
+        args = [
+            "comment", sub,
+            "--video-id", self._numeric_id(video_id, "作品 ID"),
+            "--page-size", str(page_size),
+            "--page-token", str(page_token),
+        ]
+        if comment_id:
+            args += ["--comment-id", self._numeric_id(comment_id, "评论 ID")]
+        return self._stringify_large_ints(self._ok_data(self._run(*args, timeout=180)))
+
+    def comment_write(
+        self,
+        *,
+        video_id: str,
+        text: str,
+        comment_id: str | None = None,
+        confirm: bool = False,
+    ) -> dict[str, Any]:
+        """发表一级评论或回复已有评论；预览不发送，确认后才传 --yes。"""
+        sub = "reply" if comment_id else "create"
+        self._require_command("comment", sub, "评论回复" if comment_id else "发表评论")
+        clean = text.strip()
+        if not clean:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "评论内容不能为空")
+        vid = self._numeric_id(video_id, "作品 ID")
+        args = ["comment", sub, "--video-id", vid, "--text", clean]
+        if comment_id:
+            args += ["--comment-id", self._numeric_id(comment_id, "评论 ID")]
+        data = self._run_write(args, confirm, timeout=180)
+        data["_preview"] = {
+            "video_id": vid, "comment_id": comment_id, "text": clean, "confirmed": confirm,
+        }
+        return data
