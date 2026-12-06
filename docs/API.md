@@ -1523,6 +1523,7 @@ GPT 二次元图去噪：调用本机 `D:\gpt洗图` 的独立 venv 与原项目
 
 | 方法与路径 | 说明 | 响应 data |
 |---|---|---|
+| `GET /douyin/capabilities?refresh=false` | 读取本机 CLI 的 `version`/`help` 命令树，判断是否已开放投稿/评论；不登录、不联网，`refresh=true` 跳过 1 小时缓存 | `version`、`groups`、`commands`、`write`、`readonly_only`、`available_extra_groups`、`detected_at` |
 | `GET /douyin/status` | 本地登录状态（不联网、不续期） | `logged_in`、`credential_status`、`expires_at` 等 |
 | `POST /douyin/login/begin` | 非阻塞发码；`status=pending` 时返回一次性 `qr_token` | `ok`、`status`、`qr_token`、`expires_at` |
 | `POST /douyin/login/complete` | 检查一次扫码结果，成功后二维码句柄失效 | `ok`、`status`、`logged_in` |
@@ -1533,6 +1534,8 @@ GPT 二次元图去噪：调用本机 `D:\gpt洗图` 的独立 venv 与原项目
 | `POST /douyin/favorites` | 查询收藏作品，时间参数为 Unix 微秒 | CLI 原始 `data` |
 
 > 接口 `ok=false` 时服务端内容仍在 `data` 中返回，页面据此显示具体原因；不会因超时自动重试写操作。二维码只展示给发起登录的用户，不打印或保存 token。退出授权不会删除已授权期间产生的数据。
+
+> 能力检测以**实际安装包的 help** 为准，不信任官方 Skill 文档里的超前描述。官方宣传的 `video publish/upload`、`comment create/reply` 在 Windows v1.0.12 的二进制中并不存在（版本接口也只返回 1.0.12），所以 `write` 四项目前均为 `false`。官方更新 CLI 后，页面点「重新检测」即可自动识别，无需改动工作台代码；`write` 任一项变为 `true` 时页面会显示「已开放写能力」。
 
 ---
 

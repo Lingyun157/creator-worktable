@@ -9,10 +9,12 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import secrets
 import subprocess
 import threading
 import time
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -23,8 +25,23 @@ from app.services.settings_service import SettingsService
 #: 二维码句柄有效期（秒）。抖音返回的二维码本身有效期更短，这里只做兜底。
 _QR_TTL = 600
 
+#: 能力检测结果缓存（秒）。help/version 不联网但每次都要起子进程，无需频繁探测。
+_CAPABILITY_TTL = 3600
+
+#: 要探测的写命令：能力名 -> (命令组, 子命令)。官方规划有这些命令，
+#: 但 Windows v1.0.12 的二进制尚未编译进来，所以必须按实际安装包的 help 判断。
+_WRITE_COMMANDS: dict[str, tuple[str, str]] = {
+    "video_publish": ("video", "publish"),
+    "video_upload": ("video", "upload"),
+    "comment_create": ("comment", "create"),
+    "comment_reply": ("comment", "reply"),
+}
+_EXTRA_GROUPS = ("comment", "search", "history", "avatar", "high-code-avatar")
+
 _qr_lock = threading.Lock()
 _qr_sessions: dict[str, dict[str, Any]] = {}
+_cap_lock = threading.Lock()
+_cap_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 
 class DouyinCliService:
@@ -107,6 +124,93 @@ class DouyinCliService:
         """保留服务端 `ok=false` 时的原始 data，供页面显示具体原因。"""
         data = payload.get("data")
         return data if isinstance(data, dict) else {"raw": data}
+
+    def _run_text(self, *args: str, timeout: int = 30) -> str:
+        """执行 help/version 这类返回纯文本、不联网的只读命令。"""
+        exe = self.resolve()
+        cmd = [str(exe), *args]
+        kwargs: dict[str, Any] = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=timeout,
+                env=self._env(),
+                **kwargs,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise AppError(ErrorCode.MEDIA_PROCESS_FAILED, f"抖音CLI 命令超时（{timeout}s）") from exc
+        return "\n".join(part for part in (proc.stdout or "", proc.stderr or "") if part)
+
+    @staticmethod
+    def _parse_commands(help_text: str) -> list[str]:
+        """从 cobra 风格 help 的 Available Commands 区块提取子命令名。"""
+        commands: list[str] = []
+        in_block = False
+        for line in help_text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("Available Commands:"):
+                in_block = True
+                continue
+            if not in_block:
+                continue
+            if not stripped:
+                if commands:
+                    break
+                continue
+            parts = stripped.split()
+            if parts and not parts[0].startswith("-"):
+                commands.append(parts[0])
+        return commands
+
+    def capabilities(self, refresh: bool = False) -> dict[str, Any]:
+        """检测本机 CLI 真实命令树，判断是否已开放投稿/评论等写能力。
+
+        只执行 `--version` 与 `--help`，不登录、不访问抖音接口、不改变授权状态。
+        官方 Skill 文档中描述的写命令尚未编译进 Windows v1.0.12 的二进制，
+        因此这里以实际安装包的 help 为准，避免文档超前导致误判。
+        """
+        exe = str(self.resolve())
+        with _cap_lock:
+            cached = _cap_cache.get(exe)
+            if cached and not refresh and time.time() - cached[0] < _CAPABILITY_TTL:
+                return dict(cached[1])
+
+        version_match = re.search(r"\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?", self._run_text("--version"))
+        version = version_match.group(0) if version_match else "unknown"
+        groups = self._parse_commands(self._run_text("--help"))
+
+        commands: dict[str, list[str]] = {}
+        for group in ("video", "comment", "search", "history", "user", *_EXTRA_GROUPS):
+            if group in groups and group not in commands:
+                commands[group] = self._parse_commands(self._run_text(group, "--help"))
+
+        write = {
+            name: sub in commands.get(group, [])
+            for name, (group, sub) in _WRITE_COMMANDS.items()
+        }
+        result: dict[str, Any] = {
+            "version": version,
+            "groups": groups,
+            "commands": commands,
+            "write": write,
+            "readonly_only": not any(write.values()),
+            "available_extra_groups": [group for group in _EXTRA_GROUPS if group in groups],
+            "detected_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+        }
+        with _cap_lock:
+            _cap_cache[exe] = (time.time(), result)
+        return dict(result)
+
+    @staticmethod
+    def clear_capability_cache() -> None:
+        with _cap_lock:
+            _cap_cache.clear()
 
     # ------------------------------------------------------------------
     # 授权

@@ -9,11 +9,14 @@ import { douyinApi } from '@/api'
 import PageHeader from '@/components/PageHeader.vue'
 import EmptyState from '@/components/EmptyState.vue'
 import type {
+  DouyinCapabilities,
   DouyinLoginBegin,
   DouyinResult,
   DouyinStatus,
 } from '@/types/douyin'
 
+const capabilities = ref<DouyinCapabilities | null>(null)
+const loadingCapabilities = ref(false)
 const status = ref<DouyinStatus | null>(null)
 const loadingStatus = ref(false)
 const loggingIn = ref(false)
@@ -28,6 +31,17 @@ const busy = ref(false)
 const videoId = ref<number | null>(null)
 const textResult = ref<DouyinResult | null>(null)
 
+const writeReady = computed(() => capabilities.value?.write && Object.values(capabilities.value.write).some(Boolean))
+const missingCaps = computed(() => {
+  const write = capabilities.value?.write
+  if (!write) return []
+  return [
+    !write.video_publish && '投稿发布',
+    !write.video_upload && '视频上传',
+    !write.comment_create && '发表评论',
+    !write.comment_reply && '回复评论',
+  ].filter((item): item is string => Boolean(item))
+})
 const loggedIn = computed(() => Boolean(status.value?.logged_in))
 const statusLabel = computed(() => {
   if (loadingStatus.value) return '正在检查…'
@@ -87,6 +101,17 @@ const listRows = computed(() =>
 const extractedText = computed(() =>
   textResult.value ? pick(textResult.value as Record<string, unknown>, ['high_quality_text', 'text', 'content']) : '',
 )
+
+async function loadCapabilities(refresh = false) {
+  loadingCapabilities.value = true
+  try {
+    capabilities.value = await douyinApi.capabilities(refresh)
+  } catch {
+    capabilities.value = null
+  } finally {
+    loadingCapabilities.value = false
+  }
+}
 
 async function loadStatus() {
   loadingStatus.value = true
@@ -196,7 +221,10 @@ async function loadText() {
   }
 }
 
-onMounted(loadStatus)
+onMounted(() => {
+  void loadCapabilities()
+  void loadStatus()
+})
 </script>
 
 <template>
@@ -225,6 +253,29 @@ onMounted(loadStatus)
         本页只做查询，不发布、不评论、不发送消息；请勿把二维码分享给他人，可在抖音「设置 → 授权管理」随时撤回授权。
       </span>
     </el-alert>
+
+    <section class="dy-card wt-card dy-cap">
+      <div class="dy-cap__head">
+        <div class="dy-cap__title">
+          <h2>CLI 能力检测</h2>
+          <p class="text-muted">
+            本机版本 {{ capabilities?.version || '检测中…' }}
+            <span v-if="capabilities?.detected_at"> · 检测于 {{ capabilities.detected_at }}</span>
+          </p>
+        </div>
+        <span class="dy-cap__tag" :class="writeReady ? 'is-ready' : 'is-readonly'">
+          {{ loadingCapabilities ? '检测中…' : writeReady ? '已开放写能力' : '当前只读' }}
+        </span>
+        <el-button size="small" :loading="loadingCapabilities" @click="loadCapabilities(true)">重新检测</el-button>
+      </div>
+      <p v-if="writeReady" class="dy-cap__hint is-ready">
+        检测到投稿与评论命令，说明官方 CLI 已更新；工作台可据此解锁发布与评论回复。
+      </p>
+      <p v-else class="dy-cap__hint">
+        当前安装包没有投稿与评论命令，因此本页只做查询。官方 CLI 更新后点「重新检测」即可自动识别，无需改动工作台代码。
+        <span v-if="missingCaps.length">当前缺失：{{ missingCaps.join('、') }}。</span>
+      </p>
+    </section>
 
     <section v-if="!loggedIn" class="dy-card wt-card dy-login">
       <div class="dy-login__text">
@@ -331,6 +382,47 @@ onMounted(loadStatus)
 
 .dy-card {
   padding: var(--sp-5);
+}
+
+.dy-cap__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--sp-3);
+}
+
+.dy-cap__title {
+  flex: 1;
+  min-width: 0;
+}
+
+.dy-cap__title h2 {
+  margin: 0 0 var(--sp-1);
+  font-size: var(--fs-lg, 18px);
+}
+
+.dy-cap__tag {
+  padding: 2px 10px;
+  border-radius: var(--r-full, 999px);
+  font-size: var(--fs-xs, 12px);
+  color: var(--text-muted);
+  background: var(--bg-sunken);
+}
+
+.dy-cap__tag.is-ready {
+  color: var(--success, #2e7d32);
+  background: var(--success-fade, rgba(46, 125, 50, 0.12));
+}
+
+.dy-cap__hint {
+  margin: var(--sp-3) 0 0;
+  font-size: var(--fs-sm, 13px);
+  line-height: 1.7;
+  color: var(--text-muted);
+}
+
+.dy-cap__hint.is-ready {
+  color: var(--success, #2e7d32);
 }
 
 .dy-login {

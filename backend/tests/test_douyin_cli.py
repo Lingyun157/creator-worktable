@@ -118,3 +118,121 @@ def test_tool_card_includes_douyin_cli(client):
     assert card["group"] == "efficiency"
     assert card["endpoint"] == "/api/v1/douyin"
     assert card["available"] == (not card["missing_deps"])
+
+
+# ----------------------------------------------------------------------
+# 能力检测：按实际安装包的 help 判断写命令，不信任超前文档
+# ----------------------------------------------------------------------
+
+_READONLY_HELP = {
+    ("--version",): "douyin-open-cli version 1.0.12",
+    ("--help",): """Available Commands:
+  auth        登录、授权状态与退出
+  help        Help about any command
+  self        检查版本更新与升级
+  user        查询收藏作品
+  video       查询作品与文本
+
+Flags:
+  -h, --help   help
+""",
+    ("video", "--help"): """Available Commands:
+  list   查询作品
+  text   提取文案
+
+Flags:
+  -h, --help   help
+""",
+}
+
+_WRITABLE_HELP = {
+    ("--version",): "douyin-open-cli version 1.1.0",
+    ("--help",): """Available Commands:
+  auth       登录
+  comment    发表与回复评论
+  help       Help
+  user       资料
+  video      作品与投稿
+
+Flags:
+  -h, --help   help
+""",
+    ("video", "--help"): """Available Commands:
+  list       查询作品
+  publish    投稿发布
+  upload     上传视频
+""",
+    ("comment", "--help"): """Available Commands:
+  create     发表评论
+  list       查询评论
+  reply      回复评论
+""",
+}
+
+
+def _fake_help(monkeypatch, table: dict[tuple[str, ...], str]) -> list[tuple[str, ...]]:
+    calls: list[tuple[str, ...]] = []
+    monkeypatch.setattr(
+        DouyinCliService, "resolve", lambda self: Path("D:/fake/douyin-open-cli.exe")
+    )
+
+    def run_text(self, *args: str, timeout: int = 30) -> str:
+        calls.append(args)
+        return table.get(args, "")
+
+    monkeypatch.setattr(DouyinCliService, "_run_text", run_text)
+    return calls
+
+
+def test_capabilities_readonly_1_0_12(monkeypatch):
+    DouyinCliService.clear_capability_cache()
+    _fake_help(monkeypatch, _READONLY_HELP)
+    data = _service().capabilities(refresh=True)
+
+    assert data["version"] == "1.0.12"
+    assert data["groups"] == ["auth", "help", "self", "user", "video"]
+    assert data["readonly_only"] is True
+    assert data["write"] == {
+        "video_publish": False,
+        "video_upload": False,
+        "comment_create": False,
+        "comment_reply": False,
+    }
+    assert data["available_extra_groups"] == []
+
+
+def test_capabilities_detects_write_commands_after_upgrade(monkeypatch):
+    DouyinCliService.clear_capability_cache()
+    _fake_help(monkeypatch, _WRITABLE_HELP)
+    data = _service().capabilities(refresh=True)
+
+    assert data["version"] == "1.1.0"
+    assert data["readonly_only"] is False
+    assert data["write"]["video_publish"] is True
+    assert data["write"]["video_upload"] is True
+    assert data["write"]["comment_create"] is True
+    assert data["write"]["comment_reply"] is True
+    assert "comment" in data["available_extra_groups"]
+
+
+def test_capabilities_cache_and_refresh(monkeypatch):
+    DouyinCliService.clear_capability_cache()
+    calls = _fake_help(monkeypatch, _READONLY_HELP)
+    service = _service()
+
+    service.capabilities()
+    first = len(calls)
+    service.capabilities()
+    assert len(calls) == first
+
+    service.capabilities(refresh=True)
+    assert len(calls) > first
+
+
+def test_api_capabilities(client, monkeypatch):
+    DouyinCliService.clear_capability_cache()
+    _fake_help(monkeypatch, _READONLY_HELP)
+    data = unwrap(client.get("/api/v1/douyin/capabilities"))
+    assert data["version"] == "1.0.12"
+    assert data["readonly_only"] is True
+    assert "write" in data

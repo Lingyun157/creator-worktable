@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import FileResponse
 from sqlalchemy.orm import Session
 
@@ -16,6 +16,15 @@ router = APIRouter(tags=["抖音CLI"])
 
 def _service(db: Session) -> DouyinCliService:
     return DouyinCliService(db)
+
+
+@router.get("/douyin/capabilities", summary="抖音CLI 能力检测（是否支持投稿/评论）")
+def capabilities(
+    request: Request,
+    refresh: bool = Query(False, description="跳过缓存重新检测本机 CLI 命令树"),
+    db: Session = Depends(get_db),
+) -> dict:
+    return ok(_service(db).capabilities(refresh=refresh), request=request)
 
 
 @router.get("/douyin/status", summary="抖音CLI 登录状态")
