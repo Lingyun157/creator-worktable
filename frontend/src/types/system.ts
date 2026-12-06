@@ -144,6 +144,8 @@ export interface AppSettings {
   'library.auto_scan_on_start': boolean
   'tools.ffmpeg_path': string | null
   'tools.yt_dlp_path': string | null
+  /** 抖音开放 CLI 可执行文件；留空回退到 D:/douyin-open-cli/bin/douyin-open-cli.exe */
+  'tools.douyin_cli_path': string | null
   'tools.output_dir': string
   'tools.hardware_accel': boolean
   'tools.subtitle_model': string

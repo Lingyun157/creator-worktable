@@ -1517,6 +1517,23 @@ GPT 二次元图去噪：调用本机 `D:\gpt洗图` 的独立 venv 与原项目
 
 > `method=all` 会生成 7 种候选与一张原尺寸对比图；登记的是对比图，候选 PNG 放在同目录的「<素材名>_去噪候选」子文件夹。输出尺寸与输入一致。外部项目缺失时工具卡片显示不可用，提交返回 `50001`。任务类型 `anime_denoise` 支持暂停/取消与进度上报。
 
+### 13.13 抖音开放 CLI（只读）
+
+抖音开放平台官方 CLI 的本地封装，安装位置由设置项 `tools.douyin_cli_path` 指定（默认 `D:/douyin-open-cli/bin/douyin-open-cli.exe`），配置目录固定为 `D:/douyin-open-cli/config`。当前 CLI 版本为 1.0.12，**仅支持授权与查询，不支持发布/评论等写操作**。前端入口为创作工具卡片 → `/tools/douyin`。
+
+| 方法与路径 | 说明 | 响应 data |
+|---|---|---|
+| `GET /douyin/status` | 本地登录状态（不联网、不续期） | `logged_in`、`credential_status`、`expires_at` 等 |
+| `POST /douyin/login/begin` | 非阻塞发码；`status=pending` 时返回一次性 `qr_token` | `ok`、`status`、`qr_token`、`expires_at` |
+| `POST /douyin/login/complete` | 检查一次扫码结果，成功后二维码句柄失效 | `ok`、`status`、`logged_in` |
+| `GET /douyin/login/qr/{token}` | 返回本次二维码 PNG（`Cache-Control: no-store`），句柄 10 分钟有效 | 图片流 |
+| `POST /douyin/logout` | 删除本地登录态，需用户明确确认后调用 | `{ ok }` |
+| `POST /douyin/videos/list` | 查询自己的作品，`count` 1~30，`min_time`/`max_time` 为 Unix 毫秒 | CLI 原始 `data` |
+| `POST /douyin/videos/text` | 按 `video_id` 提取口播文案 | CLI 原始 `data` |
+| `POST /douyin/favorites` | 查询收藏作品，时间参数为 Unix 微秒 | CLI 原始 `data` |
+
+> 接口 `ok=false` 时服务端内容仍在 `data` 中返回，页面据此显示具体原因；不会因超时自动重试写操作。二维码只展示给发起登录的用户，不打印或保存 token。退出授权不会删除已授权期间产生的数据。
+
 ---
 
 ## 十四、备份 Backups

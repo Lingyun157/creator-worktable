@@ -50,6 +50,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: '帧工坊', icon: 'Film', order: 4.1, nav: false },
   },
   {
+    path: '/tools/douyin',
+    name: 'douyin-cli',
+    component: () => import('@/views/DouyinCliView.vue'),
+    meta: { title: '抖音CLI', icon: 'VideoCamera', order: 4.2, nav: false },
+  },
+  {
     path: '/agent',
     name: 'agent',
     component: () => import('@/views/AgentView.vue'),

@@ -113,6 +113,11 @@ function openTool(tool: ToolInfo) {
     void router.push('/tools/frames')
     return
   }
+  // 抖音CLI 是账号授权 + 查询工作台，单独占一个页面
+  if (tool.key === 'douyin_cli') {
+    void router.push('/tools/douyin')
+    return
+  }
   activeTool.value = tool
   dialogVisible.value = true
 }

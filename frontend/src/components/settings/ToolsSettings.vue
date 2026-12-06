@@ -20,7 +20,9 @@ const settingStore = useSettingStore()
 const detecting = ref(false)
 
 /** 可空路径项：留空写回 null 表示自动探测 PATH */
-function nullable(key: 'tools.ffmpeg_path' | 'tools.yt_dlp_path') {
+function nullable(
+  key: 'tools.ffmpeg_path' | 'tools.yt_dlp_path' | 'tools.douyin_cli_path',
+) {
   return computed<string>({
     get: () => (props.model[key] as string | null) ?? '',
     set: (v: string) => {
@@ -31,6 +33,7 @@ function nullable(key: 'tools.ffmpeg_path' | 'tools.yt_dlp_path') {
 
 const ffmpegPath = nullable('tools.ffmpeg_path')
 const ytDlpPath = nullable('tools.yt_dlp_path')
+const douyinCliPath = nullable('tools.douyin_cli_path')
 
 const subtitleModels = [
   { value: 'tiny', label: 'tiny（最快，精度最低）' },
@@ -137,6 +140,15 @@ onMounted(() => {
           mode="file"
           :disabled="disabled"
           placeholder="留空自动探测 PATH，例如 D:\tools\yt-dlp.exe"
+        />
+      </SettingField>
+
+      <SettingField label="抖音CLI 路径" hint="抖音开放平台官方 CLI；默认装在 D:\douyin-open-cli，不加入系统 PATH 也可使用。">
+        <PathInput
+          v-model="douyinCliPath"
+          mode="file"
+          :disabled="disabled"
+          placeholder="D:\douyin-open-cli\bin\douyin-open-cli.exe"
         />
       </SettingField>
 

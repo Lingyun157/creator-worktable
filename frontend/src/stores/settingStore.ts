@@ -45,6 +45,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   'library.auto_scan_on_start': false,
   'tools.ffmpeg_path': null,
   'tools.yt_dlp_path': null,
+  'tools.douyin_cli_path': 'D:/douyin-open-cli/bin/douyin-open-cli.exe',
   'tools.output_dir': '',
   'tools.hardware_accel': false,
   'tools.subtitle_model': 'base',

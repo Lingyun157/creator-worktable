@@ -11,6 +11,7 @@ from app.api.v1 import (
     agent,
     backups,
     categories,
+    douyin,
     downloads,
     frames,
     materials,
@@ -45,6 +46,8 @@ api_router.include_router(tags.router)
 # 创作工具（含帧工坊）
 api_router.include_router(tools.router)
 api_router.include_router(frames.router)
+# 抖音开放 CLI（只读查询与扫码授权）
+api_router.include_router(douyin.router)
 # 统一拖放上传暂存区
 api_router.include_router(uploads.router)
 # AI 智能成片

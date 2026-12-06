@@ -16,6 +16,7 @@ from app.core.errors import AppError, material_not_found, validation_error
 from app.db.models import Material
 from app.services import media as media_service
 from app.services.anime_denoise_service import AnimeDenoiseService
+from app.services.douyin_cli_service import DouyinCliService
 from app.services.material_service import MaterialService
 from app.services.settings_service import SettingsService
 from app.services.task_service import TaskService
@@ -52,6 +53,7 @@ class ToolService:
             "Pillow": _has_module("PIL"),
             "faster-whisper": _has_module("faster_whisper"),
             "anime_denoise": AnimeDenoiseService(self.db).resolve() is not None,
+            "douyin_cli": DouyinCliService(self.db).available(),
         }
 
     def list_tools(self) -> dict[str, Any]:
@@ -146,6 +148,15 @@ class ToolService:
                 "group": "enhance",
                 "requires": ["anime_denoise"],
                 "endpoint": "/api/v1/tools/anime-denoise",
+            },
+            {
+                "key": "douyin_cli",
+                "name": "抖音CLI · 账号与作品",
+                "description": "扫码授权后查询自己的作品、口播文案与收藏，数据来自抖音开放平台官方接口",
+                "icon": "video",
+                "group": "efficiency",
+                "requires": ["douyin_cli"],
+                "endpoint": "/api/v1/douyin",
             },
             {
                 "key": "frame_studio",

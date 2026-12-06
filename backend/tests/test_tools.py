@@ -29,6 +29,8 @@ TOOL_KEYS = {
     "interpolate",
     # GPT 二次元图去噪（由 D:\gpt洗图 移植）
     "anime_denoise",
+    # 抖音开放 CLI（只读查询）
+    "douyin_cli",
     # 逐帧工作台（由 D:\拆帧 移植）
     "frame_studio",
 }
