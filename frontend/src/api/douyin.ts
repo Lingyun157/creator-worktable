@@ -18,6 +18,6 @@ export const douyinApi = {
   logout: () => api.post<{ ok: boolean }>('/douyin/logout'),
   qrUrl: (token: string) => apiUrl(`/douyin/login/qr/${encodeURIComponent(token)}`),
   videoList: (params: DouyinListParams) => api.post<DouyinResult>('/douyin/videos/list', params),
-  videoText: (video_id: number) => api.post<DouyinResult>('/douyin/videos/text', { video_id }),
+  videoText: (video_id: string) => api.post<DouyinResult>('/douyin/videos/text', { video_id }),
   favorites: (params: DouyinListParams) => api.post<DouyinResult>('/douyin/favorites', params),
 }

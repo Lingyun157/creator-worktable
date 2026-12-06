@@ -18,9 +18,13 @@ class VideoListIn(SchemaBase):
 
 
 class VideoTextIn(SchemaBase):
-    """POST /api/v1/douyin/videos/text：按作品 ID 提取口播文案。"""
+    """POST /api/v1/douyin/videos/text：按作品 ID 提取口播文案。
 
-    video_id: int = Field(gt=0)
+    抖音作品 ID 是 19 位整数，前端 JS 的 Number 无法精确表示，
+    因此接口按字符串接收，再由后端转换后传给 CLI。
+    """
+
+    video_id: str = Field(min_length=1)
 
 
 class FavoritesIn(SchemaBase):

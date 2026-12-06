@@ -28,7 +28,7 @@ const activeTab = ref<'videos' | 'favorites' | 'text'>('videos')
 const count = ref(20)
 const result = ref<DouyinResult | null>(null)
 const busy = ref(false)
-const videoId = ref<number | null>(null)
+const videoId = ref('')
 const textResult = ref<DouyinResult | null>(null)
 
 const writeReady = computed(() => capabilities.value?.write && Object.values(capabilities.value.write).some(Boolean))
@@ -78,6 +78,40 @@ function findArray(value: unknown, depth = 0): Record<string, unknown>[] {
   return []
 }
 
+/** 按点路径取值，路径段大小写不敏感；CLI 返回的是 PascalCase 嵌套结构。 */
+function deepPick(row: unknown, paths: string[]): string {
+  for (const path of paths) {
+    let current: unknown = row
+    let found = true
+    for (const segment of path.split('.')) {
+      if (!current || typeof current !== 'object') {
+        found = false
+        break
+      }
+      const object = current as Record<string, unknown>
+      const key = Object.keys(object).find((candidate) => candidate.toLowerCase() === segment.toLowerCase())
+      if (!key) {
+        found = false
+        break
+      }
+      current = object[key]
+    }
+    if (found && current !== undefined && current !== null && current !== '') return String(current)
+  }
+  return ''
+}
+
+/** CLI 时间单位不统一：作品列表是 Unix 秒，收藏列表是微秒，这里自适应显示。 */
+function formatTime(raw: string): string {
+  if (!raw) return ''
+  const value = Number(raw)
+  if (!Number.isFinite(value) || value <= 0) return raw
+  const ms = value < 1e11 ? value * 1000 : value < 1e14 ? value : Math.floor(value / 1000)
+  const date = new Date(ms)
+  if (Number.isNaN(date.getTime())) return raw
+  return date.toLocaleString('zh-CN', { hour12: false })
+}
+
 /** 接口在 ok=false 时仍会把服务端内容放进 data，这里保留原因提示。 */
 function resultError(data: DouyinResult | null): string {
   if (!data) return ''
@@ -90,12 +124,23 @@ function resultError(data: DouyinResult | null): string {
 }
 
 const listRows = computed(() =>
-  findArray(result.value).map((item, index) => ({
-    key: pick(item, ['aweme_id', 'item_id', 'id']) || String(index),
-    title: pick(item, ['title', 'desc', 'description', 'text']) || '（无标题）',
-    id: pick(item, ['aweme_id', 'item_id', 'id']),
-    time: pick(item, ['create_time', 'createTime']),
-  })),
+  findArray(result.value).map((item, index) => {
+    const id = deepPick(item, ['ItemInfo.BaseInfo.Id', 'aweme_id', 'item_id', 'id'])
+    return {
+      key: id || String(index),
+      title: deepPick(item, [
+        'ItemInfo.BaseInfo.ItemTitle',
+        'ItemInfo.BaseInfo.Desc',
+        'ItemInfo.BaseInfo.Caption',
+        'title',
+        'desc',
+        'description',
+        'text',
+      ]) || '（无标题）',
+      id,
+      time: formatTime(deepPick(item, ['ItemInfo.BaseInfo.CreateTime', 'create_time', 'createTime'])),
+    }
+  }),
 )
 
 const extractedText = computed(() =>
@@ -205,13 +250,14 @@ async function loadList(kind: 'videos' | 'favorites') {
 }
 
 async function loadText() {
-  if (!videoId.value || videoId.value <= 0) {
-    ElMessage.warning('请先填写作品 ID')
+  const id = videoId.value.trim()
+  if (!/^\d+$/.test(id)) {
+    ElMessage.warning('请填写正确的数字作品 ID')
     return
   }
   busy.value = true
   try {
-    textResult.value = await douyinApi.videoText(videoId.value)
+    textResult.value = await douyinApi.videoText(id)
     const error = resultError(textResult.value)
     if (error) ElMessage.warning(error)
   } catch {
@@ -313,7 +359,7 @@ onMounted(() => {
                 <strong>{{ row.title }}</strong>
                 <code v-if="row.id">{{ row.id }}</code>
               </div>
-              <p v-if="row.time" class="text-xs text-muted">发布时间：{{ row.time }}</p>
+              <p v-if="row.time" class="text-xs text-muted">作品时间：{{ row.time }}</p>
             </article>
           </div>
           <EmptyState v-else title="还没有查询结果" description="点击「查询作品」拉取最近的作品列表。" size="small" />
@@ -331,7 +377,7 @@ onMounted(() => {
                 <strong>{{ row.title }}</strong>
                 <code v-if="row.id">{{ row.id }}</code>
               </div>
-              <p v-if="row.time" class="text-xs text-muted">收藏时间：{{ row.time }}</p>
+              <p v-if="row.time" class="text-xs text-muted">作品时间：{{ row.time }}</p>
             </article>
           </div>
           <EmptyState v-else title="还没有查询结果" description="点击「查询收藏」拉取最近的收藏列表。" size="small" />
@@ -339,9 +385,9 @@ onMounted(() => {
 
         <el-tab-pane label="作品文案" name="text">
           <div class="dy-toolbar">
-            <el-input-number v-model="videoId" :min="1" controls-position="right" placeholder="作品 ID" />
+            <el-input v-model="videoId" placeholder="作品 ID" clearable style="width: 240px" />
             <el-button type="primary" :loading="busy" @click="loadText">提取文案</el-button>
-            <span class="text-xs text-muted">作品 ID 来自上方列表或抖音分享链接</span>
+            <span class="text-xs text-muted">作品 ID 为 19 位数字，可从上方列表复制</span>
           </div>
           <div v-if="extractedText" class="dy-text wt-card">
             <pre>{{ extractedText }}</pre>

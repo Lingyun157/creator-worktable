@@ -282,16 +282,32 @@ class DouyinCliService:
     # 查询
     # ------------------------------------------------------------------
 
+    @staticmethod
+    def _stringify_large_ints(value: Any) -> Any:
+        """把超过 JS 安全整数范围的 ID 转成字符串，避免前端丢精度。"""
+        if isinstance(value, int) and not isinstance(value, bool) and abs(value) > 2**53:
+            return str(value)
+        if isinstance(value, dict):
+            return {key: DouyinCliService._stringify_large_ints(item) for key, item in value.items()}
+        if isinstance(value, list):
+            return [DouyinCliService._stringify_large_ints(item) for item in value]
+        return value
+
     def video_list(self, count: int, min_time: int = 0, max_time: int = 0) -> dict[str, Any]:
         args = ["video", "list", "--count", str(count)]
         if min_time > 0:
             args += ["--min-time", str(min_time)]
         if max_time > 0:
             args += ["--max-time", str(max_time)]
-        return self._ok_data(self._run(*args, timeout=180))
+        return self._stringify_large_ints(self._ok_data(self._run(*args, timeout=180)))
 
-    def video_text(self, video_id: int) -> dict[str, Any]:
-        return self._ok_data(self._run("video", "text", "--video-id", str(video_id), timeout=180))
+    def video_text(self, video_id: str) -> dict[str, Any]:
+        # 19 位 ID 由前端以字符串传入，这里校验为纯数字后原样交给 CLI。
+        try:
+            normalized = str(int(str(video_id).strip()))
+        except (TypeError, ValueError) as exc:
+            raise AppError(ErrorCode.VALIDATION_ERROR, "作品 ID 必须是数字") from exc
+        return self._ok_data(self._run("video", "text", "--video-id", normalized, timeout=180))
 
     def favorites(self, count: int, min_time: int = 0, max_time: int = 0) -> dict[str, Any]:
         args = ["user", "favorites", "--count", str(count)]
@@ -299,4 +315,4 @@ class DouyinCliService:
             args += ["--min-time", str(min_time)]
         if max_time > 0:
             args += ["--max-time", str(max_time)]
-        return self._ok_data(self._run(*args, timeout=180))
+        return self._stringify_large_ints(self._ok_data(self._run(*args, timeout=180)))

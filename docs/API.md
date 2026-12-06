@@ -1530,10 +1530,12 @@ GPT 二次元图去噪：调用本机 `D:\gpt洗图` 的独立 venv 与原项目
 | `GET /douyin/login/qr/{token}` | 返回本次二维码 PNG（`Cache-Control: no-store`），句柄 10 分钟有效 | 图片流 |
 | `POST /douyin/logout` | 删除本地登录态，需用户明确确认后调用 | `{ ok }` |
 | `POST /douyin/videos/list` | 查询自己的作品，`count` 1~30，`min_time`/`max_time` 为 Unix 毫秒 | CLI 原始 `data` |
-| `POST /douyin/videos/text` | 按 `video_id` 提取口播文案 | CLI 原始 `data` |
+| `POST /douyin/videos/text` | 按 `video_id` 提取口播文案；ID 是 19 位数字，须以**字符串**传入（JS Number 会丢精度） | CLI 原始 `data` |
 | `POST /douyin/favorites` | 查询收藏作品，时间参数为 Unix 微秒 | CLI 原始 `data` |
 
 > 接口 `ok=false` 时服务端内容仍在 `data` 中返回，页面据此显示具体原因；不会因超时自动重试写操作。二维码只展示给发起登录的用户，不打印或保存 token。退出授权不会删除已授权期间产生的数据。
+
+> 作品列表、收藏列表的作品 ID 是 19 位整数，后端在返回前统一转为字符串，前端按字符串展示与提交，避免 JS Number 精度丢失导致文案查询失败。`video text` 的 `video_id` 因此是 string 而非 int。
 
 > 能力检测以**实际安装包的 help** 为准，不信任官方 Skill 文档里的超前描述。官方宣传的 `video publish/upload`、`comment create/reply` 在 Windows v1.0.12 的二进制中并不存在（版本接口也只返回 1.0.12），所以 `write` 四项目前均为 `false`。官方更新 CLI 后，页面点「重新检测」即可自动识别，无需改动工作台代码；`write` 任一项变为 `true` 时页面会显示「已开放写能力」。
 

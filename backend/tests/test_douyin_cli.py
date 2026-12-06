@@ -50,7 +50,7 @@ def test_status_and_query_commands(monkeypatch):
     service.video_list(10, min_time=1000, max_time=2000)
     assert calls[-1] == ("video", "list", "--count", "10", "--min-time", "1000", "--max-time", "2000")
 
-    service.video_text(123)
+    service.video_text("123")
     assert calls[-1] == ("video", "text", "--video-id", "123")
 
     service.favorites(5)
@@ -236,3 +236,38 @@ def test_api_capabilities(client, monkeypatch):
     assert data["version"] == "1.0.12"
     assert data["readonly_only"] is True
     assert "write" in data
+
+
+# ----------------------------------------------------------------------
+# 19 位作品 ID：必须按字符串透传，避免前端 JS 丢精度
+# ----------------------------------------------------------------------
+
+_BIG_ID = 7708382086571855139
+
+
+def test_large_ids_are_stringified_in_lists(monkeypatch):
+    payload = {
+        "ok": True,
+        "data": {"data": {"AwemeList": [{"ItemInfo": {"BaseInfo": {"Id": _BIG_ID}}}]}},
+    }
+    _fake_run(monkeypatch, payload)
+    service = _service()
+
+    data = service.video_list(5)
+    assert data["data"]["AwemeList"][0]["ItemInfo"]["BaseInfo"]["Id"] == str(_BIG_ID)
+
+    data = service.favorites(5)
+    assert data["data"]["AwemeList"][0]["ItemInfo"]["BaseInfo"]["Id"] == str(_BIG_ID)
+
+
+def test_video_text_keeps_full_string_id(monkeypatch):
+    calls = _fake_run(monkeypatch, {"ok": True, "data": {}})
+    _service().video_text(str(_BIG_ID))
+    assert calls[-1] == ("video", "text", "--video-id", str(_BIG_ID))
+
+
+def test_api_video_text_accepts_string_id(client, monkeypatch):
+    calls = _fake_run(monkeypatch, {"ok": True, "data": {"data": {"high_quality_text": "hello"}}})
+    data = unwrap(client.post("/api/v1/douyin/videos/text", json={"video_id": str(_BIG_ID)}))
+    assert data["data"]["high_quality_text"] == "hello"
+    assert calls[-1][-1] == str(_BIG_ID)
