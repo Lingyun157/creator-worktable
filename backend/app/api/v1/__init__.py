@@ -11,6 +11,7 @@ from app.api.v1 import (
     agent,
     backups,
     categories,
+    dataset,
     douyin,
     downloads,
     frames,
@@ -40,6 +41,8 @@ api_router.include_router(downloads.router)
 api_router.include_router(tasks.router)
 # 素材库与查重
 api_router.include_router(materials.router)
+# 数据集管理与评测支撑（FR-03 / FR-13）
+api_router.include_router(dataset.router)
 # 分类 / 标签
 api_router.include_router(categories.router)
 api_router.include_router(tags.router)

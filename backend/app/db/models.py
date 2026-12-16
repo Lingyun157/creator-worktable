@@ -270,6 +270,57 @@ class ActivityLog(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
 
 
+class Dataset(Base):
+    """数据集：素材—标签—来源三元组的集合，支持固定种子划分与版本管理。
+
+    对应 PRD V1.1 的 Dataset 实体与 FR-03 / FR-13。
+    """
+
+    __tablename__ = "datasets"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(120), nullable=False, index=True)
+    description: Mapped[str] = mapped_column(Text, default="")
+    domain: Mapped[str] = mapped_column(String(40), default="general", index=True)
+    version: Mapped[str] = mapped_column(String(30), default="v1")
+    split_seed: Mapped[int] = mapped_column(Integer, default=42)
+    train_ratio: Mapped[float] = mapped_column(Float, default=0.8)
+    export_dir: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime, default=_now, onupdate=_now)
+
+    samples: Mapped[list["DatasetSample"]] = relationship(
+        "DatasetSample", back_populates="dataset", cascade="all, delete-orphan", lazy="selectin"
+    )
+
+
+class DatasetSample(Base):
+    """数据集样本：一条素材 + 领域标签 + 来源血缘 + 划分结果。"""
+
+    __tablename__ = "dataset_samples"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dataset_id: Mapped[int] = mapped_column(
+        ForeignKey("datasets.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    material_id: Mapped[int | None] = mapped_column(
+        ForeignKey("materials.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    file_path: Mapped[str] = mapped_column(Text, nullable=False)
+    media_type: Mapped[str] = mapped_column(String(20), default="image")
+    domain: Mapped[str] = mapped_column(String(40), default="", index=True)
+    labels: Mapped[str] = mapped_column(Text, default="[]")  # JSON 数组
+    confidence: Mapped[float] = mapped_column(Float, default=1.0)
+    label_source: Mapped[str] = mapped_column(String(20), default="manual")  # auto / manual
+    source_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    source_type: Mapped[str] = mapped_column(String(30), default="local")  # 采集来源与授权类型
+    split: Mapped[str] = mapped_column(String(10), default="unassigned", index=True)  # train / test / unassigned
+    note: Mapped[str] = mapped_column(Text, default="")
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+
+    dataset: Mapped["Dataset"] = relationship("Dataset", back_populates="samples")
+
+
 __all__ = [
     "Base",
     "material_tags",
@@ -281,5 +332,7 @@ __all__ = [
     "Backup",
     "Setting",
     "ActivityLog",
+    "Dataset",
+    "DatasetSample",
     "func",
 ]
