@@ -17,6 +17,7 @@ from app.api.v1 import (
     downloads,
     frames,
     materials,
+    mcp_skill,
     music,
     parse,
     settings,
@@ -56,6 +57,8 @@ api_router.include_router(frames.router)
 api_router.include_router(douyin.router)
 # 统一拖放上传暂存区
 api_router.include_router(uploads.router)
+# MCP Server 与 Skill 注册表（FR-04 / FR-05）
+api_router.include_router(mcp_skill.router)
 # AI 智能成片
 api_router.include_router(agent.router)
 # 备份
