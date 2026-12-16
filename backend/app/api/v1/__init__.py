@@ -14,6 +14,7 @@ from app.api.v1 import (
     classification,
     dataset,
     douyin,
+    instruction_dataset,
     downloads,
     frames,
     materials,
@@ -48,6 +49,8 @@ api_router.include_router(materials.router)
 api_router.include_router(dataset.router)
 # 视频智能标注与分类（FR-02）
 api_router.include_router(classification.router)
+# 指令数据集（LoRA 微调数据源）
+api_router.include_router(instruction_dataset.router)
 # 分类 / 标签
 api_router.include_router(categories.router)
 api_router.include_router(tags.router)
