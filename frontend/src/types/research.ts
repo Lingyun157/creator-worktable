@@ -113,3 +113,43 @@ export interface PublishRecord {
   log: Array<Record<string, unknown>>
   created_at: string | null
 }
+
+/** 指令数据集：LoRA 微调的 Alpaca 三元组数据源。 */
+export interface InstructionDataset {
+  name: string
+  domain: string
+  description: string
+  split_seed: number
+  train_ratio: number
+  count: number
+  domains: Record<string, number>
+}
+
+export interface LoraEnvironment {
+  ready: boolean
+  missing: string[]
+  cuda_available: boolean
+  gpu: string
+  vram_gb: number
+  torch_version: string
+  reasons: string[]
+  install_hint: string
+}
+
+export interface LoraPreview {
+  environment: LoraEnvironment
+  command_text: string
+  output_dir: string
+  can_run: boolean
+}
+
+export interface LoraEval {
+  dataset: string
+  baseline_model: string
+  tuned_model: string
+  task: string
+  baseline_score: number
+  tuned_score: number
+  delta: number
+  note: string
+}

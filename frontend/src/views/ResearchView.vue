@@ -14,6 +14,9 @@ import type {
   DatasetDetail,
   DatasetItem,
   DatasetStats,
+  InstructionDataset,
+  LoraEnvironment,
+  LoraEval,
   MCPTool,
   PublishApproval,
   PublishRecord,
@@ -21,7 +24,7 @@ import type {
   WorkflowRun,
 } from '@/types/research'
 
-const activeTab = ref<'datasets' | 'annotate' | 'mcp' | 'workflow' | 'publish'>('datasets')
+const activeTab = ref<'datasets' | 'instruction' | 'lora' | 'annotate' | 'mcp' | 'workflow' | 'publish'>('datasets')
 const busy = ref(false)
 
 // ---- 数据集 ----
@@ -207,15 +210,118 @@ async function loadPublishRecords() {
   publishRecords.value = await researchApi.publishRecords()
 }
 
+// ---- 指令数据集（LoRA 数据源）----
+const instructionSets = ref<InstructionDataset[]>([])
+const instrName = ref('')
+const instrDomain = ref('life')
+const instrJsonl = ref('')
+const instrExport = ref<{ train_count: number; eval_count: number; format: string } | null>(null)
+
+async function loadInstructionSets() {
+  instructionSets.value = await researchApi.instructionDatasets()
+}
+
+async function createInstructionSet() {
+  const name = instrName.value.trim()
+  if (!name) { ElMessage.warning('请填写数据集名称'); return }
+  try {
+    await researchApi.createInstructionDataset({ name, domain: instrDomain.value })
+    ElMessage.success('指令数据集已创建')
+    instrName.value = ''
+    await loadInstructionSets()
+  } catch { ElMessage.error('创建失败') }
+}
+
+async function importInstructionSet(ds: InstructionDataset) {
+  if (!instrJsonl.value.trim()) { ElMessage.warning('请粘贴 Alpaca JSONL 内容'); return }
+  try {
+    const r = await researchApi.importInstructionJsonl(ds.name, instrJsonl.value)
+    ElMessage.success(`导入 ${r.added} 条，共 ${r.total} 条`)
+    instrJsonl.value = ''
+    await loadInstructionSets()
+  } catch { ElMessage.error('导入失败，请检查 JSONL 格式') }
+}
+
+async function exportInstructionSet(ds: InstructionDataset) {
+  try {
+    instrExport.value = await researchApi.exportInstructionDataset(ds.name)
+    ElMessage.success(`已导出：训练 ${instrExport.value.train_count} / 验证 ${instrExport.value.eval_count}`)
+  } catch { ElMessage.error('导出失败，请先录入样本') }
+}
+
+// ---- QLoRA 训练 ----
+const loraEnv = ref<LoraEnvironment | null>(null)
+const loraTarget = ref('')
+const loraCfg = ref({ epochs: 3, lora_r: 16, lr: 0.0002, batch_size: 1, grad_accum: 8, max_seq_len: 512, seed: 42 })
+const loraPreview = ref<{ command_text: string; can_run: boolean } | null>(null)
+const loraResult = ref<{ started: boolean; reason?: string; pid?: number } | null>(null)
+const loraStatus = ref<{ trained: boolean; log_steps: number } | null>(null)
+const loraEvals = ref<LoraEval[]>([])
+const evalForm = ref({ task: '标题改写质量（人工 5 分制）', baseline_score: 3, tuned_score: 4 })
+
+async function loadLoraEnv() {
+  loraEnv.value = await researchApi.loraEnvironment()
+  loraEvals.value = await researchApi.loraEvals()
+}
+
+async function previewLora() {
+  if (!loraTarget.value) { ElMessage.warning('请选择已导出的指令数据集'); return }
+  try {
+    loraPreview.value = await researchApi.loraPreview(loraTarget.value, loraCfg.value)
+  } catch { ElMessage.error('预览失败，请确认数据集已导出') }
+}
+
+async function startLora() {
+  if (!loraTarget.value) { ElMessage.warning('请选择数据集'); return }
+  try {
+    await ElMessageBox.confirm(
+      '将调用本机 GPU 开始 QLoRA 训练，耗时较长且占用显存。确认继续？',
+      '启动训练', { type: 'warning' },
+    )
+  } catch { return }
+  try {
+    loraResult.value = await researchApi.loraStart(loraTarget.value, { ...loraCfg.value, wait: false })
+    if (loraResult.value.started) ElMessage.success(`训练已启动（PID ${loraResult.value.pid ?? '-'}）`)
+    else ElMessage.warning(loraResult.value.reason ?? '环境未就绪')
+  } catch { ElMessage.error('启动失败') }
+}
+
+async function refreshLoraStatus() {
+  if (!loraTarget.value) { ElMessage.warning('请选择数据集'); return }
+  try {
+    loraStatus.value = await researchApi.loraStatus(loraTarget.value)
+  } catch { ElMessage.error('查询失败') }
+}
+
+async function saveLoraEval() {
+  if (!loraTarget.value) { ElMessage.warning('请选择数据集'); return }
+  try {
+    await researchApi.saveLoraEval(loraTarget.value, {
+      dataset: loraTarget.value,
+      baseline_model: 'Qwen2.5-1.5B-Instruct',
+      tuned_model: `lora-${loraTarget.value}`,
+      task: evalForm.value.task,
+      baseline_score: Number(evalForm.value.baseline_score),
+      tuned_score: Number(evalForm.value.tuned_score),
+      note: '',
+    })
+    ElMessage.success('评测记录已保存')
+    await loadLoraEnv()
+  } catch { ElMessage.error('保存失败') }
+}
+
 const statCards = computed(() => [
   { label: '数据集', value: stats.value?.dataset_count ?? '—', sub: `${stats.value?.sample_count ?? 0} 条样本` },
-  { label: '已划分训练', value: stats.value?.by_split?.train ?? 0, sub: `测试 ${stats.value?.by_split?.test ?? 0}` },
+  { label: '指令集', value: instructionSets.value.length, sub: 'LoRA 数据源' },
   { label: 'MCP 工具', value: mcpTools.value.length, sub: `${skills.value.length} 个 Skill` },
   { label: '发布记录', value: publishRecords.value.length, sub: 'Mock / 抖音' },
 ])
 
 onMounted(async () => {
-  await Promise.all([loadDatasets(), loadClassifierStatus(), loadMcp(), loadWorkflows(), loadPublishRecords()])
+  await Promise.all([
+    loadDatasets(), loadClassifierStatus(), loadMcp(), loadWorkflows(),
+    loadPublishRecords(), loadInstructionSets(), loadLoraEnv(),
+  ])
 })
 </script>
 
@@ -289,6 +395,101 @@ onMounted(async () => {
             </template>
             <EmptyState v-else title="未选择数据集" description="从左侧选择一个数据集查看样本与划分。" size="small" />
           </div>
+        </div>
+      </el-tab-pane>
+
+      <!-- 指令数据集（LoRA 数据源） -->
+      <el-tab-pane label="指令数据集" name="instruction">
+        <p class="research-hint">LoRA 微调真正消费的是 instruction / input / output 三元组（Alpaca JSONL），与左侧的视觉分类集不是同一套数据。本页只录入与导出，不编造答案。</p>
+        <div class="dy-toolbar">
+          <el-input v-model="instrName" placeholder="数据集名称，如 lora-life-v1" clearable style="width: 240px" />
+          <el-select v-model="instrDomain" style="width: 130px">
+            <el-option label="生活 life" value="life" />
+            <el-option label="游戏 game" value="game" />
+            <el-option label="电商 ecommerce" value="ecommerce" />
+            <el-option label="科技 tech" value="tech" />
+            <el-option label="通用 general" value="general" />
+          </el-select>
+          <el-button type="primary" @click="createInstructionSet">新建</el-button>
+        </div>
+        <div class="research-split">
+          <div class="research-list">
+            <div v-if="!instructionSets.length"><EmptyState title="还没有指令集" description="先新建，再粘贴 Alpaca JSONL 导入样本。" size="small" /></div>
+            <button
+              v-for="ds in instructionSets"
+              :key="ds.name"
+              class="research-item"
+              :class="{ 'is-active': loraTarget === ds.name }"
+              @click="loraTarget = ds.name"
+            >
+              <span class="research-item__title">{{ ds.name }}</span>
+              <span class="research-item__meta">{{ ds.domain }} · {{ ds.count }} 条 · 种子 {{ ds.split_seed }}</span>
+            </button>
+          </div>
+          <div class="research-detail">
+            <template v-if="loraTarget">
+              <div class="research-detail__head"><h3>{{ loraTarget }}</h3></div>
+              <p class="research-hint">粘贴 Alpaca JSONL（每行一个对象，含 instruction / input / output）：</p>
+              <el-input v-model="instrJsonl" type="textarea" :rows="5" placeholder='{"instruction":"改成悬念开头","input":"原文…","output":"改写结果…"}' />
+              <div class="dy-toolbar" style="margin-top: 10px">
+                <el-button type="primary" @click="importInstructionSet(instructionSets.find(d => d.name === loraTarget)!)">导入样本</el-button>
+                <el-button @click="exportInstructionSet(instructionSets.find(d => d.name === loraTarget)!)">导出 train/eval</el-button>
+              </div>
+              <p v-if="instrExport" class="research-hint">已导出 {{ instrExport.format }}：训练 {{ instrExport.train_count }} / 验证 {{ instrExport.eval_count }} 条。</p>
+            </template>
+            <EmptyState v-else title="未选择指令集" description="从左侧选择一个数据集，导入样本并导出。" size="small" />
+          </div>
+        </div>
+      </el-tab-pane>
+
+      <!-- QLoRA 训练 -->
+      <el-tab-pane label="LoRA 训练" name="lora">
+        <div class="research-detail__head">
+          <h3>环境探测</h3>
+          <el-button size="small" @click="loadLoraEnv">刷新</el-button>
+        </div>
+        <p v-if="loraEnv" class="research-hint">
+          <span :style="{ color: loraEnv.ready ? 'var(--accent)' : 'var(--text-muted)' }">
+            {{ loraEnv.ready ? '就绪' : '未就绪' }}
+          </span>
+          · GPU：{{ loraEnv.gpu || '未检测到' }}
+          <template v-if="loraEnv.vram_gb">（{{ loraEnv.vram_gb }} GB）</template>
+          · torch {{ loraEnv.torch_version || '—' }}
+        </p>
+        <p v-if="loraEnv && !loraEnv.ready" class="research-hint">{{ loraEnv.reasons.join('；') }}。<code>{{ loraEnv.install_hint }}</code></p>
+        <div class="dy-toolbar" style="margin-top: 12px">
+          <el-select v-model="loraTarget" placeholder="选择已导出的指令集" style="width: 220px">
+            <el-option v-for="ds in instructionSets" :key="ds.name" :label="ds.name" :value="ds.name" />
+          </el-select>
+          <span class="text-xs text-muted">epochs</span>
+          <el-input-number v-model="loraCfg.epochs" :min="1" :max="20" size="small" controls-position="right" />
+          <span class="text-xs text-muted">r</span>
+          <el-input-number v-model="loraCfg.lora_r" :min="1" :max="64" size="small" controls-position="right" />
+          <el-button @click="previewLora">预览命令</el-button>
+          <el-button type="primary" :disabled="!loraEnv?.ready" @click="startLora">启动训练</el-button>
+          <el-button @click="refreshLoraStatus">刷新状态</el-button>
+        </div>
+        <pre v-if="loraPreview" class="research-pre">{{ loraPreview.command_text }}</pre>
+        <p v-if="loraResult" class="research-hint">{{ loraResult.started ? '训练已提交到本机 GPU。' : loraResult.reason }}</p>
+        <p v-if="loraStatus" class="research-hint">产物状态：{{ loraStatus.trained ? '已训练完成' : '未训练' }} · loss 记录 {{ loraStatus.log_steps }} 步</p>
+        <div class="research-approval" style="margin-top: 16px">
+          <h3>评测对照（E4：基座 vs 微调）</h3>
+          <p class="research-hint">分数由你人工评测后填写，系统只记录与计算差值，不生成结果。</p>
+          <div class="dy-toolbar">
+            <el-input v-model="evalForm.task" style="width: 240px" />
+            <span class="text-xs text-muted">基座</span>
+            <el-input-number v-model="evalForm.baseline_score" :min="0" :max="100" :step="0.1" size="small" />
+            <span class="text-xs text-muted">微调</span>
+            <el-input-number v-model="evalForm.tuned_score" :min="0" :max="100" :step="0.1" size="small" />
+            <el-button type="primary" @click="saveLoraEval">保存</el-button>
+          </div>
+          <el-table :data="loraEvals" size="small" max-height="220" style="margin-top: 10px">
+            <el-table-column prop="dataset" label="数据集" width="140" />
+            <el-table-column prop="task" label="评测任务" show-overflow-tooltip />
+            <el-table-column prop="baseline_score" label="基座" width="80" />
+            <el-table-column prop="tuned_score" label="微调" width="80" />
+            <el-table-column prop="delta" label="差值" width="80" />
+          </el-table>
         </div>
       </el-tab-pane>
 

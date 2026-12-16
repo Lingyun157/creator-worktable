@@ -6,6 +6,10 @@ import type {
   DatasetItem,
   DatasetSample,
   DatasetStats,
+  InstructionDataset,
+  LoraEnvironment,
+  LoraEval,
+  LoraPreview,
   MCPTool,
   PublishApproval,
   PublishRecord,
@@ -91,4 +95,49 @@ export const researchApi = {
       confirm_token: confirmToken,
     }),
   publishRecords: () => api.get<PublishRecord[]>('/publish/records'),
+
+  // ---- 指令数据集（LoRA 数据源）----
+  instructionDatasets: () => api.get<InstructionDataset[]>('/instruction-datasets'),
+  createInstructionDataset: (payload: {
+    name: string
+    domain?: string
+    description?: string
+    split_seed?: number
+    train_ratio?: number
+  }) => api.post<InstructionDataset>('/instruction-datasets', payload),
+  instructionDetail: (name: string) =>
+    api.get<InstructionDataset & { examples: Array<Record<string, string>> }>(
+      `/instruction-datasets/${encodeURIComponent(name)}`,
+    ),
+  importInstructionJsonl: (name: string, content: string) =>
+    api.post<{ added: number; total: number }>(
+      `/instruction-datasets/${encodeURIComponent(name)}/import`,
+      { content },
+    ),
+  exportInstructionDataset: (name: string) =>
+    api.post<{
+      train_path: string
+      eval_path: string
+      train_count: number
+      eval_count: number
+      seed: number
+      format: string
+    }>(`/instruction-datasets/${encodeURIComponent(name)}/export`),
+
+  // ---- QLoRA 训练 ----
+  loraEnvironment: () => api.get<LoraEnvironment>('/lora/environment'),
+  loraPreview: (name: string, cfg: Record<string, unknown>) =>
+    api.post<LoraPreview>(`/lora/${encodeURIComponent(name)}/preview`, cfg),
+  loraStart: (name: string, cfg: Record<string, unknown>) =>
+    api.post<{ started: boolean; pid?: number; returncode?: number; reason?: string }>(
+      `/lora/${encodeURIComponent(name)}/start`,
+      cfg,
+    ),
+  loraStatus: (name: string) =>
+    api.get<{ trained: boolean; summary: Record<string, unknown> | null; log_steps: number }>(
+      `/lora/${encodeURIComponent(name)}/status`,
+    ),
+  loraEvals: () => api.get<LoraEval[]>('/lora/evaluations'),
+  saveLoraEval: (name: string, payload: Omit<LoraEval, 'delta'>) =>
+    api.post<LoraEval>(`/lora/${encodeURIComponent(name)}/evaluations`, payload),
 }
