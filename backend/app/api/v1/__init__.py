@@ -28,6 +28,7 @@ from app.api.v1 import (
     tasks,
     tools,
     uploads,
+    workflow_publish,
     ws,
 )
 
@@ -70,6 +71,8 @@ api_router.include_router(stats.router)
 api_router.include_router(music.router)
 # 自定义皮肤素材（上传 / 扫盘 / 删除）
 api_router.include_router(skin.router)
+# 工作流引擎与发布门禁（FR-09 / FR-10 / FR-11）
+api_router.include_router(workflow_publish.router)
 # WebSocket
 api_router.include_router(ws.router)
 

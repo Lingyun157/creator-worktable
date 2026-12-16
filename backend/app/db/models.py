@@ -321,6 +321,56 @@ class DatasetSample(Base):
     dataset: Mapped["Dataset"] = relationship("Dataset", back_populates="samples")
 
 
+class WorkflowRun(Base):
+    """工作流执行实例：节点级状态、检查点、暂停恢复（FR-09）。"""
+
+    __tablename__ = "workflow_runs"
+
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    workflow_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    status: Mapped[str] = mapped_column(String(20), default="pending", index=True)  # pending/running/paused/completed/failed
+    current_step: Mapped[int] = mapped_column(Integer, default=0)
+    definition: Mapped[str] = mapped_column(Text, default="[]")  # JSON：步骤序列
+    checkpoint: Mapped[str] = mapped_column(Text, default="{}")  # JSON：每步结果，用于恢复
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    max_retries: Mapped[int] = mapped_column(Integer, default=2)
+    retry_count: Mapped[int] = mapped_column(Integer, default=0)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    started_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
+class Approval(Base):
+    """发布审批记录：以 session_id + version 为键，版本变化后原审批失效（FR-10）。"""
+
+    __tablename__ = "approvals"
+
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    session_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    version: Mapped[str] = mapped_column(String(40), nullable=False, default="v1")
+    draft: Mapped[str] = mapped_column(Text, default="{}")  # JSON：待发布草稿
+    decision: Mapped[str] = mapped_column(String(20), default="pending")  # pending/approved/rejected
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+
+
+class PublishRecord(Base):
+    """发布记录：平台、适配器、状态与外部回执（FR-11）。"""
+
+    __tablename__ = "publish_records"
+
+    id: Mapped[str] = mapped_column(String(60), primary_key=True)
+    platform: Mapped[str] = mapped_column(String(30), default="douyin", index=True)
+    adapter: Mapped[str] = mapped_column(String(30), default="mock")
+    status: Mapped[str] = mapped_column(String(20), default="started", index=True)  # started/success/failed
+    external_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    approval_id: Mapped[str | None] = mapped_column(String(60), nullable=True, index=True)
+    log: Mapped[str] = mapped_column(Text, default="[]")  # JSON：逐步调用日志
+    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime, default=_now, index=True)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
+
+
 __all__ = [
     "Base",
     "material_tags",
@@ -334,5 +384,8 @@ __all__ = [
     "ActivityLog",
     "Dataset",
     "DatasetSample",
+    "WorkflowRun",
+    "Approval",
+    "PublishRecord",
     "func",
 ]
