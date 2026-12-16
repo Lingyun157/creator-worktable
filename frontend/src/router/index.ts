@@ -62,6 +62,12 @@ const routes: RouteRecordRaw[] = [
     meta: { title: 'AI 成片', icon: 'Film', order: 5, nav: true },
   },
   {
+    path: '/research',
+    name: 'research',
+    component: () => import('@/views/ResearchView.vue'),
+    meta: { title: '智能研究', icon: 'DataAnalysis', order: 5.1, nav: true },
+  },
+  {
     path: '/records',
     name: 'records',
     component: () => import('@/views/RecordsView.vue'),
