@@ -9,21 +9,48 @@ echo   Chuangzuo Workbench - Quick Start
 echo ============================================================
 echo.
 
-REM ---- Check Python ----
-python --version >nul 2>&1
-if errorlevel 1 (
-    echo [ERROR] Python not found. Please install Python 3.10+.
+REM ---- Pick a Python that can import playwright (prefer local installs) ----
+REM 抖音原生解析依赖 playwright；PATH 里的 python 可能是 Windows Store 占位符，
+REM 因此逐个探测本机解释器，优先选用依赖齐全的本地环境，避免静默降级到模拟数据。
+set "PY_CMD="
+set "HAS_PW="
+for %%P in ("py -3" "python" "D:\miniconda\MiniConda\python.exe" "%USERPROFILE%\miniconda3\python.exe" "%LOCALAPPDATA%\Programs\Python\Python313\python.exe" "%LOCALAPPDATA%\Programs\Python\Python312\python.exe") do (
+    if not defined PY_CMD (
+        %%~P -c "import fastapi, sqlalchemy, pydantic_settings, playwright" >nul 2>&1
+        if not errorlevel 1 (
+            set "PY_CMD=%%~P"
+            set "HAS_PW=1"
+        )
+    )
+)
+
+REM 回退：至少能跑后端但没有 playwright，此时明确警告，不假装解析可用。
+if not defined PY_CMD (
+    for %%P in ("py -3" "python") do (
+        if not defined PY_CMD (
+            %%~P -c "import fastapi, sqlalchemy, pydantic_settings" >nul 2>&1
+            if not errorlevel 1 set "PY_CMD=%%~P"
+        )
+    )
+)
+if not defined PY_CMD (
+    echo [ERROR] No usable Python found. Please install Python 3.10+ with dependencies.
     echo         Download: https://www.python.org/downloads/
     pause
     exit /b 1
 )
+if not defined HAS_PW (
+    echo [WARN] %PY_CMD% 缺少 playwright，抖音原生解析可能降级为模拟数据。
+    echo         Fix: %PY_CMD% -m pip install -r backend\requirements.txt
+    echo.
+)
 
 REM ---- Check backend dependencies ----
-python -c "import fastapi, sqlalchemy, pydantic_settings" >nul 2>&1
+%PY_CMD% -c "import fastapi, sqlalchemy, pydantic_settings" >nul 2>&1
 if errorlevel 1 (
     echo [INSTALL] Installing backend dependencies...
     cd /d "%~dp0backend"
-    python -m pip install -r requirements.txt
+    %PY_CMD% -m pip install -r requirements.txt
     if errorlevel 1 (
         echo [ERROR] Failed to install backend dependencies.
         pause
@@ -76,7 +103,7 @@ echo [EXIT]  Press Ctrl+C to stop.
 echo.
 
 cd /d "%~dp0backend"
-python -m launcher
+%PY_CMD% -m launcher
 
 endlocal
 pause
