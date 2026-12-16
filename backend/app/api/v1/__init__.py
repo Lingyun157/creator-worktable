@@ -16,6 +16,7 @@ from app.api.v1 import (
     douyin,
     instruction_dataset,
     downloads,
+    lora,
     frames,
     materials,
     mcp_skill,
@@ -51,6 +52,8 @@ api_router.include_router(dataset.router)
 api_router.include_router(classification.router)
 # 指令数据集（LoRA 微调数据源）
 api_router.include_router(instruction_dataset.router)
+# QLoRA 训练编排（环境探测 / 训练 / 评测）
+api_router.include_router(lora.router)
 # 分类 / 标签
 api_router.include_router(categories.router)
 api_router.include_router(tags.router)
