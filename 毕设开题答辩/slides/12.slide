@@ -1,0 +1,51 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '56px 60px' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%', flexDirection: 'column' }}>
+    <Box style={{ position: 'absolute', top: -56, left: -60, width: 1280, height: 8, background: '#1E4FA8' }} />
+
+    <Box style={{ flexDirection: 'column', marginBottom: 20 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>采集流水线与现有研究基础</Text>
+      <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 12 }} />
+    </Box>
+
+    <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 14 }}>数据采集与标注流程</Text>
+    <Box style={{ flexDirection: 'row', gap: 8, height: 150, marginBottom: 24 }}>
+      {[
+        { t: '平台下载', d: 'B站 / 抖音公开视频' },
+        { t: '关键帧抽取', d: '按间隔抽帧' },
+        { t: '分类头预标注', d: '模型初筛领域' },
+        { t: '人工核验', d: '逐条校验标签' },
+        { t: 'JSONL 导出', d: '固定种子 8:2' },
+      ].map((x, i) => (
+        <Box key={x.t} style={{ flex: 1, flexDirection: 'column' }}>
+          <Box style={{ flex: 1, background: i === 3 ? '#E8EFF8' : '#F0F5FC', borderRadius: 12, padding: '18px 12px', flexDirection: 'column', justifyContent: 'center', alignItems: 'center', border: i === 3 ? '2px solid #1E4FA8' : '1px solid #D6DCE5' }}>
+            <Text style={{ fontFamily: 'Arial', fontSize: 18, color: '#1E4FA8', fontWeight: 'bold', marginBottom: 8 }}>0{i + 1}</Text>
+            <Text style={{ fontSize: 19, fontWeight: 'bold', color: '#0E3F8C', textAlign: 'center', marginBottom: 6 }}>{x.t}</Text>
+            <Text style={{ fontSize: 16, color: '#4A5568', textAlign: 'center' }}>{x.d}</Text>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+
+    <Text style={{ fontSize: 23, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 14 }}>已有原型基础（可行性支撑）</Text>
+    <Box style={{ flexDirection: 'row', gap: 20, height: 190 }}>
+      {[
+        { n: '16', u: '个工具', d: 'Function Calling 工具已实现，可直接封装为 MCP 服务' },
+        { n: '287', u: '项测试', d: '后端用例通过，系统骨架稳定，改动可回归验证' },
+        { n: '6GB', u: '显存', d: 'RTX 4050 实测可承载 1.5B QLoRA 本地训练' },
+      ].map(x => (
+        <Box key={x.n} style={{ flex: 1, background: '#F7F9FC', borderRadius: 12, padding: '20px 22px', flexDirection: 'column', borderTop: '4px solid #3D7BD9' }}>
+          <Box style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 8 }}>
+            <Text style={{ fontSize: 46, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1 }}>{x.n}</Text>
+            <Text style={{ fontSize: 18, color: '#4A5568', marginBottom: 6 }}>{x.u}</Text>
+          </Box>
+          <Text style={{ fontSize: 17, color: '#4A5568', lineHeight: 1.5, marginTop: 10 }}>{x.d}</Text>
+        </Box>
+      ))}
+    </Box>
+
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 20, height: 20 }}>
+      <Text style={{ fontSize: 14, color: '#5A6B82' }}>智能创作工作台 · 开题答辩</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>12</Text>
+    </Box>
+  </Box>
+</Slide>

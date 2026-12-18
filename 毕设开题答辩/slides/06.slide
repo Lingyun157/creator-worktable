@@ -1,0 +1,41 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '56px 60px' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%', flexDirection: 'column' }}>
+    <Box style={{ position: 'absolute', top: -56, left: -60, width: 1280, height: 8, background: '#1E4FA8' }} />
+
+    <Box style={{ flexDirection: 'column', marginBottom: 20 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>选题意义：应用价值与学术价值</Text>
+      <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 12 }} />
+    </Box>
+
+    <Box style={{ flexDirection: 'row', gap: 28, height: 400 }}>
+      <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 14, padding: '26px 28px', flexDirection: 'column', borderTop: '4px solid #1E4FA8' }}>
+        <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 16 }}>应用价值</Text>
+        <Text style={{ fontSize: 21, color: '#1A2230', lineHeight: 1.6, marginBottom: 14 }}>面向真实创作者的痛点，把下载、素材管理、创作工具集与发布整合为一体化工作台，显著降低工具切换与格式搬运成本。</Text>
+        <Text style={{ fontSize: 21, color: '#1A2230', lineHeight: 1.6 }}>已有可运行原型支撑，不是空想场景；系统可直接演示，落地路径清晰。</Text>
+        <Box style={{ flex: 1 }} />
+        <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>关键词：降门槛 · 一体化 · 可演示</Text>
+      </Box>
+
+      <Box style={{ width: 60, justifyContent: 'center', alignItems: 'center' }}>
+        <Text style={{ fontFamily: 'Arial', fontSize: 28, fontWeight: 'bold', color: '#8B97A8' }}>VS</Text>
+      </Box>
+
+      <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 14, padding: '26px 28px', flexDirection: 'column', borderTop: '4px solid #3D7BD9' }}>
+        <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 16 }}>学术价值</Text>
+        <Text style={{ fontSize: 21, color: '#1A2230', lineHeight: 1.6, marginBottom: 14 }}>整合本身不是研究终点。核心科学问题是：通用大模型如何按领域选择工具、按流程编排任务、并在发布环节受控执行。</Text>
+        <Text style={{ fontSize: 21, color: '#1A2230', lineHeight: 1.6 }}>属于大模型智能体与领域自适应的前沿方向，可用基线对照实验量化验证。</Text>
+        <Box style={{ flex: 1 }} />
+        <Text style={{ fontSize: 17, color: '#1E4FA8', fontWeight: 'bold' }}>关键词：智能体 · 工具编排 · 领域自适应</Text>
+      </Box>
+    </Box>
+
+    <Box style={{ background: '#0E3F8C', borderRadius: 10, padding: '12px 24px', marginTop: 16 }}>
+      <Text style={{ fontSize: 21, color: '#FFFFFF' }}>契合培养方案：以大模型与智能体为核心，体现智能技术应用，兼具学术价值与应用价值。</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, height: 20 }}>
+      <Text style={{ fontSize: 14, color: '#5A6B82' }}>智能创作工作台 · 开题答辩</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>06</Text>
+    </Box>
+  </Box>
+</Slide>

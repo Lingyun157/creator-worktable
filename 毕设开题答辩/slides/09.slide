@@ -1,0 +1,54 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '56px 60px' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%', flexDirection: 'column' }}>
+    <Box style={{ position: 'absolute', top: -56, left: -60, width: 1280, height: 8, background: '#1E4FA8' }} />
+
+    <Box style={{ flexDirection: 'column', marginBottom: 18 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>评测判据与研究范围边界</Text>
+      <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 12 }} />
+    </Box>
+
+    <Box style={{ flexDirection: 'row', gap: 28, height: 430 }}>
+      <Box style={{ width: 700, flexDirection: 'column' }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 12 }}>五组评测实验（基线 vs 本方法）</Text>
+        <Table
+          style={{ width: 700, height: 380 }}
+          defaultTextStyle={{ fontSize: 17, textAlign: 'center', color: '#1A2230' }}
+          defaultCellStyle={{ border: { left: { width: 1, color: '#E5E7EB' }, right: { width: 1, color: '#E5E7EB' }, top: { width: 1, color: '#E5E7EB' }, bottom: { width: 1, color: '#E5E7EB' } } }}
+          cells={[
+            [
+              { text: '实验', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#0E3F8C' } } },
+              { text: '要验证的问题', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#0E3F8C' } } },
+              { text: '基线方法', textStyle: { bold: true, color: '#FFFFFF' }, cellStyle: { background: { color: '#0E3F8C' } } },
+            ],
+            ['E1', '智能标注是否优于人工规则', '关键词规则'],
+            [{ text: 'E2', cellStyle: { background: { color: '#F0F5FC' } } }, { text: '工具按需披露是否更准', cellStyle: { background: { color: '#F0F5FC' } } }, { text: '全量工具暴露', cellStyle: { background: { color: '#F0F5FC' } } }],
+            ['E3', '检查点恢复是否提升完成率', '无恢复流程'],
+            [{ text: 'E4', cellStyle: { background: { color: '#F0F5FC' } } }, { text: '领域微调是否提升创作质量', cellStyle: { background: { color: '#F0F5FC' } } }, { text: '通用模型', cellStyle: { background: { color: '#F0F5FC' } } }],
+            ['E5', '系统是否提升创作者效率', '传统多工具流程'],
+          ]}
+        />
+      </Box>
+
+      <Box style={{ flex: 1, flexDirection: 'column', gap: 12 }}>
+        <Text style={{ fontSize: 24, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 4 }}>明确不做（6GB 显存约束）</Text>
+        {[
+          '本地 7B LoRA 训练，改为云端可选对照',
+          'PostgreSQL / MinIO，沿用 SQLite 与本地存储',
+          'Docker 编排，采用一键启动脚本',
+          '多用户并发，聚焦单人创作闭环',
+        ].map(t => (
+          <Box key={t} style={{ background: '#F7F9FC', borderRadius: 10, padding: '14px 16px', borderLeft: '3px solid #8B97A8' }}>
+            <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.5 }}>{t}</Text>
+          </Box>
+        ))}
+        <Box style={{ flex: 1 }} />
+        <Text style={{ fontSize: 17, color: '#1E4FA8', lineHeight: 1.5 }}>取舍原则：不做无论文增量的工程堆叠，把精力集中在可量化的研究问题上。</Text>
+      </Box>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, height: 20 }}>
+      <Text style={{ fontSize: 14, color: '#5A6B82' }}>智能创作工作台 · 开题答辩</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>09</Text>
+    </Box>
+  </Box>
+</Slide>

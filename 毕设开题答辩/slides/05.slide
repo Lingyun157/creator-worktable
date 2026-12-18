@@ -1,0 +1,57 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '56px 60px' }}>
+  <Box style={{ position: 'relative', height: '100%', flexDirection: 'column' }}>
+    <Box style={{ position: 'absolute', top: -56, left: -60, width: '100%', height: 8, background: '#1E4FA8' }} />
+
+    <Box style={{ flexDirection: 'column', marginBottom: 18 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>AIGC 成为内容生产标配，工具智能化需求真实</Text>
+      <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 12 }} />
+    </Box>
+
+    <Box style={{ flexDirection: 'row', gap: 28, flex: 1 }}>
+      <Box style={{ width: 640, flexDirection: 'column' }}>
+        <Chart
+          style={{ height: 330, width: 640, background: '#FFFFFF' }}
+          chartType='barChart'
+          showLegend={false}
+          showDataLabels={true}
+          colors={['#1E4FA8']}
+          axisColor='#5A6B82'
+          dataLabelColor='#0E3F8C'
+          data={[
+            ['年份', '核心市场规模（亿元）'],
+            ['2022', 11.5],
+            ['2023', 79.3],
+            ['2024', 471.7],
+            ['2025', 805.8],
+            ['2026E', 1665.3],
+          ]}
+        />
+        <Text style={{ fontSize: 14, color: '#5A6B82', marginTop: 8 }}>数据来源：艾媒咨询《2022–2028 年中国 AIGC 核心市场规模及预测》</Text>
+      </Box>
+
+      <Box style={{ flex: 1, flexDirection: 'column', gap: 12 }}>
+        <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '14px 20px' }}>
+          <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.1 }}>20 亿<span style={{ fontSize: 18 }}> 条</span></Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 2 }}>2025 年 AI 生成视音频，同比增 14 倍以上</Text>
+        </Box>
+        <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '14px 20px' }}>
+          <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.1 }}>6.02 亿<span style={{ fontSize: 18 }}> 人</span></Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 2 }}>生成式 AI 用户，较 2024 年底增长 141.7%</Text>
+        </Box>
+        <Box style={{ background: '#F0F5FC', borderRadius: 10, padding: '14px 20px' }}>
+          <Text style={{ fontSize: 40, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.1 }}>16.2 亿<span style={{ fontSize: 18 }}> 个</span></Text>
+          <Text style={{ fontSize: 17, color: '#4A5568', marginTop: 2 }}>短视频创作者账号，日均上线超 1.3 亿条</Text>
+        </Box>
+      </Box>
+    </Box>
+
+    <Box style={{ background: '#0E3F8C', borderRadius: 10, padding: '14px 24px', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, color: '#FFFFFF' }}>结论：AI 内容生产已成规模化现实，但创作工具仍分散——统一调度的智能工作台有明确应用价值。</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, height: 20 }}>
+      <Text style={{ fontSize: 14, color: '#5A6B82' }}>智能创作工作台 · 开题答辩</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>05</Text>
+    </Box>
+  </Box>
+</Slide>

@@ -1,0 +1,22 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '60px 60px' }}>
+  <Box style={{ height: '100%', flexDirection: 'column' }}>
+    <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 6 }}>目录</Text>
+    <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginBottom: 28 }} />
+    <Box style={{ flexDirection: 'column', gap: 20, flex: 1, justifyContent: 'center' }}>
+      {[
+        { n: '01', t: '选题背景与意义', d: '短视频规模化与 AIGC 爆发，创作工具碎片化催生智能化需求' },
+        { n: '02', t: '研究问题与主要任务', d: '领域自适应智能体的工具编排、受控发布与五项设计任务' },
+        { n: '03', t: '数据集方案与规模', d: '视觉分类集与指令微调集两套数据，600 条规划与采集流水线' },
+        { n: '04', t: '研究基础与计划', d: '已有原型能力、评测判据与后续实施安排' },
+      ].map(x => (
+        <Box key={x.n} style={{ flexDirection: 'row', alignItems: 'center', gap: 28, background: '#F0F5FC', borderRadius: 12, padding: '22px 28px', borderLeft: '4px solid #1E4FA8' }}>
+          <Text style={{ fontFamily: 'Arial', fontSize: 40, fontWeight: 'bold', color: '#1E4FA8', width: 80 }}>{x.n}</Text>
+          <Box style={{ flexDirection: 'column', gap: 6, flex: 1 }}>
+            <Text style={{ fontSize: 26, fontWeight: 'bold', color: '#1A2230' }}>{x.t}</Text>
+            <Text style={{ fontSize: 18, color: '#4A5568' }}>{x.d}</Text>
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  </Box>
+</Slide>

@@ -1,0 +1,43 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '56px 60px' }}>
+  <Box style={{ position: 'relative', width: '100%', height: '100%', flexDirection: 'column' }}>
+    <Box style={{ position: 'absolute', top: -56, left: -60, width: 1280, height: 8, background: '#1E4FA8' }} />
+
+    <Box style={{ flexDirection: 'column', marginBottom: 18 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>数据集规模：两套数据各司其职</Text>
+      <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 12 }} />
+    </Box>
+
+    <Box style={{ flexDirection: 'row', gap: 28, height: 400 }}>
+      <Box style={{ width: 300, background: '#0E3F8C', borderRadius: 14, padding: '28px 26px', flexDirection: 'column', justifyContent: 'center' }}>
+        <Text style={{ fontSize: 88, fontWeight: 'bold', color: '#FFFFFF', lineHeight: 1 }}>600</Text>
+        <Text style={{ fontSize: 26, color: '#FFFFFF', marginTop: 8 }}>条视觉分类集</Text>
+        <Box style={{ width: 60, height: 3, background: '#7FA8E8', marginTop: 20, marginBottom: 20 }} />
+        <Text style={{ fontSize: 19, color: '#D6E4F7', lineHeight: 1.6 }}>4 个领域 × 150 条</Text>
+        <Text style={{ fontSize: 19, color: '#D6E4F7', lineHeight: 1.6 }}>固定种子 8:2 划分</Text>
+        <Text style={{ fontSize: 19, color: '#D6E4F7', lineHeight: 1.6 }}>人工核验标注</Text>
+      </Box>
+
+      <Box style={{ flex: 1, flexDirection: 'column', gap: 18 }}>
+        <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '22px 26px', flexDirection: 'column', borderLeft: '4px solid #1E4FA8' }}>
+          <Text style={{ fontSize: 25, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 10 }}>视觉分类集　视频 → 领域标签</Text>
+          <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.55 }}>从平台公开视频采集，抽关键帧后标注领域类别，用于训练轻量分类头。</Text>
+          <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.5, marginTop: 10 }}>对应实验 E1：与关键词规则基线对比标注准确率。</Text>
+        </Box>
+        <Box style={{ flex: 1, background: '#F0F5FC', borderRadius: 12, padding: '22px 26px', flexDirection: 'column', borderLeft: '4px solid #3D7BD9' }}>
+          <Text style={{ fontSize: 25, fontWeight: 'bold', color: '#0E3F8C', marginBottom: 10 }}>指令微调集　指令 → 创作输出</Text>
+          <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.55 }}>300–800 条「指令 / 输入 / 输出」三元组，用于领域模型的 QLoRA 微调。</Text>
+          <Text style={{ fontSize: 18, color: '#4A5568', lineHeight: 1.5, marginTop: 10 }}>对应实验 E4：与通用模型对比创作质量。</Text>
+        </Box>
+      </Box>
+    </Box>
+
+    <Box style={{ background: '#0E3F8C', borderRadius: 10, padding: '12px 24px', marginTop: 16 }}>
+      <Text style={{ fontSize: 21, color: '#FFFFFF' }}>结论：两套数据分别服务于「看懂内容」与「生成内容」，来源可追溯、划分可复现。</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, height: 20 }}>
+      <Text style={{ fontSize: 14, color: '#5A6B82' }}>智能创作工作台 · 开题答辩</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>11</Text>
+    </Box>
+  </Box>
+</Slide>

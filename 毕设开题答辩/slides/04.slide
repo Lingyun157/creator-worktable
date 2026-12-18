@@ -1,0 +1,56 @@
+<Slide style={{ backgroundColor: '#FFFFFF', padding: '56px 60px' }}>
+  <Box style={{ position: 'relative', height: '100%', flexDirection: 'column' }}>
+    <Box style={{ position: 'absolute', top: -56, left: -60, width: '100%', height: 8, background: '#1E4FA8' }} />
+
+    <Box style={{ flexDirection: 'column', marginBottom: 18 }}>
+      <Text style={{ fontSize: 34, fontWeight: 'bold', color: '#0E3F8C' }}>短视频用户触顶，竞争转向内容生产效率</Text>
+      <Box style={{ width: '100%', height: 1, background: '#D6DCE5', marginTop: 12 }} />
+    </Box>
+
+    <Box style={{ flexDirection: 'row', gap: 28, flex: 1 }}>
+      <Box style={{ width: 660, flexDirection: 'column' }}>
+        <Chart
+          style={{ height: 380, width: 660, background: '#FFFFFF' }}
+          chartType='lineChart'
+          showLegend={false}
+          showDataLabels={true}
+          colors={['#1E4FA8']}
+          axisColor='#5A6B82'
+          dataLabelColor='#0E3F8C'
+          data={[
+            ['统计时点', '用户规模（亿人）'],
+            ['2018.12', 6.48],
+            ['2023.12', 10.53],
+            ['2024.12', 10.40],
+            ['2025.12', 10.74],
+          ]}
+        />
+        <Text style={{ fontSize: 14, color: '#5A6B82', marginTop: 8 }}>数据来源：CNNIC 历年《中国互联网络发展状况统计报告》</Text>
+      </Box>
+
+      <Box style={{ flex: 1, flexDirection: 'column', gap: 16 }}>
+        <Box style={{ background: '#E8EFF8', borderRadius: 12, padding: '18px 22px', flexDirection: 'column' }}>
+          <Text style={{ fontSize: 52, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.1 }}>10.74<span style={{ fontSize: 22 }}> 亿</span></Text>
+          <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 4 }}>短视频用户规模</Text>
+        </Box>
+        <Box style={{ background: '#E8EFF8', borderRadius: 12, padding: '18px 22px', flexDirection: 'column' }}>
+          <Text style={{ fontSize: 52, fontWeight: 'bold', color: '#0E3F8C', lineHeight: 1.1 }}>95.4<span style={{ fontSize: 22 }}>%</span></Text>
+          <Text style={{ fontSize: 18, color: '#4A5568', marginTop: 4 }}>占网民整体比例</Text>
+        </Box>
+        <Box style={{ flexDirection: 'column', gap: 8, flex: 1, justifyContent: 'center' }}>
+          <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.5 }}>用户规模已接近网民上限，2024 年首次「双降」后 2025 年回升。</Text>
+          <Text style={{ fontSize: 20, color: '#1A2230', lineHeight: 1.5 }}>新入网网民中 44.6% 首次上网使用短视频，远高于即时通信。</Text>
+        </Box>
+      </Box>
+    </Box>
+
+    <Box style={{ background: '#0E3F8C', borderRadius: 10, padding: '14px 24px', marginTop: 16 }}>
+      <Text style={{ fontSize: 22, color: '#FFFFFF' }}>结论：流量红利见顶，竞争焦点转向内容质量与创作效率——这正是智能创作工具的价值所在。</Text>
+    </Box>
+
+    <Box style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: 14, height: 20 }}>
+      <Text style={{ fontSize: 14, color: '#5A6B82' }}>智能创作工作台 · 开题答辩</Text>
+      <Text style={{ fontSize: 14, color: '#1E4FA8' }}>04</Text>
+    </Box>
+  </Box>
+</Slide>
