@@ -95,26 +95,33 @@
 
 ### P10 章节扉页 03
 - type: section, role: transition, rhythm: transition
-- 内容：03 数据集方案与规模 + 三个子要点（两套数据 / 600 条规模 / 采集流水线）
+- 内容：03 数据集方案与规模 + 三个子要点（两套数据 / 2000+3000 条规模 / 公开来源）
 - visual: 大数字 03；density: 字数约 70 / 图 0 / 留白约 35%
 - anti_pattern: 禁四卡预览、禁页脚
 - description: 引入第三章
 
 ### P11 数据集规模与两套数据
 - type: content, role: hero, rhythm: peak, layout: 左侧 KPI + 右侧双卡
-- 内容：KPI 600 条（4 领域 ×150）；左卡视觉分类集（视频→领域标签，喂 E1）；右卡指令微调集（300–800 三元组，喂 E4 QLoRA）；底部结论：两套数据用途不同，不可混用
+- 内容：KPI 2000 条（4 领域 ×500）；左卡视觉分类集（源自 ChinaOpen-1k / Youku-mPLUG 公开集，视频→领域标签，喂 E1）；右卡指令微调集（3000 条三元组，选自 BELLE / Firefly / COIG 公开指令集，喂 E4 QLoRA）；底部结论：两套数据均源自公开数据集，来源可核验、划分可复现
 - visual: KPI 巨数字 + 两卡 + 结论条；density: 字数约 180 / 图 0 / 留白约 18%
 - anti_pattern: 禁两套数据混为一谈、禁无结论条
 - description: 回答第三个问题——数据集规模与结构
 
-### P12 采集流水线与现有基础
+### P12 公开数据集来源与构建方案
+- type: content, role: supporting, rhythm: valley, layout: 左表格 + 右原则卡（复用 P9 表格版式）
+- 内容：表格列出 5 个权威公开数据集（ChinaOpen-1k / 中国人民大学·腾讯 / 1000 条 B站视频；Youku-mPLUG / 阿里达摩院 / 千万级视频文本对；BELLE / 贝壳 / 约 100 万中文指令；Firefly / YeungNLP / 约 110 万中文指令；COIG / 智源 BAAI / 约 30 万中文指令）；右侧构建原则四卡：公开可下载 / 许可清晰 / 领域筛选 / 规模扩充；底部说明：公开数据集提供原始素材与标签，经抽帧、领域筛选与人工核验后构建本课题数据集
+- visual: 6×3 表格占左 58% + 右侧四卡；density: 字数约 210 / 图 0 / 留白约 12%
+- anti_pattern: 禁只列名字不给来源、禁编造数据集
+- description: 明确数据获取来源，用公开数据集支撑规模与合规性，回应"数据来源"质疑
+
+### P13 采集流水线与现有基础
 - type: content, role: supporting, rhythm: valley, layout: 上部五步流程 + 下部基础卡
-- 内容：流程 平台下载 → 关键帧抽取 → 分类头预标注 → 人工核验 → JSONL 导出（固定种子 8:2）；基础卡：现有 16 个工具、287 项测试通过、6GB 显存 1.5B QLoRA 可承载
+- 内容：流程 公开集获取 → 关键帧抽取 → 分类头预标注 → 人工核验 → JSONL 导出（固定种子 8:2）；基础卡：现有 16 个工具、287 项测试通过、6GB 显存 1.5B QLoRA 可承载
 - visual: 胶囊步骤串 + 三卡 + 底部结论；density: 字数约 190 / 图 1 / 留白约 15%
 - anti_pattern: 禁胶囊不等宽、禁缺人工核验环节
 - description: 说明数据集可获得、流程可执行、已有原型基础支撑可行性
 
-### P13 结束页
+### P14 结束页
 - type: ending, role: hero, rhythm: peak, layout: 居中感谢
 - 内容：「感谢各位老师 · 敬请指正」+ 一行课题名
 - visual: 主色顶条 + 居中大字；density: 字数约 30 / 图 0 / 留白约 45%
